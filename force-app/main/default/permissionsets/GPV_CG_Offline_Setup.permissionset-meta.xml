@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>GPV: View Setup y View Roles para el usuario de la app offline de CG (la app consulta ApexClass al arrancar; sin esto da U0000).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>GPV CG Offline - View Setup</label>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>ViewRoles</name>
+    </userPermissions>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>ViewSetup</name>
+    </userPermissions>
+</PermissionSet>
