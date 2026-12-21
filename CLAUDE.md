@@ -5,6 +5,17 @@
 - No cambies ajustes globales de la org ni automatizaciones existentes sin el visto bueno del responsable.
 - TODO: añadir aquí prefijo de metadatos, convenciones de nombres y enlaces a los documentos de diseño (`docs/`) cuando existan.
 
+## Lecciones de proyectos anteriores
+
+Lee `docs/lecciones-cg-offline.md` antes de tocar Consumer Goods Cloud, la app móvil offline, Visit/Retail Execution, permisos de usuarios o cargas de datos. Reglas que aplican siempre en este repo:
+
+- **Preflight de solo lectura** antes de desarrollar: paquetes, licencias, triggers, flows, reglas de validación (User, Visit, Account, RetailVisitKpi), campos obligatorios y record types. Las personalizaciones del cliente son la principal fuente de errores.
+- **Seguridad:** nada en perfiles; permission sets propios asignados solo a los usuarios del proyecto. No saltarse reglas de validación del cliente.
+- **Despliegues:** `retrieve` a una carpeta de reversión, después `--dry-run`, después el despliegue. No redesplegar triggers ajenos.
+- **Datos y scripts:** sin Ids fijos (resolver por nombre); cambios masivos filtrados por un identificador propio; copia JSON antes de modificar o borrar; borrados solo con confirmación.
+- **App offline (si aplica):** antes de cambiar código del móvil, leer `cgc_sync__Sync_Mobile_App_Log__c` (`Details__c`); hijos de registros creados en el móvil en la misma transacción que el padre; probar siempre el caso "crear y completar sin conexión".
+- Lo específico de Windows (`sf22.cmd`, `MSYS_NO_PATHCONV`, Build Tools) no aplica a las sesiones en la nube.
+
 ## Sesiones en la nube
 
 Al empezar una sesión en la nube (`CLAUDE_CODE_REMOTE=true`), ejecuta `bash scripts/cloud/sf-setup.sh` antes de cualquier trabajo contra la org:
