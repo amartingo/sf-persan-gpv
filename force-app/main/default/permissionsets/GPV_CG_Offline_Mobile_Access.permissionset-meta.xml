@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>GPV: record type de Visit visible y FLS extra que leen los datasources de la app offline de CG.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Fax</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Contact.Description</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>GPV CG Offline - Acceso movil</label>
+    <recordTypeVisibilities>
+        <recordType>Visit.cgcloud__Default</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+</PermissionSet>
