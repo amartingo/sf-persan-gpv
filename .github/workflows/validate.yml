@@ -1,0 +1,33 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Salesforce CLI
+        run: npm install --global @salesforce/cli
+
+      - name: Check-only deploy and Apex tests
+        env:
+          SF_AUTH_URL: ${{ secrets.SF_AUTH_URL }}
+        run: |
+          if [ -z "$SF_AUTH_URL" ]; then
+            echo "::warning::Secret SF_AUTH_URL no configurado; se omite la validacion contra la org."
+            exit 0
+          fi
+          echo "$SF_AUTH_URL" > /tmp/authurl.txt
+          sf org login sfdx-url --sfdx-url-file /tmp/authurl.txt --alias validpersan --set-default
+          rm /tmp/authurl.txt
+          sf project deploy validate --source-dir force-app --test-level RunLocalTests --wait 30
