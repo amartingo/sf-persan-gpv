@@ -231,3 +231,12 @@ Comprobaciones en servidor de riesgos que solo saldrían en el móvil (lecciones
 - Las fotos de producto también aparecen en la pestaña Foto incidencias mientras la visita está abierta.
 - El usuario de pruebas tiene idioma `en_US`: textos estándar en inglés y etiquetas GPV en inglés. Para verlo en español, poner su idioma en `es`.
 - La subida y el Force Metadata se automatizaron con Playwright (headless) usando la sesión de la CLI. Red ampliada a los dominios file/vf/lightning de la sandbox.
+
+### Primer sync en dispositivo (23/12/2026)
+
+| Error | Causa | Solución |
+|---|---|---|
+| `U1004` en "Downloading App Content" | Faltaba el permiso de usuario `RunCGCloudSyncPackage` | Añadido al PS `GPV_CG_Offline_Mobile_Access` |
+| `U2005` en "Downloading Data"; en el log, `INVALID_TYPE ... 'Visit' / 'cgcloud__Account_Manager__c' is not supported` (named queries `StoresVisited`, `ManagedAccountForUser`) | Tener una PSL **no basta**: los objetos que dependen de una licencia (Visit, RetailStore, AssessmentTask, RetailVisitKpi, TimeSlot…) solo se activan con el **PS estándar** de la licencia. Los PS de CG no dan permiso de objeto en 21 hijos de Account y similares (Account_Extension, Account_Manager, Visit_Job, POS…), aunque sí su FLS | Asignados al usuario los PS estándar `LightningRetailExecutionStarterPsl` e `IndustriesVisit`. En `GPV_CG_Offline_Mobile_Access`: lectura de los 21 objetos, más sus dependencias (Assortment, Order_Template, Promotion), y alta y edición en Visit_Job, POS, Asset_Audit y Account_Task. FLS de lectura en 13 campos de los field sets sincronizados (Event.Type, Task.Type, Location.Location…). Después, Force Client Metadata Update |
+
+**Comprobación sin dispositivo:** con una clase de test con `System.runAs(usuario móvil)`, ejecutada solo como `deploy --dry-run` y `RunSpecifiedTests` (no se guarda en la org), se recorren todos los objetos de los tracked objects activos y de las named queries (describe `isAccessible`), y también los campos de sus field sets y custom index. Resultado final: 0 objetos y 0 campos sin acceso.
