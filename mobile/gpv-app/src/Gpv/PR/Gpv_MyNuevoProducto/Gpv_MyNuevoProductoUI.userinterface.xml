@@ -1,0 +1,53 @@
+<UIDescription name="Gpv::MyNuevoProductoUI" schemaVersion="0.0.0.5" layoutType="blank" uxMode="compatibility">
+  <Page pagePattern="SingleSectionPage">
+    <PageHeader>
+      <Bindings>
+        <Resource target="title" type="Label" id="GpvNuevoProductoTitulo" defaultLabel="Nuevo producto" />
+      </Bindings>
+      <MenuItems>
+        <MenuItem directlyVisible="true" itemId="saveNewProduct">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvCrearProducto" defaultLabel="Crear producto" />
+            <Resource target="Icon" type="Image" id="CheckGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="saveNewProduct" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+    </PageHeader>
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="GroupedElementsArea">
+        <GroupElement name="GpvNuevoProductoGroup">
+          <Bindings>
+            <Resource target="Title" type="Label" id="GpvProductoCompetencia" defaultLabel="Producto nuevo (competencia)" />
+          </Bindings>
+          <InputArea name="Aviso" disabled="true">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvAviso" defaultLabel="Aviso" />
+              <Binding target="Value" binding="ProcessContext::NuevoBO.avisoEan" bindingMode="ONE_WAY" />
+            </Bindings>
+          </InputArea>
+          <InputArea name="Nombre">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvNombre" defaultLabel="Nombre" />
+              <Binding target="Value" binding="ProcessContext::NuevoBO.name" bindingMode="TWO_WAY" />
+            </Bindings>
+          </InputArea>
+          <InputArea name="Precio">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvPrecio" defaultLabel="Precio" />
+              <Binding target="Value" type="Decimal" formatV2="10.2" binding="ProcessContext::NuevoBO.precio" bindingMode="TWO_WAY" />
+            </Bindings>
+          </InputArea>
+          <InputArea name="Ean">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvEan" defaultLabel="EAN" />
+              <Binding target="Value" binding="ProcessContext::NuevoBO.ean" bindingMode="TWO_WAY" />
+            </Bindings>
+          </InputArea>
+        </GroupElement>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

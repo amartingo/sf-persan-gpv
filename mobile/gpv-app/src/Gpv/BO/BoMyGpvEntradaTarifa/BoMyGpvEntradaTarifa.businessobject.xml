@@ -1,0 +1,20 @@
+<BusinessObject name="BoMyGpvEntradaTarifa" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvEntradaTarifa" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="tarifaPKey" type="DomPKey" id="false" dataSourceProperty="tarifaPKey" />
+    <SimpleProperty name="productoPKey" type="DomPKey" id="false" dataSourceProperty="productoPKey" />
+    <SimpleProperty name="unitPrice" type="DomMoney" id="false" dataSourceProperty="unitPrice" />
+    <SimpleProperty name="isActive" type="DomBool" id="false" dataSourceProperty="isActive" />
+    <SimpleProperty name="useStandardPrice" type="DomBool" id="false" dataSourceProperty="useStandardPrice" />
+    <SimpleProperty name="precioVisita" type="DomMoney" id="false" dataSourceProperty="precioVisita" />
+    <SimpleProperty name="fechaUltimaComprobacion" type="DomDate" id="false" dataSourceProperty="fechaUltimaComprobacion" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods>
+    <Method name="afterCreateAsync" />
+    <Method name="beforeSaveAsync" />
+  </Methods>
+</BusinessObject>

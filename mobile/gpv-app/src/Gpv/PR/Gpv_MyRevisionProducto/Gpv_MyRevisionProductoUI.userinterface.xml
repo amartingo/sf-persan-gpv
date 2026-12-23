@@ -1,0 +1,102 @@
+<UIDescription name="Gpv::MyRevisionProductoUI" schemaVersion="0.0.0.5" layoutType="blank" uxMode="compatibility">
+  <Page pagePattern="SingleSectionPage">
+    <PageHeader>
+      <Bindings>
+        <Binding target="title" binding="ProcessContext::RevisionBO.productName" />
+      </Bindings>
+      <MenuItems>
+        <MenuItem directlyVisible="true" itemId="saveProduct">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvGuardarProducto" defaultLabel="Guardar producto" />
+            <Resource target="Icon" type="Image" id="CheckGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="saveProduct" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="true" itemId="takePicture">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvHacerFoto" defaultLabel="Hacer foto" />
+            <Resource target="Icon" type="Image" id="TakePicture" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="takePicture" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="false" itemId="selectPicture">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvSubirFoto" defaultLabel="Subir foto" />
+            <Resource target="Icon" type="Image" id="Picture_PB" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="selectPicture" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+    </PageHeader>
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="GroupedElementsArea">
+        <GroupElement name="GpvProductoGroup">
+          <Bindings>
+            <Resource target="Title" type="Label" id="GpvDatosProducto" defaultLabel="Datos del producto" />
+          </Bindings>
+          <InputArea name="Ean" disabled="true">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvEan" defaultLabel="EAN" />
+              <Binding target="Value" binding="ProcessContext::RevisionBO.eanTexto" bindingMode="ONE_WAY" />
+            </Bindings>
+          </InputArea>
+          <CheckBox name="TieneSurtido">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvTieneSurtido" defaultLabel="¿Tiene surtido?" />
+              <Binding target="checkedValue" binding="ProcessContext::RevisionBO.tieneSurtido" bindingMode="TWO_WAY" />
+            </Bindings>
+          </CheckBox>
+          <InputArea name="Precio">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvPrecio" defaultLabel="Precio" />
+              <Binding target="Value" type="Decimal" formatV2="10.2" binding="ProcessContext::RevisionBO.precio" bindingMode="TWO_WAY" />
+            </Bindings>
+          </InputArea>
+          <CheckBox name="Facing">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvFacing" defaultLabel="¿Facing?" />
+              <Binding target="checkedValue" binding="ProcessContext::RevisionBO.facing" bindingMode="TWO_WAY" />
+            </Bindings>
+          </CheckBox>
+          <CheckBox name="RoturaStock">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvRoturaStock" defaultLabel="¿Rotura de stock?" />
+              <Binding target="checkedValue" binding="ProcessContext::RevisionBO.roturaStock" bindingMode="TWO_WAY" />
+            </Bindings>
+          </CheckBox>
+          <InputArea name="Promocion">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvPromocion" defaultLabel="Promoción o descuento vigente" />
+              <Binding target="Value" binding="ProcessContext::RevisionBO.promocion" bindingMode="TWO_WAY" />
+            </Bindings>
+          </InputArea>
+          <SelectionBox name="Detalle">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvDetalleComprobacion" defaultLabel="Detalle de comprobación" />
+              <Binding target="DataSource" toggleId="GpvDetalleComprobacion" bindingMode="TWO_WAY" />
+              <Binding target="Value" binding="ProcessContext::RevisionBO.detalle" bindingMode="TWO_WAY" />
+            </Bindings>
+            <Items>
+              <Bindings>
+                <Binding target="ItemValue" type="Text" binding=".id" bindingMode="ONE_WAY" />
+                <Binding target="ItemText" type="Text" binding=".text" bindingMode="ONE_WAY" />
+              </Bindings>
+            </Items>
+          </SelectionBox>
+          <InputArea name="Fotos" disabled="true">
+            <Bindings>
+              <Resource target="Label" type="Label" id="GpvFoto" defaultLabel="Foto" />
+              <Binding target="Value" binding="ProcessContext::RevisionBO.fotosTexto" bindingMode="ONE_WAY" />
+            </Bindings>
+          </InputArea>
+        </GroupElement>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

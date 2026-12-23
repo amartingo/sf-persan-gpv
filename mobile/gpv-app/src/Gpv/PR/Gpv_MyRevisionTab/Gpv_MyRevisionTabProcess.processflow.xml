@@ -1,0 +1,179 @@
+<Process name="Gpv::MyRevisionTabProcess" defaultAction="LoadList" schemaVersion="0.0.0.5">
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="Lista" type="LoMyGpvRevisionProductos" />
+        <Declaration name="Tienda" type="BoMyGpvTienda" />
+        <Declaration name="SoloPendientes" type="String" />
+        <Declaration name="Ean" type="String" />
+        <Declaration name="EanValido" type="String" />
+        <Declaration name="ItemPKey" type="String" />
+        <Declaration name="Item" type="Object" />
+      </Declarations>
+      <Parameters>
+        <Input name="MainBO" type="BoCall" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="InitFiltro" actionType="LOGIC" call="Utils.identity">
+        <Parameters>
+          <Input name="value" type="Literal" value="0" />
+        </Parameters>
+        <Return name="ProcessContext::SoloPendientes" />
+      </Action>
+      <Action name="LoadTienda" actionType="LOAD" type="BoMyGpvTienda">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::MainBO.bpaMainPKey" />
+        </Parameters>
+        <Return name="ProcessContext::Tienda" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="LoadList" actionType="LOAD" type="LoMyGpvRevisionProductos">
+        <Parameters>
+          <Input name="accountPKey" value="ProcessContext::MainBO.bpaMainPKey" />
+          <Input name="visitPKey" value="ProcessContext::MainBO.pKey" />
+          <Input name="soloPendientes" value="ProcessContext::SoloPendientes" />
+        </Parameters>
+        <Return name="ProcessContext::Lista" />
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="ShowUI" actionType="VIEW">
+        <UIDescription>Gpv::MyRevisionTabUI</UIDescription>
+        <Events>
+          <Event name="itemSelected" action="SetItemPKey" />
+          <Event name="startVisit" action="StartVisit" />
+          <Event name="scanProduct" action="CheckStarted_Scan" />
+          <Event name="newProduct" action="CheckStarted_New" />
+          <Event name="toggleFilter" action="ToggleFilter" />
+        </Events>
+      </Action>
+      <!-- Iniciar visita: estándar del paquete (BoCall.ProcessStartAction) -->
+      <Action name="StartVisit" actionType="LOGIC" call="ProcessContext::MainBO.ProcessStartAction">
+        <Parameters>
+          <Input name="isCallFromDSD" type="Literal" value="0" />
+        </Parameters>
+        <TransitionTo action="SaveAfterStart" />
+      </Action>
+      <Action name="SaveAfterStart" actionType="SAVE">
+        <TransitionTo action="LoadList" />
+      </Action>
+      <!-- Filtro "No comprobados última visita" -->
+      <Action name="ToggleFilter" actionType="LOGIC" call="ProcessContext::Lista.myInvertirFiltro">
+        <Parameters>
+          <Input name="valor" value="ProcessContext::SoloPendientes" />
+        </Parameters>
+        <Return name="ProcessContext::SoloPendientes" />
+        <TransitionTo action="LoadList" />
+      </Action>
+      <!-- Abrir un producto de la lista -->
+      <Action name="SetItemPKey" actionType="LOGIC" call="Utils.identity">
+        <Parameters>
+          <Input name="value" value="Event.pKey" />
+        </Parameters>
+        <Return name="ProcessContext::ItemPKey" />
+        <TransitionTo action="CheckStarted_Item" />
+      </Action>
+      <Action name="CheckStarted_Item" actionType="DECISION" parameter="ProcessContext::MainBO.clbStatus">
+        <Case value="InProgress" action="GetItemData" />
+        <CaseEmpty action="MustStartVisit" />
+        <CaseElse action="MustStartVisit" />
+      </Action>
+      <Action name="GetItemData" actionType="LOGIC" call="ProcessContext::Lista.myGetItemData">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::ItemPKey" />
+        </Parameters>
+        <Return name="ProcessContext::Item" />
+        <TransitionTo action="OpenProduct" />
+      </Action>
+      <Action name="OpenProduct" actionType="PROCESS" process="Gpv::MyRevisionProductoProcess">
+        <Parameters>
+          <Input name="CallBO" value="ProcessContext::MainBO" />
+          <Input name="EntradaTarifaId" value="ProcessContext::Item.pKey" />
+          <Input name="ProductoPKey" value="ProcessContext::Item.productPKey" />
+          <Input name="TarifaPKey" value="ProcessContext::Item.pricebookPKey" />
+          <Input name="ProductName" value="ProcessContext::Item.productName" />
+          <Input name="Ean" value="ProcessContext::Item.ean" />
+          <Input name="Precio" value="ProcessContext::Item.precio" />
+          <Input name="RevisionVisitaPKey" value="ProcessContext::Item.revisionVisitaPKey" />
+          <Input name="UltimaRevisionPKey" value="ProcessContext::Item.ultimaRevisionPKey" />
+        </Parameters>
+        <TransitionTo action="LoadList" />
+      </Action>
+      <!-- Escanear producto -->
+      <Action name="CheckStarted_Scan" actionType="DECISION" parameter="ProcessContext::MainBO.clbStatus">
+        <Case value="InProgress" action="Scan" />
+        <CaseEmpty action="MustStartVisit" />
+        <CaseElse action="MustStartVisit" />
+      </Action>
+      <Action name="Scan" actionType="LOGIC" call="ProcessContext::Lista.myEscanear">
+        <Return name="ProcessContext::Ean" />
+        <TransitionTo action="Scan_Decision" />
+      </Action>
+      <Action name="Scan_Decision" actionType="DECISION" parameter="ProcessContext::Ean">
+        <Case value="cancelled" action="ShowUI" />
+        <CaseEmpty action="ShowUI" />
+        <CaseElse action="ValidateEan" />
+      </Action>
+      <Action name="ValidateEan" actionType="LOGIC" call="ProcessContext::Lista.myValidarEan">
+        <Parameters>
+          <Input name="ean" value="ProcessContext::Ean" />
+        </Parameters>
+        <Return name="ProcessContext::EanValido" />
+        <TransitionTo action="ValidateEan_Decision" />
+      </Action>
+      <Action name="ValidateEan_Decision" actionType="DECISION" parameter="ProcessContext::EanValido">
+        <Case value="valido" action="FindByEan" />
+        <CaseEmpty action="InvalidEanMessage" />
+        <CaseElse action="InvalidEanMessage" />
+      </Action>
+      <Action name="InvalidEanMessage" actionType="CONFIRM" confirmType="Ok">
+        <Message messageId="GpvEanErroneo" />
+        <Cases>
+          <Case value="Ok" action="ShowUI" />
+        </Cases>
+      </Action>
+      <Action name="FindByEan" actionType="LOGIC" call="ProcessContext::Lista.myFindByEan">
+        <Parameters>
+          <Input name="ean" value="ProcessContext::Ean" />
+        </Parameters>
+        <Return name="ProcessContext::ItemPKey" />
+        <TransitionTo action="FindByEan_Decision" />
+      </Action>
+      <Action name="FindByEan_Decision" actionType="DECISION" parameter="ProcessContext::ItemPKey">
+        <CaseEmpty action="OpenNewProductFromScan" />
+        <CaseElse action="GetItemData" />
+      </Action>
+      <Action name="OpenNewProductFromScan" actionType="PROCESS" process="Gpv::MyNuevoProductoProcess">
+        <Parameters>
+          <Input name="CallBO" value="ProcessContext::MainBO" />
+          <Input name="TarifaPKey" value="ProcessContext::Tienda.tarifaPKey" />
+          <Input name="Ean" value="ProcessContext::Ean" />
+        </Parameters>
+        <TransitionTo action="LoadList" />
+      </Action>
+      <!-- Nuevo producto -->
+      <Action name="CheckStarted_New" actionType="DECISION" parameter="ProcessContext::MainBO.clbStatus">
+        <Case value="InProgress" action="OpenNewProduct" />
+        <CaseEmpty action="MustStartVisit" />
+        <CaseElse action="MustStartVisit" />
+      </Action>
+      <Action name="OpenNewProduct" actionType="PROCESS" process="Gpv::MyNuevoProductoProcess">
+        <Parameters>
+          <Input name="CallBO" value="ProcessContext::MainBO" />
+          <Input name="TarifaPKey" value="ProcessContext::Tienda.tarifaPKey" />
+          <Input name="Ean" type="Literal" value=" " />
+        </Parameters>
+        <TransitionTo action="LoadList" />
+      </Action>
+      <Action name="MustStartVisit" actionType="CONFIRM" confirmType="Ok">
+        <Message messageId="GpvVisitaNoIniciada" />
+        <Cases>
+          <Case value="Ok" action="ShowUI" />
+        </Cases>
+      </Action>
+    </Actions>
+  </Body>
+</Process>

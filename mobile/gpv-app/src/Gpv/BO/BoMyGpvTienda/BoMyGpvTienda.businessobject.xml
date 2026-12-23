@@ -1,0 +1,11 @@
+<BusinessObject name="BoMyGpvTienda" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvTienda" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="tarifaPKey" type="DomPKey" id="false" dataSourceProperty="tarifaPKey" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods />
+</BusinessObject>

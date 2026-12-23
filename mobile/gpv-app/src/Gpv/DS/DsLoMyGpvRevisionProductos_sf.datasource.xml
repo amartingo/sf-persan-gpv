@@ -1,0 +1,84 @@
+<DataSource name="DsLoMyGpvRevisionProductos" backendSystem="sf" businessObjectClass="LoMyGpvRevisionProductos" external="true" distinct="false" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="PricebookEntry" column="Id" />
+    <Attribute name="productPKey" table="PricebookEntry" column="Product2Id" />
+    <Attribute name="pricebookPKey" table="PricebookEntry" column="Pricebook2Id" />
+    <Attribute name="ean" table="Product2" column="EAN__c" />
+    <DerivedAttribute name="productName" value="''" />
+    <DerivedAttribute name="eanText" value="''" />
+    <DerivedAttribute name="precio" value="0" />
+    <DerivedAttribute name="precioTexto" value="''" />
+    <DerivedAttribute name="fechaTexto" value="''" />
+    <DerivedAttribute name="estadoTexto" value="''" />
+    <DerivedAttribute name="comprobadoVisita" value="'0'" />
+    <DerivedAttribute name="pendiente" value="'0'" />
+    <DerivedAttribute name="revisionVisitaPKey" value="' '" />
+    <DerivedAttribute name="ultimaRevisionPKey" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="PricebookEntry" alias="" idAttribute="Id" />
+    <Entity name="Product2" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="PricebookEntry.Product2Id" comparator="eq" rightSideType="Attribute" rightSideValue="Product2.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+// GPV: productos (PricebookEntry) de la tarifa de la tienda para la tarea Revisión.
+// Fechas de la base local en segundos Unix. "Fecha efectiva" = la más reciente entre
+// PricebookEntry.Fecha_Ultima_Comprobacion__c y las revisiones locales de esa entrada.
+// Referencia del filtro "No comprobados última visita": fecha de la visita anterior
+// (si la cuenta ya tiene hoy como última visita, se usa Fecha_Visita_Anterior__c).
+var accountPKey = Utils.convertForDBParam(jsonQuery.accountPKey, "DomPKey");
+var visitPKey = Utils.convertForDBParam(jsonQuery.visitPKey, "DomPKey");
+var soloPendientes = (jsonQuery.soloPendientes == "1");
+
+var num = function (col) {
+  return "(CASE WHEN typeof(" + col + ") IN ('integer','real') THEN " + col + " ELSE 0 END)";
+};
+var efectiva = "MAX(" + num("PricebookEntry.Fecha_Ultima_Comprobacion__c") + ", IFNULL((SELECT MAX(" + num("r1.Fecha_Comprobacion__c") + ") FROM Revision_Producto__c r1 WHERE r1.Entrada_Tarifa_Id__c = PricebookEntry.Id), 0))";
+var referencia = "IFNULL((SELECT CASE WHEN typeof(a.Fecha_Ultima_Visita__c) NOT IN ('integer','real') THEN 0 " +
+  "WHEN date(a.Fecha_Ultima_Visita__c, 'unixepoch') >= date('now', 'localtime') THEN " + num("a.Fecha_Visita_Anterior__c") + " " +
+  "ELSE a.Fecha_Ultima_Visita__c END FROM Account a WHERE a.Id = #accountPKey#), 0)";
+var enVisita = "EXISTS (SELECT 1 FROM Revision_Producto__c r2 WHERE r2.Entrada_Tarifa_Id__c = PricebookEntry.Id AND r2.Visita__c = #visitPKey#)";
+var pendiente = "(CASE WHEN " + enVisita + " THEN 0 WHEN " + efectiva + " = 0 THEN 1 WHEN " + referencia + " > 0 AND " + efectiva + " < " + referencia + " THEN 1 ELSE 0 END)";
+var precio = "IFNULL((SELECT r3.Precio__c FROM Revision_Producto__c r3 WHERE r3.Entrada_Tarifa_Id__c = PricebookEntry.Id ORDER BY " + num("r3.Fecha_Comprobacion__c") + " DESC, r3.rowid DESC LIMIT 1), " +
+  "CASE WHEN typeof(PricebookEntry.Precio_Visita__c) IN ('integer','real') THEN PricebookEntry.Precio_Visita__c ELSE PricebookEntry.UnitPrice END)";
+
+var sql = "SELECT PricebookEntry.Id AS pKey, PricebookEntry.Product2Id AS productPKey, PricebookEntry.Pricebook2Id AS pricebookPKey, ";
+sql += "IFNULL(Product2.EAN__c, '') AS ean, ";
+sql += "CASE WHEN TRIM(IFNULL(Product2.Description, '')) <> '' THEN Product2.Description ELSE Product2.Name END AS productName, ";
+sql += "CASE WHEN TRIM(IFNULL(Product2.EAN__c, '')) <> '' THEN 'EAN ' || Product2.EAN__c ELSE 'Sin EAN' END AS eanText, ";
+sql += "IFNULL(" + precio + ", 0) AS precio, ";
+sql += "replace(printf('%.2f', IFNULL(" + precio + ", 0)), '.', ',') || ' €' AS precioTexto, ";
+sql += "CASE WHEN " + efectiva + " > 0 THEN 'Últ. comprobación: ' || strftime('%d/%m/%Y', " + efectiva + ", 'unixepoch') ELSE 'Últ. comprobación: sin fecha' END AS fechaTexto, ";
+sql += "CASE WHEN " + enVisita + " THEN 'Revisado en esta visita' WHEN " + pendiente + " = 1 THEN 'No comprobado última visita' ELSE '' END AS estadoTexto, ";
+sql += "CASE WHEN " + enVisita + " THEN '1' ELSE '0' END AS comprobadoVisita, ";
+sql += "CAST(" + pendiente + " AS TEXT) AS pendiente, ";
+sql += "IFNULL((SELECT r4.Id FROM Revision_Producto__c r4 WHERE r4.Entrada_Tarifa_Id__c = PricebookEntry.Id AND r4.Visita__c = #visitPKey# LIMIT 1), ' ') AS revisionVisitaPKey, ";
+sql += "IFNULL((SELECT r5.Id FROM Revision_Producto__c r5 WHERE r5.Entrada_Tarifa_Id__c = PricebookEntry.Id ORDER BY " + num("r5.Fecha_Comprobacion__c") + " DESC, r5.rowid DESC LIMIT 1), ' ') AS ultimaRevisionPKey ";
+sql += "FROM PricebookEntry INNER JOIN Product2 ON PricebookEntry.Product2Id = Product2.Id ";
+sql += "WHERE PricebookEntry.Pricebook2Id = (SELECT a2.Tarifa__c FROM Account a2 WHERE a2.Id = #accountPKey#) ";
+sql += "AND IFNULL(PricebookEntry.IsActive, 1) IN (1, '1', 'true') ";
+if (soloPendientes) {
+  sql += "AND " + pendiente + " = 1 ";
+}
+sql += "ORDER BY productName COLLATE NOCASE ASC ";
+
+var sqlParams = {accountPKey: accountPKey, visitPKey: visitPKey};
+return Utils.replaceMacrosParam(sql, sqlParams);
+    ]]></Load>
+    <Update><![CDATA[
+return undefined;
+    ]]></Update>
+    <Insert><![CDATA[
+return undefined;
+    ]]></Insert>
+    <Delete><![CDATA[
+return undefined;
+    ]]></Delete>
+  </Database>
+</DataSource>

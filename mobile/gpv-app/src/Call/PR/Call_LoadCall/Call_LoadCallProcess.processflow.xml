@@ -128,7 +128,12 @@
         <Case value="true" action="StartDSDNavigation_Decision" />
         <CaseElse action="Navigation_Decision" />
       </Action>
-      <Action name="Navigation_Decision" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.mobilityUserGuidance">
+      <!-- GPV: las visitas con la plantilla única "GPV Persan" abren la navegación con pestañas GPV (Call::NavigationProcess) -->
+      <Action name="Navigation_Decision" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.id">
+        <Case value="GPV Persan" action="StartNavigationProcess" />
+        <CaseElse action="Navigation_Decision_Std" />
+      </Action>
+      <Action name="Navigation_Decision_Std" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.mobilityUserGuidance">
         <Case value="Sales" action="StartNavigationStoreCockpit" />
         <Case value="Merchandizing" action="StartNavigationStoreCockpit" />
         <Case value="Delivery" action="StartNavigationProcess" />

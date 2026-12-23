@@ -1,0 +1,59 @@
+<Process name="Gpv::MyNuevoProductoProcess" defaultAction="ShowUI" schemaVersion="0.0.0.5">
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="NuevoBO" type="BoMyGpvNuevoProducto" />
+        <Declaration name="ValidacionOk" type="String" />
+      </Declarations>
+      <Parameters>
+        <Input name="CallBO" type="BoCall" />
+        <Input name="TarifaPKey" type="DomPKey" />
+        <Input name="Ean" type="String" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="CreateNuevo" actionType="CREATE" type="BoMyGpvNuevoProducto">
+        <Parameters>
+          <Input name="tarifaPKey" value="ProcessContext::TarifaPKey" />
+          <Input name="visitaPKey" value="ProcessContext::CallBO.pKey" />
+          <Input name="cuentaPKey" value="ProcessContext::CallBO.bpaMainPKey" />
+          <Input name="ean" value="ProcessContext::Ean" />
+        </Parameters>
+        <Return name="ProcessContext::NuevoBO" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="ShowUI" actionType="VIEW">
+        <UIDescription>Gpv::MyNuevoProductoUI</UIDescription>
+        <Events>
+          <Event name="saveNewProduct" action="Validate" />
+        </Events>
+      </Action>
+      <Action name="Validate" actionType="LOGIC" call="ProcessContext::NuevoBO.myValidar">
+        <Return name="ProcessContext::ValidacionOk" />
+        <TransitionTo action="Validate_Decision" />
+      </Action>
+      <Action name="Validate_Decision" actionType="DECISION" parameter="ProcessContext::ValidacionOk">
+        <Case value="1" action="SaveNuevo" />
+        <CaseEmpty action="InvalidMessage" />
+        <CaseElse action="InvalidMessage" />
+      </Action>
+      <Action name="InvalidMessage" actionType="CONFIRM" confirmType="Ok">
+        <Message messageId="GpvNuevoProductoIncompleto" />
+        <Cases>
+          <Case value="Ok" action="ShowUI" />
+        </Cases>
+      </Action>
+      <Action name="SaveNuevo" actionType="SAVE">
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="End" actionType="END">
+        <ReturnValues>
+          <Return name="refreshRequired" type="Literal" value="1" />
+        </ReturnValues>
+      </Action>
+    </Actions>
+  </Body>
+</Process>

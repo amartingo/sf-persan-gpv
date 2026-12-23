@@ -1,0 +1,24 @@
+<BusinessObject name="BoMyGpvNuevoProducto" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvNuevoProducto" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="name" type="DomText" id="false" dataSourceProperty="name" />
+    <SimpleProperty name="description" type="DomText" id="false" dataSourceProperty="description" />
+    <SimpleProperty name="ean" type="DomText" id="false" dataSourceProperty="ean" />
+    <SimpleProperty name="isActive" type="DomBool" id="false" dataSourceProperty="isActive" />
+    <SimpleProperty name="competitive" type="DomBool" id="false" dataSourceProperty="competitive" />
+    <SimpleProperty name="precio" type="DomMoney" id="false" storable="false" />
+    <SimpleProperty name="tarifaPKey" type="DomPKey" id="false" storable="false" />
+    <SimpleProperty name="visitaPKey" type="DomPKey" id="false" storable="false" />
+    <SimpleProperty name="cuentaPKey" type="DomPKey" id="false" storable="false" />
+    <SimpleProperty name="avisoEan" type="DomText" id="false" storable="false" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods>
+    <Method name="afterCreateAsync" />
+    <Method name="beforeSaveAsync" />
+    <Method name="myValidar" />
+  </Methods>
+</BusinessObject>

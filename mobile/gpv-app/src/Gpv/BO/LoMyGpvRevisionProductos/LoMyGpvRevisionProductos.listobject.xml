@@ -1,0 +1,12 @@
+<ListObject name="LoMyGpvRevisionProductos" generateLoadMethod="true" schemaVersion="1.1" paging="false">
+  <DataSource name="DsLoMyGpvRevisionProductos" />
+  <Item objectClass="LiMyGpvRevisionProducto" />
+  <Methods>
+    <Method name="myGetItemData" />
+    <Method name="myFindByEan" />
+    <Method name="myEscanear" />
+    <Method name="myValidarEan" />
+    <Method name="myInvertirFiltro" />
+    <Method name="myEsVisible" />
+  </Methods>
+</ListObject>

@@ -930,6 +930,35 @@
       <Label id="Toaster_CustomerTaskCreated_Lumina" text="New customer task for {customer} has been created" translationStatus="1"/>
       <Label id="AgendaUserYouSuffix" text="You" translationStatus="1"/>
       <!-- LUMINA-VS: END -->
+      <!-- GPV (app offline Persan) -->
+      <Label id="gpvRevision" text="Review" translationStatus="7" />
+      <Label id="gpvFotoIncidencias" text="Issue photos" translationStatus="7" />
+      <Label id="GpvIniciarVisita" text="Start visit" translationStatus="7" />
+      <Label id="GpvEscanearProducto" text="Scan product" translationStatus="7" />
+      <Label id="GpvNuevoProducto" text="New product" translationStatus="7" />
+      <Label id="GpvFiltroNoComprobados" text="Not checked last visit" translationStatus="7" />
+      <Label id="GpvFiltroTodos" text="Show all products" translationStatus="7" />
+      <Label id="GpvGuardarProducto" text="Save product" translationStatus="7" />
+      <Label id="GpvHacerFoto" text="Take photo" translationStatus="7" />
+      <Label id="GpvSubirFoto" text="Upload photo" translationStatus="7" />
+      <Label id="GpvDatosProducto" text="Product data" translationStatus="7" />
+      <Label id="GpvEan" text="EAN" translationStatus="7" />
+      <Label id="GpvTieneSurtido" text="In assortment?" translationStatus="7" />
+      <Label id="GpvPrecio" text="Price" translationStatus="7" />
+      <Label id="GpvFacing" text="Facing?" translationStatus="7" />
+      <Label id="GpvRoturaStock" text="Out of stock?" translationStatus="7" />
+      <Label id="GpvPromocion" text="Current promotion or discount" translationStatus="7" />
+      <Label id="GpvDetalleComprobacion" text="Check detail" translationStatus="7" />
+      <Label id="GpvFoto" text="Photo" translationStatus="7" />
+      <Label id="GpvNuevoProductoTitulo" text="New product" translationStatus="7" />
+      <Label id="GpvCrearProducto" text="Create product" translationStatus="7" />
+      <Label id="GpvProductoCompetencia" text="New product (competitor)" translationStatus="7" />
+      <Label id="GpvAviso" text="Notice" translationStatus="7" />
+      <Label id="GpvNombre" text="Name" translationStatus="7" />
+      <Label id="GpvEanErroneo" text="The scanned code is not a valid EAN. Scan it again or search by name." translationStatus="7" />
+      <Label id="GpvVisitaNoIniciada" text="Start the visit to review products." translationStatus="7" />
+      <Label id="GpvPrecioNoValido" text="Enter a valid price, for example 1.25." translationStatus="7" />
+      <Label id="GpvNuevoProductoIncompleto" text="Enter the name and a valid price." translationStatus="7" />
     </Global>
     <UserInterfaceContracts>
       <UserInterface id="ApplicationDashboardUI">

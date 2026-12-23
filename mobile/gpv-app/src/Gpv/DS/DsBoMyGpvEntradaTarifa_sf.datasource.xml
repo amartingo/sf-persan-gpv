@@ -1,0 +1,22 @@
+<DataSource name="DsBoMyGpvEntradaTarifa" backendSystem="sf" businessObjectClass="BoMyGpvEntradaTarifa" external="false" editableEntity="PricebookEntry" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="PricebookEntry" column="Id" />
+    <Attribute name="tarifaPKey" table="PricebookEntry" column="Pricebook2Id" />
+    <Attribute name="productoPKey" table="PricebookEntry" column="Product2Id" />
+    <Attribute name="unitPrice" table="PricebookEntry" column="UnitPrice" />
+    <Attribute name="isActive" table="PricebookEntry" column="IsActive" />
+    <Attribute name="useStandardPrice" table="PricebookEntry" column="UseStandardPrice" />
+    <Attribute name="precioVisita" table="PricebookEntry" column="Precio_Visita__c" />
+    <Attribute name="fechaUltimaComprobacion" table="PricebookEntry" column="Fecha_Ultima_Comprobacion__c" />
+  </Attributes>
+  <Entities>
+    <Entity name="PricebookEntry" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+    PricebookEntry.Id = #pKey#
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

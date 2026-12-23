@@ -23,7 +23,8 @@
     <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
       <Area areaName="mainArea" areaPattern="GroupedElementsArea">
         <GroupElement name="CallTemplate">
-          <Lookup name="CallTemplateInput">
+          <!-- GPV: plantilla única, no se puede elegir otra -->
+          <Lookup name="CallTemplateInput" disabled="true">
             <Bindings>
               <Resource target="Label" type="Label" defaultLabel="Call Type" id="callTypeId" />
               <Binding target="Value" binding="ProcessContext::WizardBO.callMetaLookup.text" bindingMode="ONE_WAY" />

@@ -52,6 +52,13 @@
       <Value picklist="Error"/>
     </PicklistSource>
   </Domain>
+  <!-- GPV: Revision_Producto__c.Detalle_Comprobacion__c (mapeo de picklist DomGpvDetalleComprobacion) -->
+  <Domain name="DomGpvDetalleComprobacion" baseType="Toggle" length="40">
+    <Initializer>
+      <Default value="' '" />
+      <Empty value="" />
+    </Initializer>
+  </Domain>
   <Domain name="DomVisitPriority" baseType="Toggle" length="40">
     <Initializer>
       <Default value="' '" />

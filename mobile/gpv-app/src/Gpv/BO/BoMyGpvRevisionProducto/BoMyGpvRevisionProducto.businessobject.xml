@@ -1,0 +1,31 @@
+<BusinessObject name="BoMyGpvRevisionProducto" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvRevisionProducto" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="visitaPKey" type="DomPKey" id="false" dataSourceProperty="visitaPKey" />
+    <SimpleProperty name="cuentaPKey" type="DomPKey" id="false" dataSourceProperty="cuentaPKey" />
+    <SimpleProperty name="productoPKey" type="DomPKey" id="false" dataSourceProperty="productoPKey" />
+    <SimpleProperty name="tarifaPKey" type="DomPKey" id="false" dataSourceProperty="tarifaPKey" />
+    <SimpleProperty name="entradaTarifaId" type="DomPKey" id="false" dataSourceProperty="entradaTarifaId" />
+    <SimpleProperty name="tieneSurtido" type="DomBool" id="false" dataSourceProperty="tieneSurtido" />
+    <SimpleProperty name="precio" type="DomMoney" id="false" dataSourceProperty="precio" />
+    <SimpleProperty name="facing" type="DomBool" id="false" dataSourceProperty="facing" />
+    <SimpleProperty name="roturaStock" type="DomBool" id="false" dataSourceProperty="roturaStock" />
+    <SimpleProperty name="promocion" type="DomText" id="false" dataSourceProperty="promocion" />
+    <SimpleProperty name="detalle" type="DomGpvDetalleComprobacion" id="false" dataSourceProperty="detalle" />
+    <SimpleProperty name="fechaComprobacion" type="DomDate" id="false" dataSourceProperty="fechaComprobacion" />
+    <SimpleProperty name="productName" type="DomText" id="false" storable="false" />
+    <SimpleProperty name="eanTexto" type="DomText" id="false" storable="false" />
+    <SimpleProperty name="fotosTexto" type="DomText" id="false" storable="false" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods>
+    <Method name="afterCreateAsync" />
+    <Method name="beforeSaveAsync" />
+    <Method name="mySetDisplay" />
+    <Method name="myValidar" />
+    <Method name="myActualizarFotos" />
+  </Methods>
+</BusinessObject>

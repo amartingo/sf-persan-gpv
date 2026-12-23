@@ -1,0 +1,16 @@
+<DataSource name="DsBoMyGpvTienda" backendSystem="sf" businessObjectClass="BoMyGpvTienda" external="false" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Account" column="Id" />
+    <Attribute name="tarifaPKey" table="Account" column="Tarifa__c" />
+  </Attributes>
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+    Account.Id = #pKey#
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

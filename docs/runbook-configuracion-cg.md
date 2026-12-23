@@ -147,3 +147,55 @@ Aplicado con `scripts/gpv/configurar-sync.py --org validpersan --backup-dir <car
 - Account, PricebookEntry, Pricebook2 y Revisión no tienen lista de field sets: sincronizan los campos con FLS del usuario (como Account en TquilaONE).
 - Fotos: la app usa las tablas locales `SF_File` / `SF_FileLink` (adjuntos estándar, enlazados por `ParentId`). Los tracked objects de ficheros (`ContentVersion`…) son solo de metadatos. Foto de incidencias → visita; foto de producto → Revisión de producto. **Sin confirmar en dispositivo.**
 - Pendiente tras subir el paquete de la app: **Force Client Metadata Update** y sincronizar el móvil antes de probar (sin eso no hay tablas ni columnas nuevas y no sale error).
+
+## 12. App móvil GPV (Modeler) — versión 1 (23/12/2026)
+
+Workspace: `mobile/gpv-app` (contracts 264.0002.00, plugin `@ind-rcg/modeler-sfdx-cli-plugin` 264.1045.0). Compila en Linux (`sf modeler workspace build -p mobile/gpv-app`).
+
+### Qué ve el GPV
+
+Una visita con la plantilla **"GPV Persan"** abre una navegación con 4 pestañas:
+
+| Pestaña | Tipo | Qué hace |
+|---|---|---|
+| **Revisión** (por defecto) | A medida (`Gpv::MyRevisionTabProcess`) | Lista de los productos del pricebook de la tienda (`Account.Tarifa__c`) con precio y fecha de última comprobación; buscador (nombre/EAN); menú: **Iniciar visita** (si está planificada), **Escanear producto**, **Nuevo producto**, filtro **No comprobados última visita** / Ver todos. Sin visita iniciada no deja revisar productos |
+| Notas | Estándar (`Call::NotesTabProcess`) | Notas de la visita en `Visit.cgcloud__Note__c` (estándar CG; muestra también las de visitas anteriores). `Visit.Notas__c` queda sin uso |
+| Foto incidencias | Estándar (`Call::AttachmentTabProcess`) | Fotos de la visita (adjuntos estándar) |
+| Resumen | Estándar (`Call::CompleteTabProcess`) | Cerrar la visita |
+
+- **Ficha de producto** (`Gpv::MyRevisionProductoProcess`): ¿surtido?, precio, ¿facing?, ¿rotura?, promoción, detalle de comprobación (picklist) y foto. Crea la `Revision_Producto__c` de esta visita (o edita la existente), **precargada con la revisión anterior** de ese producto. La foto usa la captura estándar (`Call::CapturePictureProcess`) enlazada a la revisión (`jDTPKey`); la revisión se guarda antes de la foto para que el padre suba primero.
+- **Escanear**: escáner nativo; valida el dígito de control (EAN-8/12/13/14). Si el EAN es erróneo avisa; si está en la tarifa de la tienda abre su ficha; si no, abre el alta de producto con el EAN.
+- **Nuevo producto** (`Gpv::MyNuevoProductoProcess`): nombre, precio y EAN. Guarda en el mismo envío Product2 (competencia, activo) → PricebookEntry en la tarifa de la tienda → revisión "Comprobado".
+- **Filtro "No comprobados última visita"**: fecha efectiva de comprobación (la más reciente entre `PricebookEntry.Fecha_Ultima_Comprobacion__c` y las revisiones locales) anterior a la fecha de la visita anterior (`Account.Fecha_Ultima_Visita__c`, o `Fecha_Visita_Anterior__c` si la última ya es hoy). Los nunca comprobados también salen. Se calcula en el móvil: no sube cambios de Account.
+- **Alta de visita**: el campo de plantilla está bloqueado; se rellena con la plantilla por defecto del usuario ("GPV Persan").
+
+### Contratos
+
+| Tipo | Ficheros |
+|---|---|
+| Nuevos (módulo `src/Gpv`) | DS `DsLoMyGpvRevisionProductos` (programado), `DsBoMyGpvRevisionProducto`, `DsBoMyGpvNuevoProducto`, `DsBoMyGpvEntradaTarifa`, `DsBoMyGpvTienda`; BO/LO homónimos con su lógica en `Mv2/`; procesos y UIs `Gpv_MyRevisionTab`, `Gpv_MyRevisionProducto`, `Gpv_MyNuevoProducto` |
+| Estándar modificados (copia en `mobile/gpv-app/.orig_backup/*.gpv-*`) | `Call_LoadCallProcess` y `Call_NavigationProcess` (decisión por `luCallMeta.id = "GPV Persan"` → navegación GPV; el resto de plantillas sigue el estándar), `Call_CreateNewWizardUI` (plantilla bloqueada), `SharedWebData/Domains.xml` (dominio `DomGpvDetalleComprobacion`), locales `en`/`es` y `Global Labels` (etiquetas `Gpv*`) |
+
+- Regla del Modeler: todo contrato propio lleva **My** (`BoMy…`, `LoMy…`, `DsBoMy…`, `Gpv::My…Process`).
+- La SQL de la lista se probó contra una base SQLite de prueba con los mismos campos (pendientes, precio, fechas).
+
+### Publicación
+
+| Paso | Resultado |
+|---|---|
+| `build` + `package` | `appl/build/deployment.zip` 4.168.186 bytes |
+| Subida (página `cgc_sync__DeploymentMobilityPackage_New`, automatizada con Playwright y la sesión de la CLI) | `SMADP-000000` "GPV Persan v1": *Validation completed successfully*; fichero guardado del mismo tamaño |
+| Asignación (API, `Assignment_to_User`, publicación ya pasada) | `SMADPA-000000` → `cgoffline@persan.com`, estado **Published** |
+| Force Client Metadata Update (página `…_ForceMetadata`) | Ejecutado. Aún no hay dispositivos registrados: la primera sincronización baja todo |
+
+Red del entorno cloud ampliada para la subida: `persan--valid.sandbox.file.force.com`, `persan--valid--cgc-sync.sandbox.vf.force.com`, `persan--valid.sandbox.lightning.force.com`.
+
+**Revertir**: reasignar un paquete anterior con publicación más reciente o revocar `SMADP-000000`; contratos estándar desde `.orig_backup/`.
+
+### Prueba en el dispositivo (pendiente)
+
+1. Instalar la app CG offline, login con `cgoffline@persan.com` (sandbox) y sincronizar.
+2. Agenda → visita de hoy de una tienda "GPV TEST" → debe abrir **Revisión** con los 12 productos.
+3. Sin iniciar: tocar un producto avisa "Inicia la visita". Iniciar visita → editar un producto → Guardar → la fila muestra fecha de hoy y "Revisado en esta visita".
+4. Foto de producto, escanear (EAN existente y uno inventado), nuevo producto, notas, foto incidencias, completar.
+5. Repetir **sin conexión** y sincronizar al final. Revisar `cgc_sync__Sync_Mobile_App_Log__c` (sin `UPLOAD_ERROR`) y en la org: revisiones, PricebookEntry (precio/fecha), Product2 de competencia, Account (fechas), ficheros enlazados a revisiones.

@@ -1,0 +1,129 @@
+<Process name="Gpv::MyRevisionProductoProcess" defaultAction="Existe_Decision" schemaVersion="0.0.0.5">
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="RevisionBO" type="BoMyGpvRevisionProducto" />
+        <Declaration name="ValidacionOk" type="String" />
+        <Declaration name="FotoOk" type="String" />
+      </Declarations>
+      <Parameters>
+        <Input name="CallBO" type="BoCall" />
+        <Input name="EntradaTarifaId" type="DomPKey" />
+        <Input name="ProductoPKey" type="DomPKey" />
+        <Input name="TarifaPKey" type="DomPKey" />
+        <Input name="ProductName" type="String" />
+        <Input name="Ean" type="String" />
+        <Input name="Precio" type="DomMoney" />
+        <Input name="RevisionVisitaPKey" type="DomPKey" />
+        <Input name="UltimaRevisionPKey" type="DomPKey" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions />
+  </Entry>
+  <Body>
+    <Actions>
+      <!-- Si ya hay revisión de este producto en esta visita se edita; si no, se crea precargada -->
+      <Action name="Existe_Decision" actionType="DECISION" parameter="ProcessContext::RevisionVisitaPKey">
+        <CaseEmpty action="CreateRevision" />
+        <Case value=" " action="CreateRevision" />
+        <CaseElse action="LoadRevision" />
+      </Action>
+      <Action name="CreateRevision" actionType="CREATE" type="BoMyGpvRevisionProducto">
+        <Parameters>
+          <Input name="visitaPKey" value="ProcessContext::CallBO.pKey" />
+          <Input name="cuentaPKey" value="ProcessContext::CallBO.bpaMainPKey" />
+          <Input name="productoPKey" value="ProcessContext::ProductoPKey" />
+          <Input name="tarifaPKey" value="ProcessContext::TarifaPKey" />
+          <Input name="entradaTarifaId" value="ProcessContext::EntradaTarifaId" />
+          <Input name="productName" value="ProcessContext::ProductName" />
+          <Input name="ean" value="ProcessContext::Ean" />
+          <Input name="precio" value="ProcessContext::Precio" />
+          <Input name="ultimaRevisionPKey" value="ProcessContext::UltimaRevisionPKey" />
+        </Parameters>
+        <Return name="ProcessContext::RevisionBO" />
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="LoadRevision" actionType="LOAD" type="BoMyGpvRevisionProducto">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::RevisionVisitaPKey" />
+        </Parameters>
+        <Return name="ProcessContext::RevisionBO" />
+        <TransitionTo action="SetDisplay" />
+      </Action>
+      <Action name="SetDisplay" actionType="LOGIC" call="ProcessContext::RevisionBO.mySetDisplay">
+        <Parameters>
+          <Input name="productName" value="ProcessContext::ProductName" />
+          <Input name="ean" value="ProcessContext::Ean" />
+          <Input name="callBO" value="ProcessContext::CallBO" />
+        </Parameters>
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="ShowUI" actionType="VIEW">
+        <UIDescription>Gpv::MyRevisionProductoUI</UIDescription>
+        <Events>
+          <Event name="saveProduct" action="Validate" />
+          <Event name="takePicture" action="SaveBeforePicture" />
+          <Event name="selectPicture" action="SaveBeforeGallery" />
+        </Events>
+      </Action>
+      <Action name="Validate" actionType="LOGIC" call="ProcessContext::RevisionBO.myValidar">
+        <Return name="ProcessContext::ValidacionOk" />
+        <TransitionTo action="Validate_Decision" />
+      </Action>
+      <Action name="Validate_Decision" actionType="DECISION" parameter="ProcessContext::ValidacionOk">
+        <Case value="1" action="SaveRevision" />
+        <CaseEmpty action="InvalidPriceMessage" />
+        <CaseElse action="InvalidPriceMessage" />
+      </Action>
+      <Action name="InvalidPriceMessage" actionType="CONFIRM" confirmType="Ok">
+        <Message messageId="GpvPrecioNoValido" />
+        <Cases>
+          <Case value="Ok" action="ShowUI" />
+        </Cases>
+      </Action>
+      <Action name="SaveRevision" actionType="SAVE">
+        <TransitionTo action="End" />
+      </Action>
+      <!-- Foto del producto: la revisión se guarda antes, para que la foto (enlazada a ella)
+           suba siempre detrás de su registro padre. La captura es la estándar de la visita. -->
+      <Action name="SaveBeforePicture" actionType="SAVE">
+        <TransitionTo action="TakePicture" />
+      </Action>
+      <Action name="TakePicture" actionType="PROCESS" process="Call::CapturePictureProcess">
+        <Parameters>
+          <Input name="MainBO" value="ProcessContext::CallBO" />
+          <Input name="jDTPKey" value="ProcessContext::RevisionBO.pKey" />
+        </Parameters>
+        <ReturnValues>
+          <Return name="ProcessContext::FotoOk" value="success" />
+        </ReturnValues>
+        <TransitionTo action="RefreshPictures" />
+      </Action>
+      <Action name="SaveBeforeGallery" actionType="SAVE">
+        <TransitionTo action="SelectPicture" />
+      </Action>
+      <Action name="SelectPicture" actionType="PROCESS" process="Call::CapturePictureProcess">
+        <Parameters>
+          <Input name="MainBO" value="ProcessContext::CallBO" />
+          <Input name="jDTPKey" value="ProcessContext::RevisionBO.pKey" />
+          <Input name="openGallery" type="Literal" value="1" />
+        </Parameters>
+        <ReturnValues>
+          <Return name="ProcessContext::FotoOk" value="success" />
+        </ReturnValues>
+        <TransitionTo action="RefreshPictures" />
+      </Action>
+      <Action name="RefreshPictures" actionType="LOGIC" call="ProcessContext::RevisionBO.myActualizarFotos">
+        <Parameters>
+          <Input name="callBO" value="ProcessContext::CallBO" />
+        </Parameters>
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="End" actionType="END">
+        <ReturnValues>
+          <Return name="refreshRequired" type="Literal" value="1" />
+        </ReturnValues>
+      </Action>
+    </Actions>
+  </Body>
+</Process>

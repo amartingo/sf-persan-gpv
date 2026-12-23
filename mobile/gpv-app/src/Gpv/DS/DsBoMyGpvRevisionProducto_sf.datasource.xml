@@ -1,0 +1,27 @@
+<DataSource name="DsBoMyGpvRevisionProducto" backendSystem="sf" businessObjectClass="BoMyGpvRevisionProducto" external="false" editableEntity="Revision_Producto__c" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Revision_Producto__c" column="Id" />
+    <Attribute name="visitaPKey" table="Revision_Producto__c" column="Visita__c" />
+    <Attribute name="cuentaPKey" table="Revision_Producto__c" column="Cuenta__c" />
+    <Attribute name="productoPKey" table="Revision_Producto__c" column="Producto__c" />
+    <Attribute name="tarifaPKey" table="Revision_Producto__c" column="Tarifa__c" />
+    <Attribute name="entradaTarifaId" table="Revision_Producto__c" column="Entrada_Tarifa_Id__c" />
+    <Attribute name="tieneSurtido" table="Revision_Producto__c" column="Tiene_Surtido__c" />
+    <Attribute name="precio" table="Revision_Producto__c" column="Precio__c" />
+    <Attribute name="facing" table="Revision_Producto__c" column="Facing__c" />
+    <Attribute name="roturaStock" table="Revision_Producto__c" column="Rotura_Stock__c" />
+    <Attribute name="promocion" table="Revision_Producto__c" column="Promocion_Vigente__c" />
+    <Attribute name="detalle" table="Revision_Producto__c" column="Detalle_Comprobacion__c" />
+    <Attribute name="fechaComprobacion" table="Revision_Producto__c" column="Fecha_Comprobacion__c" />
+  </Attributes>
+  <Entities>
+    <Entity name="Revision_Producto__c" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+    Revision_Producto__c.Id = #pKey#
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

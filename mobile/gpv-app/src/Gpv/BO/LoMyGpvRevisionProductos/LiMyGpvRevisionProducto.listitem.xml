@@ -1,0 +1,18 @@
+<ListItem name="LiMyGpvRevisionProducto">
+  <SimpleProperties>
+    <SimpleProperty id="true" name="pKey" type="DomPKey" storable="false" dataSourceProperty="pKey" />
+    <SimpleProperty name="productPKey" type="DomPKey" storable="false" dataSourceProperty="productPKey" />
+    <SimpleProperty name="pricebookPKey" type="DomPKey" storable="false" dataSourceProperty="pricebookPKey" />
+    <SimpleProperty name="ean" type="DomText" storable="false" dataSourceProperty="ean" />
+    <SimpleProperty name="productName" type="DomText" storable="false" dataSourceProperty="productName" />
+    <SimpleProperty name="eanText" type="DomText" storable="false" dataSourceProperty="eanText" />
+    <SimpleProperty name="precio" type="DomMoney" storable="false" dataSourceProperty="precio" />
+    <SimpleProperty name="precioTexto" type="DomText" storable="false" dataSourceProperty="precioTexto" />
+    <SimpleProperty name="fechaTexto" type="DomText" storable="false" dataSourceProperty="fechaTexto" />
+    <SimpleProperty name="estadoTexto" type="DomText" storable="false" dataSourceProperty="estadoTexto" />
+    <SimpleProperty name="comprobadoVisita" type="DomBool" storable="false" dataSourceProperty="comprobadoVisita" />
+    <SimpleProperty name="pendiente" type="DomBool" storable="false" dataSourceProperty="pendiente" />
+    <SimpleProperty name="revisionVisitaPKey" type="DomPKey" storable="false" dataSourceProperty="revisionVisitaPKey" />
+    <SimpleProperty name="ultimaRevisionPKey" type="DomPKey" storable="false" dataSourceProperty="ultimaRevisionPKey" />
+  </SimpleProperties>
+</ListItem>

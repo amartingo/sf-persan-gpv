@@ -1,0 +1,138 @@
+<UIDescription name="Gpv::MyRevisionTabUI" schemaVersion="0.0.0.5" layoutType="blank" uxMode="compatibility">
+  <Page pagePattern="SingleSectionPage">
+    <PageHeader>
+      <Bindings>
+        <Binding target="title" binding="ProcessContext::MainBO.luCustomer.name" />
+      </Bindings>
+      <MenuItems>
+        <MenuItem directlyVisible="true" itemId="startVisit">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
+              <Parameters>
+                <Input name="valor" value="ProcessContext::MainBO.clbStatus" />
+                <Input name="esperado" type="Literal" value="Planned" />
+              </Parameters>
+            </Binding>
+            <Resource target="Text" type="Label" id="GpvIniciarVisita" defaultLabel="Iniciar visita" />
+            <Resource target="Icon" type="Image" id="StartVisit" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="startVisit" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="true" itemId="scanProduct">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvEscanearProducto" defaultLabel="Escanear producto" />
+            <Resource target="Icon" type="Image" id="BarcodeDarkGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="scanProduct" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="true" itemId="newProduct">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvNuevoProducto" defaultLabel="Nuevo producto" />
+            <Resource target="Icon" type="Image" id="Plus_PB" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="newProduct" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="false" itemId="filterPending">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
+              <Parameters>
+                <Input name="valor" value="ProcessContext::SoloPendientes" />
+                <Input name="esperado" type="Literal" value="0" />
+              </Parameters>
+            </Binding>
+            <Resource target="Text" type="Label" id="GpvFiltroNoComprobados" defaultLabel="No comprobados última visita" />
+            <Resource target="Icon" type="Image" id="FilterDarkGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="toggleFilter" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="false" itemId="filterAll">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
+              <Parameters>
+                <Input name="valor" value="ProcessContext::SoloPendientes" />
+                <Input name="esperado" type="Literal" value="1" />
+              </Parameters>
+            </Binding>
+            <Resource target="Text" type="Label" id="GpvFiltroTodos" defaultLabel="Ver todos los productos" />
+            <Resource target="Icon" type="Image" id="ListDarkGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="toggleFilter" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+    </PageHeader>
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="SingleElementArea">
+        <GroupedList name="GpvRevisionList" searchable="true" dataSource="ProcessContext::Lista.Items[]">
+          <SearchAttributes>
+            <SearchAttribute name="productName" />
+            <SearchAttribute name="ean" />
+          </SearchAttributes>
+          <Items name="Items" itemPattern="GpvRevisionItem">
+            <ItemListLayout>
+              <Default>
+                <Col flex="1">
+                  <Row layoutType="itemIdentifier" bindingId="ProductName" />
+                  <Row layoutType="itemSecondary" bindingId="Fecha" />
+                  <Row layoutType="itemSecondary" bindingId="Ean" />
+                </Col>
+                <Col width="9em">
+                  <Row layoutType="itemValue" bindingId="Precio" />
+                  <Row layoutType="itemSecondary" bindingId="Estado" />
+                </Col>
+              </Default>
+              <Tablet>
+                <Default>
+                  <Col flex="1">
+                    <Row layoutType="itemIdentifier" bindingId="ProductName" />
+                    <Row layoutType="itemSecondary" bindingId="Fecha" />
+                    <Row layoutType="itemSecondary" bindingId="Ean" />
+                  </Col>
+                  <Col width="11em">
+                    <Row layoutType="itemValue" bindingId="Precio" />
+                    <Row layoutType="itemSecondary" bindingId="Estado" />
+                  </Col>
+                </Default>
+              </Tablet>
+              <Phone>
+                <Default>
+                  <Col flex="1">
+                    <Row layoutType="itemIdentifier" bindingId="ProductName" />
+                    <Row layoutType="itemSecondary" bindingId="Fecha" />
+                    <Row layoutType="itemSecondary" bindingId="Estado" />
+                  </Col>
+                  <Col width="6em">
+                    <Row layoutType="itemValue" bindingId="Precio" />
+                  </Col>
+                </Default>
+              </Phone>
+            </ItemListLayout>
+            <Bindings>
+              <Binding target="ProductName" type="Text" binding=".productName" bindingMode="ONE_WAY" />
+              <Binding target="Fecha" type="Text" binding=".fechaTexto" bindingMode="ONE_WAY" />
+              <Binding target="Ean" type="Text" binding=".eanText" bindingMode="ONE_WAY" />
+              <Binding target="Precio" type="Text" binding=".precioTexto" bindingMode="ONE_WAY" />
+              <Binding target="Estado" type="Text" binding=".estadoTexto" bindingMode="ONE_WAY" />
+            </Bindings>
+          </Items>
+          <Events>
+            <ItemSelectedEvent event="itemSelected">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+              </Params>
+            </ItemSelectedEvent>
+          </Events>
+        </GroupedList>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>
