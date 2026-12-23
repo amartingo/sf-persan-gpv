@@ -325,3 +325,14 @@ Lección: en el Modeler, **todo BO propio debe protegerse del guardado automáti
 Actualizados: field files del repo, flow `GPV_Revision_Actualiza_Tarifa` (probado con rollback: la revisión sigue actualizando el precio y la fecha del PricebookEntry), permission sets, `Custom_Index_List__c` del tracked object, `configurar-sync.py`, `crear-datos-prueba.py` y los datasources del móvil. `Account.Tarifa__c` no cambia. Copia previa (metadatos + 9 revisiones en JSON) en el scratchpad.
 
 **En el móvil hay que borrar los datos de la app** antes de la v5: cambian columnas de la base local y quedan en cola los productos vacíos de la prueba de la v4, que fallan en cada sincronización.
+
+### v6 (`SMADP-000005` "GPV Persan v6", asignada y publicada; Force Client Metadata Update)
+
+Prueba de la v5 correcta. Cambios visuales:
+
+| Pantalla | Quitado | Fichero (copia en `.orig_backup/*.gpv-tarjetas`) |
+|---|---|---|
+| Your Day | Tarjetas Guidance (mapa y "Show Tour"; evita que pida la clave de Google Maps), CRM Analytics, Quick Access, Notifications, Customer Tasks Today, Tasks Due Today y Overdue Customers. Quedan Summary, Visitas, Reporting y Activities | `Application_CockpitUI` |
+| Ficha de ejecución de visita | Tarjeta Order History (no hay pedidos) | `Visit_RetailStoreCockpitUI` |
+
+Al iniciar sesión la app sigue consultando la clave de Google Maps y, si no hay, deja "Not able to fetch Google API Key" en el log (no se muestra al usuario). La agenda conserva sus vistas con mapa.
