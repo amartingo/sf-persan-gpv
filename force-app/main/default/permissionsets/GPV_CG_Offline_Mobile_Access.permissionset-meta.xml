@@ -167,4 +167,8 @@
         <recordType>Visit.cgcloud__Default</recordType>
         <visible>true</visible>
     </recordTypeVisibilities>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>RunCGCloudSyncPackage</name>
+    </userPermissions>
 </PermissionSet>
