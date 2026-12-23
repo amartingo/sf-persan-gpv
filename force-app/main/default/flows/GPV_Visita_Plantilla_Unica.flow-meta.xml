@@ -3,14 +3,14 @@
     <apiVersion>68.0</apiVersion>
     <assignments>
         <name>Asignar_plantilla_y_responsables</name>
-        <label>Asignar plantilla y responsables</label>
+        <label>Quitar visit template y asignar responsables</label>
         <locationX>50</locationX>
-        <locationY>600</locationY>
+        <locationY>720</locationY>
         <assignmentItems>
             <assignToReference>$Record.cgcloud__Visit_Template__c</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>fxPlantilla</elementReference>
+                <stringValue></stringValue>
             </value>
         </assignmentItems>
         <assignmentItems>
@@ -30,9 +30,9 @@
     </assignments>
     <decisions>
         <name>Es_visita_CG</name>
-        <label>¿Visita CG?</label>
+        <label>¿Visita CG de un usuario GPV?</label>
         <locationX>182</locationX>
-        <locationY>480</locationY>
+        <locationY>600</locationY>
         <defaultConnectorLabel>No</defaultConnectorLabel>
         <rules>
             <name>Si</name>
@@ -44,19 +44,21 @@
                     <stringValue>cgcloud</stringValue>
                 </rightValue>
             </conditions>
+            <conditions>
+                <leftValueReference>Get_Asignacion_GPV.Id</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
             <connector>
                 <targetReference>Asignar_plantilla_y_responsables</targetReference>
             </connector>
             <label>Sí</label>
         </rules>
     </decisions>
-    <description>GPV: (1) toda visita CG lleva la plantilla única de GPV_Config.Default (Plantilla_Visita__c); se corrige en lugar de rechazar para no bloquear subidas del móvil. (2) VisitorId y cgcloud__Responsible__c siempre informados: el ordenador rellena VisitorId y la agenda del móvil usa Responsible (lección p. 85); si faltan los dos se usa el propietario.</description>
+    <description>GPV (visitas CG de usuarios con el permission set GPV_CG_Offline_Mobile_Access): (1) sin visit template, porque las tareas van en el action plan GPV Persan (camino Retail Execution) y con template el paquete CG no deja iniciar la visita. Es before-save para ir antes del trigger del paquete, también en visitas creadas e iniciadas sin conexión. (2) VisitorId y cgcloud__Responsible__c siempre informados: el ordenador rellena VisitorId y el móvil usa Responsible (lección p. 85); si faltan los dos se usa el propietario.</description>
     <environments>Default</environments>
-    <formulas>
-        <name>fxPlantilla</name>
-        <dataType>String</dataType>
-        <expression>IF(ISBLANK({!Get_Plantilla.Id}), {!$Record.cgcloud__Visit_Template__c}, {!Get_Plantilla.Id})</expression>
-    </formulas>
     <formulas>
         <name>fxResponsable</name>
         <dataType>String</dataType>
@@ -67,8 +69,8 @@
         <dataType>String</dataType>
         <expression>IF(NOT(ISBLANK({!$Record.VisitorId})), {!$Record.VisitorId}, {!fxResponsable})</expression>
     </formulas>
-    <interviewLabel>GPV Visita - Plantilla única {!$Flow.CurrentDateTime}</interviewLabel>
-    <label>GPV Visita - Plantilla única y responsables</label>
+    <interviewLabel>GPV Visita - Sin template y responsables {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>GPV Visita - Sin visit template y responsables</label>
     <processMetadataValues>
         <name>BuilderType</name>
         <value>
@@ -83,29 +85,30 @@
     </processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
     <recordLookups>
-        <name>Get_Config</name>
-        <label>Configuración GPV</label>
+        <name>Get_PS_GPV</name>
+        <label>Permission set móvil GPV</label>
         <locationX>182</locationX>
         <locationY>120</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
-            <targetReference>Get_Plantilla</targetReference>
+            <targetReference>Get_Asignacion_GPV</targetReference>
         </connector>
         <filterLogic>and</filterLogic>
         <filters>
-            <field>DeveloperName</field>
+            <field>Name</field>
             <operator>EqualTo</operator>
             <value>
-                <stringValue>Default</stringValue>
+                <stringValue>GPV_CG_Offline_Mobile_Access</stringValue>
             </value>
         </filters>
         <getFirstRecordOnly>true</getFirstRecordOnly>
-        <object>GPV_Config__mdt</object>
+        <object>PermissionSet</object>
+        <queriedFields>Id</queriedFields>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
-        <name>Get_Plantilla</name>
-        <label>Plantilla de visita</label>
+        <name>Get_Asignacion_GPV</name>
+        <label>¿El visitante es usuario GPV?</label>
         <locationX>182</locationX>
         <locationY>240</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
@@ -114,28 +117,29 @@
         </connector>
         <filterLogic>and</filterLogic>
         <filters>
-            <field>Name</field>
+            <field>PermissionSetId</field>
             <operator>EqualTo</operator>
             <value>
-                <elementReference>Get_Config.Plantilla_Visita__c</elementReference>
+                <elementReference>Get_PS_GPV.Id</elementReference>
             </value>
         </filters>
         <filters>
-            <field>cgcloud__Active__c</field>
+            <field>AssigneeId</field>
             <operator>EqualTo</operator>
             <value>
-                <booleanValue>true</booleanValue>
+                <elementReference>fxVisitante</elementReference>
             </value>
         </filters>
         <getFirstRecordOnly>true</getFirstRecordOnly>
-        <object>cgcloud__Visit_Template__c</object>
+        <object>PermissionSetAssignment</object>
+        <queriedFields>Id</queriedFields>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
         <name>Get_Tipo_Registro</name>
         <label>Tipo de registro de la visita</label>
         <locationX>182</locationX>
-        <locationY>360</locationY>
+        <locationY>480</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
             <targetReference>Es_visita_CG</targetReference>
@@ -156,7 +160,7 @@
         <locationX>56</locationX>
         <locationY>0</locationY>
         <connector>
-            <targetReference>Get_Config</targetReference>
+            <targetReference>Get_PS_GPV</targetReference>
         </connector>
         <object>Visit</object>
         <recordTriggerType>CreateAndUpdate</recordTriggerType>

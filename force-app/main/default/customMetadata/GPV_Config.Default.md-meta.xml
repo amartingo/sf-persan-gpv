@@ -10,4 +10,8 @@
         <field>Plantilla_Visita__c</field>
         <value xsi:type="xsd:string">GPV Persan</value>
     </values>
+    <values>
+        <field>Plantilla_Plan_Accion__c</field>
+        <value xsi:type="xsd:string">GPV Persan</value>
+    </values>
 </CustomMetadata>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Plantilla_Plan_Accion__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <description>Nombre de la action plan template (Retail, Visit) que se asigna a las visitas de los usuarios GPV (GPV_VisitaPlanService). Vacío = desactivado.</description>
+    <label>Plantilla de plan de acción</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

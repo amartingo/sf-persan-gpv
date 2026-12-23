@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Plantilla_Visita__c</fullName>
     <fieldManageability>DeveloperControlled</fieldManageability>
-    <description>Nombre de la única plantilla de visita (cgcloud__Visit_Template__c) que se asigna a toda visita.</description>
+    <description>Nombre de la plantilla de visita (cgcloud__Visit_Template__c) que usa el alta de visitas del móvil. En el servidor las visitas GPV se guardan sin template (flow GPV_Visita_Plantilla_Unica) y llevan el action plan de Plantilla_Plan_Accion__c.</description>
     <label>Plantilla de visita</label>
     <length>80</length>
     <required>false</required>

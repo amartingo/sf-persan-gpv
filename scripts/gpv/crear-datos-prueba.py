@@ -19,6 +19,9 @@ Crea:
     completada el día de la "visita anterior" con 3 revisiones de producto
     (prueba los flows GPV del servidor). Visit y Revision_Producto__c son privados:
     las visitas se comparten con el usuario móvil (VisitShare) y las revisiones son suyas.
+  - Visitas sin visit template (flow GPV_Visita_Plantilla_Unica) y con el action plan
+    "GPV Persan" (Revisión, Notas, Foto incidencias), que pone el trigger GPV_Visit; al final
+    se llama a GPV_VisitaPlanService.apply para las abiertas por si alguna quedó sin plan.
   - Lanza cgcloud.EffectiveAccountManagerSyncBatch: los Account Managers pasan al
     equipo de cuenta y el usuario móvil ve sus tiendas (Account es privado).
 """
@@ -217,8 +220,14 @@ for r in q(f"SELECT Id FROM Visit WHERE Account.Name LIKE '{MARCA}%'"):
 for r in q(f"SELECT Id FROM Revision_Producto__c WHERE Cuenta__r.Name LIKE '{MARCA}%' AND OwnerId != '{UID}'"):
     update('Revision_Producto__c', r['Id'], {'OwnerId': UID})
     print(f'  ~ Revision_Producto__c {r["Id"]} -> propietario usuario móvil')
-print('Sincronización de Account Managers -> equipos de cuenta (visibilidad de tiendas)')
 import tempfile, os
+print('Action plan GPV en las visitas abiertas (idempotente)')
+with tempfile.NamedTemporaryFile('w', suffix='.apex', delete=False) as fh:
+    fh.write("Set<Id> ids = new Map<Id, Visit>([SELECT Id FROM Visit WHERE Account.Name LIKE '" + MARCA + "%' "
+             "AND Status IN ('Planned','InProgress')]).keySet(); "
+             "System.debug('GPV pendientes=' + GPV_VisitaPlanService.apply(ids));")
+sf(['apex', 'run', '-f', fh.name]); os.unlink(fh.name)
+print('Sincronización de Account Managers -> equipos de cuenta (visibilidad de tiendas)')
 with tempfile.NamedTemporaryFile('w', suffix='.apex', delete=False) as fh:
     fh.write('Database.executeBatch(new cgcloud.EffectiveAccountManagerSyncBatch());')
 sf(['apex', 'run', '-f', fh.name]); os.unlink(fh.name)
