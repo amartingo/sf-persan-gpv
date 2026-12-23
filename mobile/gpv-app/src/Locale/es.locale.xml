@@ -861,6 +861,7 @@
       <Label id="GpvFiltroTodos" text="Ver todos los productos" translationStatus="7" />
       <Label id="GpvGuardarProducto" text="Guardar producto" translationStatus="7" />
       <Label id="GpvHacerFoto" text="Hacer foto" translationStatus="7" />
+      <Label id="GpvFiltroAlternar" text="No comprobados / Ver todos" translationStatus="7" />
       <Label id="GpvCompletarTarea" text="Completar tarea" translationStatus="7" />
       <Label id="GpvGuardarCompletar" text="Guardar y completar" translationStatus="7" />
       <Label id="GpvNotasVisita" text="Notas de la visita" translationStatus="7" />

@@ -23,7 +23,7 @@
             <ButtonPressedEvent event="selectPicture" />
           </Events>
         </MenuItem>
-        <MenuItem directlyVisible="false" itemId="reviewPictures">
+        <MenuItem directlyVisible="true" itemId="reviewPictures">
           <Bindings>
             <Resource target="Text" type="Label" id="GpvVerFotos" defaultLabel="Ver fotos" />
             <Resource target="Icon" type="Image" id="Picture_PB" />

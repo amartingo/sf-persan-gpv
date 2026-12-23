@@ -37,7 +37,7 @@
         <TransitionTo action="Validate_Decision" />
       </Action>
       <Action name="Validate_Decision" actionType="DECISION" parameter="ProcessContext::ValidacionOk">
-        <Case value="1" action="SaveNuevo" />
+        <Case value="1" action="Confirmar" />
         <CaseEmpty action="InvalidMessage" />
         <CaseElse action="InvalidMessage" />
       </Action>
@@ -46,6 +46,9 @@
         <Cases>
           <Case value="Ok" action="ShowUI" />
         </Cases>
+      </Action>
+      <Action name="Confirmar" actionType="LOGIC" call="ProcessContext::NuevoBO.myConfirmar">
+        <TransitionTo action="SaveNuevo" />
       </Action>
       <Action name="SaveNuevo" actionType="SAVE">
         <Parameters>

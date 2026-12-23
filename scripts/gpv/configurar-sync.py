@@ -114,7 +114,7 @@ NUEVOS = {
     'Pricebook2': ('Id IN ::GPV_TarifasTiendas::', 'Id,IsDeleted,Name'),
     'PricebookEntry': ('Pricebook2Id IN ::GPV_TarifasTiendas::', 'Id,IsDeleted,Pricebook2Id,Product2Id'),
     'Revision_Producto__c': ('Cuenta__c IN ::RelevantAccounts:: AND Fecha_Comprobacion__c = LAST_N_DAYS:120',
-                             'Id,IsDeleted,Visita__c,Cuenta__c,Producto__c,Entrada_Tarifa_Id__c'),
+                             'Id,IsDeleted,Visita__c,Cuenta__c,Producto__c,PricebookEntryId__c'),
 }
 KEYS = [f'{NS}Where__c', f'{NS}Custom_Index_List__c', f'{NS}Active__c']
 for obj, (where, idx) in NUEVOS.items():

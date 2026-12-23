@@ -32,31 +32,10 @@
             <ButtonPressedEvent event="newProduct" />
           </Events>
         </MenuItem>
-        <MenuItem directlyVisible="false" itemId="filterPending">
+        <MenuItem directlyVisible="true" itemId="filterToggle">
           <Bindings>
-            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
-              <Parameters>
-                <Input name="valor" value="ProcessContext::SoloPendientes" />
-                <Input name="esperado" type="Literal" value="0" />
-              </Parameters>
-            </Binding>
-            <Resource target="Text" type="Label" id="GpvFiltroNoComprobados" defaultLabel="No comprobados última visita" />
+            <Resource target="Text" type="Label" id="GpvFiltroAlternar" defaultLabel="No comprobados / Ver todos" />
             <Resource target="Icon" type="Image" id="FilterDarkGrey24" />
-          </Bindings>
-          <Events>
-            <ButtonPressedEvent event="toggleFilter" />
-          </Events>
-        </MenuItem>
-        <MenuItem directlyVisible="false" itemId="filterAll">
-          <Bindings>
-            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
-              <Parameters>
-                <Input name="valor" value="ProcessContext::SoloPendientes" />
-                <Input name="esperado" type="Literal" value="1" />
-              </Parameters>
-            </Binding>
-            <Resource target="Text" type="Label" id="GpvFiltroTodos" defaultLabel="Ver todos los productos" />
-            <Resource target="Icon" type="Image" id="ListDarkGrey24" />
           </Bindings>
           <Events>
             <ButtonPressedEvent event="toggleFilter" />

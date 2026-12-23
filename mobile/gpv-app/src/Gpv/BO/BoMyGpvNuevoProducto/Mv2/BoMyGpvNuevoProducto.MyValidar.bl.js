@@ -50,7 +50,7 @@ function myValidar(){
 
 // GPV: nombre obligatorio, precio mayor o igual que 0 y tarifa de la tienda informada.
 var precio = parseFloat(String(me.getPrecio()).replace(",", "."));
-var ok = !Utils.isEmptyString(me.getName()) && !isNaN(precio) && precio >= 0 && !Utils.isEmptyString(me.getTarifaPKey());
+var ok = !Utils.isEmptyString(String(me.getName() || "").trim()) && !isNaN(precio) && precio > 0 && !Utils.isEmptyString(me.getTarifaPKey());
 var promise = when.resolve(ok ? "1" : "0");
 
     ///////////////////////////////////////////////////////////////////////////////////////////////

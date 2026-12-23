@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>Entrada_Tarifa_Id__c</fullName>
+    <fullName>PricebookEntryId__c</fullName>
     <caseSensitive>false</caseSensitive>
-    <description>Id del PricebookEntry revisado. Salesforce no admite lookups a PricebookEntry; con Producto + Tarifa identifican la entrada.</description>
+    <description>Id del PricebookEntry revisado. Salesforce no admite lookups a PricebookEntry; con Producto + Pricebook identifican la entrada.</description>
     <externalId>true</externalId>
-    <label>Id entrada de tarifa</label>
+    <label>PricebookEntryId</label>
     <length>18</length>
     <required>false</required>
     <type>Text</type>

@@ -49,10 +49,21 @@ function beforeSaveAsync(context){
     //                                                                                           //
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
-// GPV: la fecha de comprobación es el día en que se guardan los datos en la visita.
+// GPV: la app vuelve a guardar los objetos del proceso al salir de la pantalla. Solo se guarda si el
+// usuario lo confirmó (Guardar / foto) y hay cambios; después queda como guardado (PERSISTED) para que
+// ese guardado automático no lo vuelva a insertar (duplicados) ni guarde altas vacías.
+if (me.myConfirmado !== true || (me.getObjectStatus() & STATE.DIRTY) === 0) {
+  if ((me.getObjectStatus() & STATE.NEW) > 0) {
+    me.setObjectStatus(STATE.PERSISTED);
+  }
+  return when.resolve(false);
+}
 me.setFechaComprobacion(Utils.createAnsiDateToday());
 var promise = BoFactory.createObjectAsync("BoSfHelper", {}).then(function (helper) {
   return helper.saveTrackedObject(me, []);
+}).then(function (res) {
+  me.setObjectStatus(STATE.PERSISTED);
+  return res;
 });
 
     ///////////////////////////////////////////////////////////////////////////////////////////////

@@ -39,13 +39,13 @@ var soloPendientes = (jsonQuery.soloPendientes == "1");
 var num = function (col) {
   return "(CASE WHEN typeof(" + col + ") IN ('integer','real') THEN " + col + " ELSE 0 END)";
 };
-var efectiva = "MAX(" + num("PricebookEntry.Fecha_Ultima_Comprobacion__c") + ", IFNULL((SELECT MAX(" + num("r1.Fecha_Comprobacion__c") + ") FROM Revision_Producto__c r1 WHERE r1.Entrada_Tarifa_Id__c = PricebookEntry.Id), 0))";
+var efectiva = "MAX(" + num("PricebookEntry.Fecha_Ultima_Comprobacion__c") + ", IFNULL((SELECT MAX(" + num("r1.Fecha_Comprobacion__c") + ") FROM Revision_Producto__c r1 WHERE r1.PricebookEntryId__c = PricebookEntry.Id), 0))";
 var referencia = "IFNULL((SELECT CASE WHEN typeof(a.Fecha_Ultima_Visita__c) NOT IN ('integer','real') THEN 0 " +
   "WHEN date(a.Fecha_Ultima_Visita__c, 'unixepoch') >= date('now', 'localtime') THEN " + num("a.Fecha_Visita_Anterior__c") + " " +
   "ELSE a.Fecha_Ultima_Visita__c END FROM Account a WHERE a.Id = #accountPKey#), 0)";
-var enVisita = "EXISTS (SELECT 1 FROM Revision_Producto__c r2 WHERE r2.Entrada_Tarifa_Id__c = PricebookEntry.Id AND r2.Visita__c = #visitPKey#)";
+var enVisita = "EXISTS (SELECT 1 FROM Revision_Producto__c r2 WHERE r2.PricebookEntryId__c = PricebookEntry.Id AND r2.Visita__c = #visitPKey#)";
 var pendiente = "(CASE WHEN " + enVisita + " THEN 0 WHEN " + efectiva + " = 0 THEN 1 WHEN " + referencia + " > 0 AND " + efectiva + " < " + referencia + " THEN 1 ELSE 0 END)";
-var precio = "IFNULL((SELECT r3.Precio__c FROM Revision_Producto__c r3 WHERE r3.Entrada_Tarifa_Id__c = PricebookEntry.Id ORDER BY " + num("r3.Fecha_Comprobacion__c") + " DESC, r3.rowid DESC LIMIT 1), " +
+var precio = "IFNULL((SELECT r3.Precio__c FROM Revision_Producto__c r3 WHERE r3.PricebookEntryId__c = PricebookEntry.Id ORDER BY " + num("r3.Fecha_Comprobacion__c") + " DESC, r3.rowid DESC LIMIT 1), " +
   "CASE WHEN typeof(PricebookEntry.Precio_Visita__c) IN ('integer','real') THEN PricebookEntry.Precio_Visita__c ELSE PricebookEntry.UnitPrice END)";
 
 var sql = "SELECT PricebookEntry.Id AS pKey, PricebookEntry.Product2Id AS productPKey, PricebookEntry.Pricebook2Id AS pricebookPKey, ";
@@ -58,8 +58,8 @@ sql += "CASE WHEN " + efectiva + " > 0 THEN 'Últ. comprobación: ' || strftime(
 sql += "CASE WHEN " + enVisita + " THEN 'Revisado en esta visita' WHEN " + pendiente + " = 1 THEN 'No comprobado última visita' ELSE '' END AS estadoTexto, ";
 sql += "CASE WHEN " + enVisita + " THEN '1' ELSE '0' END AS comprobadoVisita, ";
 sql += "CAST(" + pendiente + " AS TEXT) AS pendiente, ";
-sql += "IFNULL((SELECT r4.Id FROM Revision_Producto__c r4 WHERE r4.Entrada_Tarifa_Id__c = PricebookEntry.Id AND r4.Visita__c = #visitPKey# LIMIT 1), ' ') AS revisionVisitaPKey, ";
-sql += "IFNULL((SELECT r5.Id FROM Revision_Producto__c r5 WHERE r5.Entrada_Tarifa_Id__c = PricebookEntry.Id ORDER BY " + num("r5.Fecha_Comprobacion__c") + " DESC, r5.rowid DESC LIMIT 1), ' ') AS ultimaRevisionPKey ";
+sql += "IFNULL((SELECT r4.Id FROM Revision_Producto__c r4 WHERE r4.PricebookEntryId__c = PricebookEntry.Id AND r4.Visita__c = #visitPKey# LIMIT 1), ' ') AS revisionVisitaPKey, ";
+sql += "IFNULL((SELECT r5.Id FROM Revision_Producto__c r5 WHERE r5.PricebookEntryId__c = PricebookEntry.Id ORDER BY " + num("r5.Fecha_Comprobacion__c") + " DESC, r5.rowid DESC LIMIT 1), ' ') AS ultimaRevisionPKey ";
 sql += "FROM PricebookEntry INNER JOIN Product2 ON PricebookEntry.Product2Id = Product2.Id ";
 sql += "WHERE PricebookEntry.Pricebook2Id = (SELECT a2.Tarifa__c FROM Account a2 WHERE a2.Id = #accountPKey#) ";
 sql += "AND IFNULL(PricebookEntry.IsActive, 1) IN (1, '1', 'true') ";

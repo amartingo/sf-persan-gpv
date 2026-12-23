@@ -202,9 +202,9 @@ for i, (nombre, extid, tel, calle, ciudad, cp, lat, lon) in enumerate(TIENDAS, s
         vprev = visita(ANT, 8, 'Completed', f'{ANT}T08:05:00Z')
         pbes = q(f"SELECT Id, Product2Id, UnitPrice FROM PricebookEntry WHERE Pricebook2Id='{pb}' ORDER BY Product2.Name LIMIT 3")
         for k, e in enumerate(pbes):
-            get_or_create('Revision_Producto__c', f"Visita__c='{vprev}' AND Entrada_Tarifa_Id__c='{e['Id']}'", {
-                'OwnerId': UID, 'Visita__c': vprev, 'Cuenta__c': aid, 'Producto__c': e['Product2Id'], 'Tarifa__c': pb,
-                'Entrada_Tarifa_Id__c': e['Id'], 'Tiene_Surtido__c': True, 'Facing__c': k != 1,
+            get_or_create('Revision_Producto__c', f"Visita__c='{vprev}' AND PricebookEntryId__c='{e['Id']}'", {
+                'OwnerId': UID, 'Visita__c': vprev, 'Cuenta__c': aid, 'Producto__c': e['Product2Id'], 'Pricebook__c': pb,
+                'PricebookEntryId__c': e['Id'], 'Tiene_Surtido__c': True, 'Facing__c': k != 1,
                 'Rotura_Stock__c': k == 1, 'Precio__c': round(float(e['UnitPrice']) + 0.10, 2),
                 'Promocion_Vigente__c': '3x2' if k == 2 else None,
                 'Detalle_Comprobacion__c': ['Comprobado', 'No_comprobado_falta_stock', 'Con_cambios'][k],

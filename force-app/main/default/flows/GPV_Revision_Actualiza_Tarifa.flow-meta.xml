@@ -33,7 +33,7 @@
             <field>Id</field>
             <operator>EqualTo</operator>
             <value>
-                <elementReference>$Record.Entrada_Tarifa_Id__c</elementReference>
+                <elementReference>$Record.PricebookEntryId__c</elementReference>
             </value>
         </filters>
         <filters>
@@ -70,7 +70,7 @@
         <connector>
             <targetReference>Actualizar_entrada</targetReference>
         </connector>
-        <filterFormula>NOT(ISBLANK({!$Record.Entrada_Tarifa_Id__c}))</filterFormula>
+        <filterFormula>NOT(ISBLANK({!$Record.PricebookEntryId__c}))</filterFormula>
         <object>Revision_Producto__c</object>
         <recordTriggerType>CreateAndUpdate</recordTriggerType>
         <triggerType>RecordAfterSave</triggerType>

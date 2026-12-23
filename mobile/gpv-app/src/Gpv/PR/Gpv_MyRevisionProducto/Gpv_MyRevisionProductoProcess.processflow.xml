@@ -62,8 +62,8 @@
         <UIDescription>Gpv::MyRevisionProductoUI</UIDescription>
         <Events>
           <Event name="saveProduct" action="Validate" />
-          <Event name="takePicture" action="SaveBeforePicture" />
-          <Event name="selectPicture" action="SaveBeforeGallery" />
+          <Event name="takePicture" action="ConfirmarFoto" />
+          <Event name="selectPicture" action="ConfirmarGaleria" />
         </Events>
       </Action>
       <Action name="Validate" actionType="LOGIC" call="ProcessContext::RevisionBO.myValidar">
@@ -71,7 +71,7 @@
         <TransitionTo action="Validate_Decision" />
       </Action>
       <Action name="Validate_Decision" actionType="DECISION" parameter="ProcessContext::ValidacionOk">
-        <Case value="1" action="SaveRevision" />
+        <Case value="1" action="ConfirmarGuardar" />
         <CaseEmpty action="InvalidPriceMessage" />
         <CaseElse action="InvalidPriceMessage" />
       </Action>
@@ -80,6 +80,15 @@
         <Cases>
           <Case value="Ok" action="ShowUI" />
         </Cases>
+      </Action>
+      <Action name="ConfirmarGuardar" actionType="LOGIC" call="ProcessContext::RevisionBO.myConfirmar">
+        <TransitionTo action="SaveRevision" />
+      </Action>
+      <Action name="ConfirmarFoto" actionType="LOGIC" call="ProcessContext::RevisionBO.myConfirmar">
+        <TransitionTo action="SaveBeforePicture" />
+      </Action>
+      <Action name="ConfirmarGaleria" actionType="LOGIC" call="ProcessContext::RevisionBO.myConfirmar">
+        <TransitionTo action="SaveBeforeGallery" />
       </Action>
       <Action name="SaveRevision" actionType="SAVE">
         <Parameters>

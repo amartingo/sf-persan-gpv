@@ -87,7 +87,7 @@ Desplegado con `retrieve` previo de lo existente, `--dry-run` y despliegue. Fuen
 | `Account.Tarifa__c` | Lookup a Pricebook2: pricebook de la tienda (uno por tienda) |
 | `PricebookEntry.Precio_Visita__c` (etiqueta "Precio") / `Fecha_Ultima_Comprobacion__c` | Los mantiene el flow `GPV_Revision_Actualiza_Tarifa` |
 | `Visit.Notas__c` | Texto largo (tarea Notas) |
-| Objeto `Revision_Producto__c` | Un registro por producto revisado y visita: surtido, precio, facing, rotura, promoción, detalle, fecha y foto. Lookups a Visita, Tienda, Producto y Tarifa + `Entrada_Tarifa_Id__c` (Id del PricebookEntry, indexado). **Salesforce no admite lookups a PricebookEntry** ni ficheros en PricebookEntry: por eso la foto va en la revisión |
+| Objeto `Revision_Producto__c` | Un registro por producto revisado y visita: surtido, precio, facing, rotura, promoción, detalle, fecha y foto. Lookups a Visita (`Visita__c`), Tienda (`Cuenta__c`), Producto (`Producto__c`) y Pricebook (`Pricebook__c`) + `PricebookEntryId__c` (Id del PricebookEntry, texto 18, external id). Renombrados el 23/12 desde `Tarifa__c` / `Entrada_Tarifa_Id__c` (ver 14). **Salesforce no admite lookups a PricebookEntry** ni ficheros en PricebookEntry: por eso la foto va en la revisión |
 | Custom Metadata `GPV_Config__mdt` (registro `Default`) | Visitas consecutivas = 2, % variación de precio y email de alertas (por definir), plantilla = "GPV Persan" |
 | PS `GPV_CG_Offline_Mobile_Access` | Ampliado con los campos y el objeto GPV (usuario móvil) |
 | PS `GPV_Admin_Datos` | Campos y objeto GPV para admin y cargas (asignado al usuario de la CLI) |
@@ -301,9 +301,27 @@ Copias de los contratos estándar modificados en `mobile/gpv-app/.orig_backup/*.
 - Nada del móvil se ha probado todavía en dispositivo.
 - Fotos en v4: solo cámara y máximo 5 por registro padre (límite fijo de `LoRetailVisitKPIAttachment.ValidateImageCount`).
 
-### v5 (preparada, pendiente de publicar al terminar la prueba de la v4)
-- `Gpv::MyFotosProcess`: foto de **cámara o galería** ("Hacer foto" / "Subir foto") enlazada a la revisión o a la visita, **sin límite**. Mismo guardado que la captura de Retail Execution (`LoRetailVisitKPIAttachment.addPicture`), sin su validación de 5 fotos. Método propio `myObtenerFoto` en `BoImageHelper` (`Facade.getPictureAsync` / `Facade.getPictureFromLibraryAsync`, igual que la captura de visitas con template).
-- Usado en la ficha de producto y en Foto incidencias. Copia del contrato estándar modificado: `.orig_backup/BoImageHelper.businessobject.xml.gpv-fotos`.
-- Al terminar la visita con tareas sin completar, el cockpit avisa de "tareas abiertas" (son RecordAction no obligatorias) y deja terminar.
-- Fotos: máximo 5 por registro padre (límite estándar de la captura de Retail Execution).
-- La tarea Revisión de ordenador solo consulta; la revisión producto a producto se hace en el móvil.
+### v5 (`SMADP-000004` "GPV Persan v5", asignada y publicada; Force Client Metadata Update)
+
+**Fotos**: `Gpv::MyFotosProcess` — cámara o galería ("Hacer foto" / "Subir foto") enlazada a la revisión o a la visita, **sin límite** (mismo guardado que `LoRetailVisitKPIAttachment.addPicture`, sin su validación de 5). Método propio `myObtenerFoto` en `BoImageHelper` (`Facade.getPictureAsync` / `getPictureFromLibraryAsync`). Copia del contrato estándar: `.orig_backup/BoImageHelper.businessobject.xml.gpv-fotos`.
+
+**Errores de la prueba de la v4 corregidos**
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| Menú ⋮ de la Revisión: recuadro gris vacío que no hace nada | Los elementos ocultos del menú (`directlyVisible="false"`) con visibilidad por función no se pintan | Sin menús ocultos: filtro como botón visible "No comprobados / Ver todos"; "Ver fotos" visible en Foto incidencias |
+| Nuevo producto / escanear sin rellenar nada crea un producto vacío (0,00 €, sin nombre) que falla al subir y se queda en el móvil | La app **vuelve a guardar los objetos del proceso al salir de la pantalla**, aunque no se pulse Guardar | `beforeSaveAsync` solo guarda si el usuario confirmó (`myConfirmar` al pulsar Guardar o hacer foto) y hay cambios; si no, descarta el alta. Nuevo producto exige nombre y precio > 0 |
+| "Leche Álvaro" dos veces en la lista del móvil | Ese mismo guardado al salir repetía la cadena Product2 → PricebookEntry → Revisión (el objeto seguía como NEW); la segunda PricebookEntry falla en el servidor (duplicada) | Tras guardar, el objeto pasa a PERSISTED y el guardado al salir no lo repite. En la org solo hay un producto; las dos entradas de la imagen son la de la tarifa de la tienda y la del Standard Price Book que crea el flow de la org (esperado) |
+
+Lección: en el Modeler, **todo BO propio debe protegerse del guardado automático al salir del proceso** (confirmación explícita + PERSISTED tras guardar).
+
+**Renombrado de campos de `Revision_Producto__c`** (Metadata API `rename`: conserva datos e Ids; Salesforce actualiza solo el flow y los permission sets)
+
+| Antes | Ahora (API / etiqueta) |
+|---|---|
+| `Entrada_Tarifa_Id__c` "Id entrada de tarifa" | `PricebookEntryId__c` "PricebookEntryId" |
+| `Tarifa__c` "Tarifa" (lookup Pricebook2) | `Pricebook__c` "Pricebook" (relación `Pricebook__r`) |
+
+Actualizados: field files del repo, flow `GPV_Revision_Actualiza_Tarifa` (probado con rollback: la revisión sigue actualizando el precio y la fecha del PricebookEntry), permission sets, `Custom_Index_List__c` del tracked object, `configurar-sync.py`, `crear-datos-prueba.py` y los datasources del móvil. `Account.Tarifa__c` no cambia. Copia previa (metadatos + 9 revisiones en JSON) en el scratchpad.
+
+**En el móvil hay que borrar los datos de la app** antes de la v5: cambian columnas de la base local y quedan en cola los productos vacíos de la prueba de la v4, que fallan en cada sincronización.

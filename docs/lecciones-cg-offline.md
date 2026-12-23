@@ -50,6 +50,9 @@ Convenciones:
 | (Persan) "cannot be opened ... due to missing data" en todas las visitas; el buscador de clientes de la visita nueva sale vacío; log "No working day for date calculation found!" | `Sales_Organization_User__c` sin días laborables | Marcar `Works_On_*` (L-V) y `Work_Begins/Ends__c` al crear el usuario de la Sales Org |
 | (Persan) "Picklist repository not initialized properly. No toggle values loaded." | Sales Org nueva (no 0000–0003): el batch de picklists solo genera repositorio para las Business Areas que tienen `Sync_Mobile_App_PL_Map_Ext__c`, y el paquete solo trae las de ejemplo | Añadir la Sales Org a la GVS `cgc_sync__Business_Area`, copiar las extensiones de la 0000 con la nueva Business Area (textos en el orden de idiomas de la Sales Org) y relanzar el batch |
 
+| (Persan) Altas vacías y registros duplicados creados desde pantallas propias | La app **vuelve a guardar los objetos del proceso al salir de la pantalla** (sin pulsar Guardar), y el objeto sigue como NEW tras `saveTrackedObject` | En el `beforeSaveAsync` de cada BO propio: guardar solo si el usuario confirmó (flag puesto por el proceso al pulsar Guardar) y hay cambios; tras guardar, `setObjectStatus(STATE.PERSISTED)` |
+| (Persan) Menú ⋮ de la cabecera: recuadro gris vacío | Elementos `directlyVisible="false"` con visibilidad por función | Botones visibles sin visibilidad condicional |
+
 **Permission sets que funcionaron:**
 - **Usuario móvil:**
   - PSL `LightningRetailExecutionStarterPsl`.

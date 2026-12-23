@@ -20,5 +20,6 @@
     <Method name="afterCreateAsync" />
     <Method name="beforeSaveAsync" />
     <Method name="myValidar" />
+    <Method name="myConfirmar" />
   </Methods>
 </BusinessObject>

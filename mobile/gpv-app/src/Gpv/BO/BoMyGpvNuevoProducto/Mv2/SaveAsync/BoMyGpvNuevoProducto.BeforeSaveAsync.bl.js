@@ -49,6 +49,15 @@ function beforeSaveAsync(context){
     //                                                                                           //
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
+// GPV: la app vuelve a guardar los objetos del proceso al salir de la pantalla. Solo se guarda si el
+// usuario lo confirmó (Guardar / foto) y hay cambios; después queda como guardado (PERSISTED) para que
+// ese guardado automático no lo vuelva a insertar (duplicados) ni guarde altas vacías.
+if (me.myConfirmado !== true || (me.getObjectStatus() & STATE.DIRTY) === 0) {
+  if ((me.getObjectStatus() & STATE.NEW) > 0) {
+    me.setObjectStatus(STATE.PERSISTED);
+  }
+  return when.resolve(false);
+}
 // GPV: guarda en el mismo envío y en este orden Product2 -> PricebookEntry -> Revision_Producto__c
 // (hijos detrás del padre, lección 3.6). El servidor crea la entrada de la tarifa estándar.
 me.setName(String(me.getName()).trim().substring(0, 255));
@@ -79,7 +88,11 @@ var promise = BoFactory.createObjectAsync("BoSfHelper", {}).then(function (helpe
   });
 }).then(function (revision) {
   revision.setDetalle("Comprobado");
+  revision.myConfirmado = true;
   return revision.saveAsync();
+}).then(function (res) {
+  me.setObjectStatus(STATE.PERSISTED);
+  return res;
 });
 
     ///////////////////////////////////////////////////////////////////////////////////////////////

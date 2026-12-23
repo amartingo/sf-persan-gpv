@@ -27,5 +27,6 @@
     <Method name="mySetDisplay" />
     <Method name="myValidar" />
     <Method name="myActualizarFotos" />
+    <Method name="myConfirmar" />
   </Methods>
 </BusinessObject>
