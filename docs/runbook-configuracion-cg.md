@@ -125,3 +125,25 @@ Desplegado con `retrieve` previo de lo existente, `--dry-run` y despliegue. Fuen
 ## 10. Recordatorios para cuando hablemos de productos
 
 > **Productos nuevos creados desde la visita (competencia):** se dan de alta como Product2 con `cgcloud__Competitive_Product__c = true`, entrada en la tarifa estándar (la crea el flow del cliente `PricebookEntry_Crea_materiales_en_el_Standard`, a 0 €) y entrada en el pricebook de la tienda. Están **excluidos** del flow `Productos_comprueba_estado_productos`; si se quita esa exclusión, nacerán inactivos y no bajarán al móvil. Pendiente también: envío a SAP (REQ-002) y email a Marketing (REQ-022).
+
+## 11. Sincronización GPV (23/12/2026)
+
+Aplicado con `scripts/gpv/configurar-sync.py --org validpersan --backup-dir <carpeta>` (re-ejecutable; simulación con `--dry-run`; guarda JSON de cada registro modificado con el alias de la org en el nombre).
+
+| Pieza | Valor |
+|---|---|
+| Named query `GPV_TarifasTiendas` | `Select Tarifa__c from Account where Id in ::RelevantAccounts:: and Tarifa__c != null` |
+| Named query `StoresOfRelevantAccounts` | `Select Id from RetailStore where AccountId in ::RelevantAccounts::` |
+| Tracked `Pricebook2` (nuevo) | `Id IN ::GPV_TarifasTiendas::` |
+| Tracked `PricebookEntry` (nuevo) | `Pricebook2Id IN ::GPV_TarifasTiendas::` |
+| Tracked `Revision_Producto__c` (nuevo) | `Cuenta__c IN ::RelevantAccounts:: AND Fecha_Comprobacion__c = LAST_N_DAYS:120` |
+| Tracked `Product2` | Field sets `cgcloud__mobilityrelevant,GPV_Movil` (Where sin cambios, con `OR Sales_Org = null`) |
+| Tracked `Visit` | Field sets `cgcloud__MobilityRelevant,GPV_Movil` |
+| Tracked `RetailStore` | `ID in ::StoresVisited:: OR ID in ::StoresOfRelevantAccounts::` (antes solo `StoresVisited`) |
+| Field set `Product2.GPV_Movil` | Name, Description, EAN__c, SAP_Product_Id__c, IsActive, cgcloud__Competitive_Product__c |
+| Field set `Visit.GPV_Movil` | Notas__c |
+| Picklist | Dominio `DomGpvDetalleComprobacion` + mapeo `Revision_Producto__c.Detalle_Comprobacion__c` con `Has_Empty_Item = true`. Batch `PicklistAttributesMappingBatch` relanzado sin errores |
+
+- Account, PricebookEntry, Pricebook2 y Revisión no tienen lista de field sets: sincronizan los campos con FLS del usuario (como Account en TquilaONE).
+- Fotos: la app usa las tablas locales `SF_File` / `SF_FileLink` (adjuntos estándar, enlazados por `ParentId`). Los tracked objects de ficheros (`ContentVersion`…) son solo de metadatos. Foto de incidencias → visita; foto de producto → Revisión de producto. **Sin confirmar en dispositivo.**
+- Pendiente tras subir el paquete de la app: **Force Client Metadata Update** y sincronizar el móvil antes de probar (sin eso no hay tablas ni columnas nuevas y no sale error).
