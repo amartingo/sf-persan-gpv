@@ -299,7 +299,11 @@ Copias de los contratos estándar modificados en `mobile/gpv-app/.orig_backup/*.
 
 ### Pendiente / sin confirmar en dispositivo
 - Nada del móvil se ha probado todavía en dispositivo.
-- En la ficha de producto se quitó "Subir foto" (galería): la captura estándar de Retail Execution solo usa la cámara.
+- Fotos en v4: solo cámara y máximo 5 por registro padre (límite fijo de `LoRetailVisitKPIAttachment.ValidateImageCount`).
+
+### v5 (preparada, pendiente de publicar al terminar la prueba de la v4)
+- `Gpv::MyFotosProcess`: foto de **cámara o galería** ("Hacer foto" / "Subir foto") enlazada a la revisión o a la visita, **sin límite**. Mismo guardado que la captura de Retail Execution (`LoRetailVisitKPIAttachment.addPicture`), sin su validación de 5 fotos. Método propio `myObtenerFoto` en `BoImageHelper` (`Facade.getPictureAsync` / `Facade.getPictureFromLibraryAsync`, igual que la captura de visitas con template).
+- Usado en la ficha de producto y en Foto incidencias. Copia del contrato estándar modificado: `.orig_backup/BoImageHelper.businessobject.xml.gpv-fotos`.
 - Al terminar la visita con tareas sin completar, el cockpit avisa de "tareas abiertas" (son RecordAction no obligatorias) y deja terminar.
 - Fotos: máximo 5 por registro padre (límite estándar de la captura de Retail Execution).
 - La tarea Revisión de ordenador solo consulta; la revisión producto a producto se hace en el móvil.

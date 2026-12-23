@@ -14,6 +14,15 @@
             <ButtonPressedEvent event="takePicture" />
           </Events>
         </MenuItem>
+        <MenuItem directlyVisible="true" itemId="selectPicture">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvSubirFoto" defaultLabel="Subir foto" />
+            <Resource target="Icon" type="Image" id="Picture_PB" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="selectPicture" />
+          </Events>
+        </MenuItem>
         <MenuItem directlyVisible="false" itemId="reviewPictures">
           <Bindings>
             <Resource target="Text" type="Label" id="GpvVerFotos" defaultLabel="Ver fotos" />

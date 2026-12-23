@@ -48,7 +48,7 @@ function myActualizarFotos(){
     //                                                                                           //
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
-// GPV: fotos del producto = ficheros enlazados a la revisión (Visit::CapturePictureProcess con parentId = revisión).
+// GPV: fotos del producto = ficheros enlazados a la revisión (Gpv::MyFotosProcess con parentId = revisión).
 var promise = BoFactory.loadObjectByParamsAsync("LoRetailVisitKPIAttachment", { "parentId": me.getPKey() }).then(function (lo) {
   var n = Utils.isDefined(lo) ? lo.getAllItems().length : 0;
   me.setFotosTexto(n === 0 ? "Sin foto" : (n === 1 ? "1 foto" : n + " fotos"));

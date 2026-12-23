@@ -1,6 +1,6 @@
 <Process name="Gpv::MyFotoIncidenciasProcess" defaultAction="MarcarEnCurso" schemaVersion="0.0.0.5">
   <!-- GPV: tarea "Foto incidencias" del action plan: fotos de la visita (ficheros con la visita como padre,
-       igual que el flow de ordenador GPV_Tarea_Foto_Incidencias). Captura y revisión estándar de Retail Execution. -->
+       igual que el flow de ordenador GPV_Tarea_Foto_Incidencias). Cámara o galería con Gpv::MyFotosProcess (sin límite); revisión con la pantalla estándar. -->
   <Entry>
     <ProcessContext>
       <Declarations>
@@ -36,13 +36,25 @@
         <UIDescription>Gpv::MyFotoIncidenciasUI</UIDescription>
         <Events>
           <Event name="takePicture" action="TakePicture" />
+          <Event name="selectPicture" action="SelectPicture" />
           <Event name="reviewPictures" action="ReviewPictures" />
           <Event name="completeTask" action="Completar" />
         </Events>
       </Action>
-      <Action name="TakePicture" actionType="PROCESS" process="Visit::CapturePictureProcess">
+      <Action name="TakePicture" actionType="PROCESS" process="Gpv::MyFotosProcess">
         <Parameters>
           <Input name="parentId" value="ProcessContext::VisitPKey" />
+          <Input name="openGallery" type="Literal" value="0" />
+        </Parameters>
+        <ReturnValues>
+          <Return name="ProcessContext::FotoOk" value="success" />
+        </ReturnValues>
+        <TransitionTo action="LoadFotos" />
+      </Action>
+      <Action name="SelectPicture" actionType="PROCESS" process="Gpv::MyFotosProcess">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::VisitPKey" />
+          <Input name="openGallery" type="Literal" value="1" />
         </Parameters>
         <ReturnValues>
           <Return name="ProcessContext::FotoOk" value="success" />

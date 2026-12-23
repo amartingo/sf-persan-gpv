@@ -1,0 +1,70 @@
+<Process name="Gpv::MyFotosProcess" defaultAction="GetCameraSettings" schemaVersion="0.0.0.5">
+  <!-- GPV: foto (cámara o galería) enlazada a un registro padre (revisión de producto o visita), sin límite
+       de fotos. Mismo guardado que la captura estándar de Retail Execution (Visit::CapturePictureProcess,
+       LoRetailVisitKPIAttachment.addPicture), sin su validación de 5 fotos por padre. -->
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="imageURI" type="String" />
+        <Declaration name="CameraSettings" type="Object" />
+        <Declaration name="imageHelper" type="BoImageHelper" />
+        <Declaration name="attachmentList" type="LoRetailVisitKPIAttachment" />
+      </Declarations>
+      <Parameters>
+        <Input name="parentId" type="String" />
+        <Input name="openGallery" type="String" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="loadImages" actionType="LOAD" type="LoRetailVisitKPIAttachment">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::parentId" />
+        </Parameters>
+        <Return name="ProcessContext::attachmentList" />
+      </Action>
+      <Action name="createImageHelper" actionType="CREATE" type="BoImageHelper">
+        <Return name="ProcessContext::imageHelper" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="GetCameraSettings" actionType="LOGIC" call="ProcessContext::imageHelper.getCameraSettings">
+        <Parameters>
+          <Input name="settingsType" value="picture" type="Literal" />
+        </Parameters>
+        <Return name="ProcessContext::CameraSettings" />
+        <TransitionTo action="ObtenerFoto" />
+      </Action>
+      <Action name="ObtenerFoto" actionType="LOGIC" call="ProcessContext::imageHelper.myObtenerFoto">
+        <Parameters>
+          <Input name="cameraSettings" value="ProcessContext::CameraSettings" />
+          <Input name="openGallery" value="ProcessContext::openGallery" />
+        </Parameters>
+        <Return name="ProcessContext::imageURI" />
+        <TransitionTo action="Foto_Decision" />
+      </Action>
+      <Action name="Foto_Decision" actionType="DECISION" parameter="ProcessContext::imageURI">
+        <CaseElse action="AddPicture" />
+        <CaseEmpty action="Cancel" />
+      </Action>
+      <Action name="AddPicture" actionType="LOGIC" call="ProcessContext::attachmentList.addPicture">
+        <Parameters>
+          <Input name="mediaPath" value="ProcessContext::imageURI" />
+          <Input name="parentId" value="ProcessContext::parentId" />
+        </Parameters>
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="End" actionType="END">
+        <ReturnValues>
+          <Return name="success" value="1" type="Literal" />
+        </ReturnValues>
+      </Action>
+      <Action name="Cancel" actionType="END">
+        <ReturnValues>
+          <Return name="success" value="0" type="Literal" />
+        </ReturnValues>
+      </Action>
+    </Actions>
+  </Body>
+</Process>

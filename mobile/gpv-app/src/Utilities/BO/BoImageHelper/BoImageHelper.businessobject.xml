@@ -22,5 +22,6 @@
     <Method name="createAsync" />
     <Method name="getCameraSettings" />
     <Method name="capturePicture" />
+    <Method name="myObtenerFoto" />
   </Methods>
 </BusinessObject>

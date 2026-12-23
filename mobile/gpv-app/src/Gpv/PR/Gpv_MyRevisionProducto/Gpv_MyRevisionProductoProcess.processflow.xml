@@ -63,6 +63,7 @@
         <Events>
           <Event name="saveProduct" action="Validate" />
           <Event name="takePicture" action="SaveBeforePicture" />
+          <Event name="selectPicture" action="SaveBeforeGallery" />
         </Events>
       </Action>
       <Action name="Validate" actionType="LOGIC" call="ProcessContext::RevisionBO.myValidar">
@@ -87,16 +88,33 @@
         <TransitionTo action="End" />
       </Action>
       <!-- Foto del producto: la revisión se guarda antes, para que la foto (enlazada a ella)
-           suba siempre detrás de su registro padre. La captura es la estándar de Retail Execution (Visit::CapturePictureProcess) con la revisión como padre. -->
+           suba siempre detrás de su registro padre. Cámara o galería con Gpv::MyFotosProcess (sin límite) y la revisión como padre. -->
       <Action name="SaveBeforePicture" actionType="SAVE">
         <Parameters>
           <Input name="boMyGpvRevisionProducto" value="ProcessContext::RevisionBO" />
         </Parameters>
         <TransitionTo action="TakePicture" />
       </Action>
-      <Action name="TakePicture" actionType="PROCESS" process="Visit::CapturePictureProcess">
+      <Action name="TakePicture" actionType="PROCESS" process="Gpv::MyFotosProcess">
         <Parameters>
           <Input name="parentId" value="ProcessContext::RevisionBO.pKey" />
+          <Input name="openGallery" type="Literal" value="0" />
+        </Parameters>
+        <ReturnValues>
+          <Return name="ProcessContext::FotoOk" value="success" />
+        </ReturnValues>
+        <TransitionTo action="RefreshPictures" />
+      </Action>
+      <Action name="SaveBeforeGallery" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvRevisionProducto" value="ProcessContext::RevisionBO" />
+        </Parameters>
+        <TransitionTo action="SelectPicture" />
+      </Action>
+      <Action name="SelectPicture" actionType="PROCESS" process="Gpv::MyFotosProcess">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::RevisionBO.pKey" />
+          <Input name="openGallery" type="Literal" value="1" />
         </Parameters>
         <ReturnValues>
           <Return name="ProcessContext::FotoOk" value="success" />
