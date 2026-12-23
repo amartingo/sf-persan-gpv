@@ -2,21 +2,35 @@
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>68.0</apiVersion>
     <assignments>
-        <name>Asignar_plantilla</name>
-        <label>Asignar plantilla</label>
+        <name>Asignar_plantilla_y_responsables</name>
+        <label>Asignar plantilla y responsables</label>
         <locationX>50</locationX>
         <locationY>600</locationY>
         <assignmentItems>
             <assignToReference>$Record.cgcloud__Visit_Template__c</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>Get_Plantilla.Id</elementReference>
+                <elementReference>fxPlantilla</elementReference>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>$Record.cgcloud__Responsible__c</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>fxResponsable</elementReference>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>$Record.VisitorId</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>fxVisitante</elementReference>
             </value>
         </assignmentItems>
     </assignments>
     <decisions>
-        <name>Es_visita_CG_y_hay_plantilla</name>
-        <label>¿Visita CG y plantilla encontrada?</label>
+        <name>Es_visita_CG</name>
+        <label>¿Visita CG?</label>
         <locationX>182</locationX>
         <locationY>480</locationY>
         <defaultConnectorLabel>No</defaultConnectorLabel>
@@ -30,30 +44,31 @@
                     <stringValue>cgcloud</stringValue>
                 </rightValue>
             </conditions>
-            <conditions>
-                <leftValueReference>Get_Plantilla</leftValueReference>
-                <operator>IsNull</operator>
-                <rightValue>
-                    <booleanValue>false</booleanValue>
-                </rightValue>
-            </conditions>
-            <conditions>
-                <leftValueReference>$Record.cgcloud__Visit_Template__c</leftValueReference>
-                <operator>NotEqualTo</operator>
-                <rightValue>
-                    <elementReference>Get_Plantilla.Id</elementReference>
-                </rightValue>
-            </conditions>
             <connector>
-                <targetReference>Asignar_plantilla</targetReference>
+                <targetReference>Asignar_plantilla_y_responsables</targetReference>
             </connector>
             <label>Sí</label>
         </rules>
     </decisions>
-    <description>GPV: toda visita CG lleva la plantilla única definida en GPV_Config.Default (Plantilla_Visita__c). Se corrige en lugar de rechazar para no bloquear subidas desde el móvil.</description>
+    <description>GPV: (1) toda visita CG lleva la plantilla única de GPV_Config.Default (Plantilla_Visita__c); se corrige en lugar de rechazar para no bloquear subidas del móvil. (2) VisitorId y cgcloud__Responsible__c siempre informados: el ordenador rellena VisitorId y la agenda del móvil usa Responsible (lección p. 85); si faltan los dos se usa el propietario.</description>
     <environments>Default</environments>
+    <formulas>
+        <name>fxPlantilla</name>
+        <dataType>String</dataType>
+        <expression>IF(ISBLANK({!Get_Plantilla.Id}), {!$Record.cgcloud__Visit_Template__c}, {!Get_Plantilla.Id})</expression>
+    </formulas>
+    <formulas>
+        <name>fxResponsable</name>
+        <dataType>String</dataType>
+        <expression>IF(NOT(ISBLANK({!$Record.cgcloud__Responsible__c})), {!$Record.cgcloud__Responsible__c}, IF(LEFT({!$Record.VisitorId}, 3) = &apos;005&apos;, {!$Record.VisitorId}, IF(LEFT({!$Record.OwnerId}, 3) = &apos;005&apos;, {!$Record.OwnerId}, NULL)))</expression>
+    </formulas>
+    <formulas>
+        <name>fxVisitante</name>
+        <dataType>String</dataType>
+        <expression>IF(NOT(ISBLANK({!$Record.VisitorId})), {!$Record.VisitorId}, {!fxResponsable})</expression>
+    </formulas>
     <interviewLabel>GPV Visita - Plantilla única {!$Flow.CurrentDateTime}</interviewLabel>
-    <label>GPV Visita - Plantilla única</label>
+    <label>GPV Visita - Plantilla única y responsables</label>
     <processMetadataValues>
         <name>BuilderType</name>
         <value>
@@ -123,7 +138,7 @@
         <locationY>360</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
-            <targetReference>Es_visita_CG_y_hay_plantilla</targetReference>
+            <targetReference>Es_visita_CG</targetReference>
         </connector>
         <filterLogic>and</filterLogic>
         <filters>

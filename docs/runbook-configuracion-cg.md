@@ -185,7 +185,7 @@ Una visita con la plantilla **"GPV Persan"** abre una navegación con 4 pestaña
 |---|---|
 | `build` + `package` | `appl/build/deployment.zip` 4.168.186 bytes |
 | Subida (página `cgc_sync__DeploymentMobilityPackage_New`, automatizada con Playwright y la sesión de la CLI) | `SMADP-000000` "GPV Persan v1": *Validation completed successfully*; fichero guardado del mismo tamaño |
-| Asignación (API, `Assignment_to_User`, publicación ya pasada) | `SMADPA-000000` → `cgoffline@persan.com`, estado **Published** |
+| Asignación (API, `Assignment_to_User`, publicación ya pasada) | `SMADPA-000000` → `cgoffline@persan.com`, estado **Published** (sustituido por v2, ver 13) |
 | Force Client Metadata Update (página `…_ForceMetadata`) | Ejecutado. Aún no hay dispositivos registrados: la primera sincronización baja todo |
 
 Red del entorno cloud ampliada para la subida: `persan--valid.sandbox.file.force.com`, `persan--valid--cgc-sync.sandbox.vf.force.com`, `persan--valid.sandbox.lightning.force.com`.
@@ -199,3 +199,34 @@ Red del entorno cloud ampliada para la subida: `persan--valid.sandbox.file.force
 3. Sin iniciar: tocar un producto avisa "Inicia la visita". Iniciar visita → editar un producto → Guardar → la fila muestra fecha de hoy y "Revisado en esta visita".
 4. Foto de producto, escanear (EAN existente y uno inventado), nuevo producto, notas, foto incidencias, completar.
 5. Repetir **sin conexión** y sincronizar al final. Revisar `cgc_sync__Sync_Mobile_App_Log__c` (sin `UPLOAD_ERROR`) y en la org: revisiones, PricebookEntry (precio/fecha), Product2 de competencia, Account (fechas), ficheros enlazados a revisiones.
+
+## 13. Revisión previa a la prueba en dispositivo (23/12/2026)
+
+Comprobaciones en servidor de riesgos que solo saldrían en el móvil (lecciones del proyecto anterior):
+
+| Riesgo | Hallazgo | Acción |
+|---|---|---|
+| Visibilidad (Account, Visit y Revision_Producto__c son **privados**) | `cgoffline` no veía ninguna tienda, visita ni revisión de prueba (todo era del admin) | Batch estándar `cgcloud.EffectiveAccountManagerSyncBatch`: los Account Managers pasan a **Account Teams** (rol AccountManager, edición) → el GPV ve solo sus tiendas (REQ-001). **En producción hay que programarlo.** Visitas de prueba compartidas con `VisitShare` (Visit no permite pasar la propiedad: `TRANSFER_REQUIRES_READ`); revisiones de prueba con propietario el GPV. Todo en `scripts/gpv/crear-datos-prueba.py` |
+| Permiso de objeto **Visit** | Ningún PS del paquete CG da el objeto Visit (solo sus campos); el perfil tampoco | PS `GPV_CG_Offline_Mobile_Access`: Visit (leer/crear/editar), RetailStore y Account (leer). PSL `IndustriesVisitPsl` asignada al usuario |
+| Record type de visitas creadas en el móvil (lección p. 78) | El perfil no da record types de Visit (predeterminado Master); la app no enviaba RecordTypeId | `RecordTypeId` en el field set `Visit.GPV_Movil`; `BoCall.SaveAsync` (copia en `.orig_backup/BoCall.SaveAsync.bl.js.gpv-recordtype`) envía `Visit.Default` (leído de la tabla local con `LoMyGpvRecordType`) **solo en altas**. CG lo pasa luego a Editable / Read_Only |
+| `VisitorId` / `Responsible` (lección p. 85) | El ordenador rellena VisitorId; la agenda del móvil usa Responsible | Flow `GPV_Visita_Plantilla_Unica` rellena el que falte (o el propietario) |
+| Alcance de descarga | Las visitas con plantilla bajan por `RelevantCallsForManagedCustomers` (cliente gestionado + `Distribution_Relevant__c = true`, por defecto) | Las 7 visitas de prueba cumplen |
+| Alta de producto | Prueba con Apex anónimo + rollback: Product2 de competencia **sigue activo** (exclusión del flow OK), entrada estándar a 0 € EUR automática, PBE en tarifa y revisión → `Precio_Visita__c`/fecha actualizados | Sin cambios. Product2 se crea con record type Master (como los 445 existentes) |
+| Iniciar visita con plantilla **desde API/ordenador** | Error del paquete: "You can't start a template-based visit…" (lección 2.9) | Las visitas se inician en el móvil. **Sin confirmar** que la subida del móvil no choque con esta validación |
+| Fotos | Tracked objects de ficheros inactivos (solo metadatos) en la configuración base; las fotos de visita son estándar | Sin cambios. **Sin confirmar** en dispositivo |
+
+### Versión 2 del paquete
+
+| Paso | Resultado |
+|---|---|
+| Paquete | `SMADP-000001` "GPV Persan v2" (4.168.655 bytes), *Validation completed successfully* |
+| Asignación | `cgoffline@persan.com`, Published (publicación posterior a v1) |
+| Force Client Metadata Update | Ejecutado |
+
+### Pendiente / limitaciones conocidas
+
+- Diferencias con el mockup: navegación por pestañas en lugar de pantalla de tareas con progreso "X de N"; "Iniciar visita" en el menú de la pestaña Revisión; Notas en el campo estándar `cgcloud__Note__c` (`Visit.Notas__c` sin uso).
+- Tras recargar la visita, el contador de fotos de la ficha de producto puede no contar fotos anteriores (la lista de adjuntos de la visita solo carga las enlazadas a la visita).
+- Las fotos de producto también aparecen en la pestaña Foto incidencias mientras la visita está abierta.
+- El usuario de pruebas tiene idioma `en_US`: textos estándar en inglés y etiquetas GPV en inglés. Para verlo en español, poner su idioma en `es`.
+- La subida y el Force Metadata se automatizaron con Playwright (headless) usando la sesión de la CLI. Red ampliada a los dominios file/vf/lightning de la sandbox.

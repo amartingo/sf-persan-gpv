@@ -1,0 +1,5 @@
+<ListObject name="LoMyGpvRecordType" generateLoadMethod="true" schemaVersion="1.1" paging="false">
+  <DataSource name="DsLoMyGpvRecordType" />
+  <Item objectClass="LiMyGpvRecordType" />
+  <Methods />
+</ListObject>

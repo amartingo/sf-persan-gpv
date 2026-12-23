@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FieldSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>GPV_Movil</fullName>
-    <description>GPV: campos de Visit que necesita la app offline (tarea Notas).</description>
+    <description>GPV: campos de Visit que necesita la app offline (RecordTypeId para altas sin conexión; Notas__c).</description>
+    <displayedFields>
+        <field>RecordTypeId</field>
+        <isFieldManaged>false</isFieldManaged>
+        <isRequired>false</isRequired>
+    </displayedFields>
     <displayedFields>
         <field>Notas__c</field>
         <isFieldManaged>false</isFieldManaged>

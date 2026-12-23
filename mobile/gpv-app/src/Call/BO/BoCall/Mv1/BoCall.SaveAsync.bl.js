@@ -107,6 +107,19 @@ deferreds.push(
     if (me.getLuCallMeta().getCompanyRequired() !== "Not required") {
       additionalMappings.push({ name: "sf_startDateTime", dsColumn: "PlannedVisitStartTime", value: Utils.convertAnsiDate2Date(ansi_sf_startDateTime).getTime() });
       additionalMappings.push({ name: "sf_endDateTime", dsColumn: "PlannedVisitEndTime", value: Utils.convertAnsiDate2Date(me.getDateThru().substr(0,10) + " " + me.getTimeThru() + ":00").getTime() });
+      // GPV: en altas, record type explícito (Visit.cgcloud__Default) leído de la tabla local.
+      // Sin él la capa de sync manda el predeterminado del usuario (Master) y la subida falla (lección p. 78).
+      if ((me.getObjectStatus() & STATE.NEW) > 0) {
+        return BoFactory.loadObjectByParamsAsync("LoMyGpvRecordType", { "sobjectType": "Visit", "developerName": "Default" }).then(function (loRecordType) {
+          var rtItems = Utils.isDefined(loRecordType) ? loRecordType.getAllItems() : [];
+          if (rtItems.length > 0) {
+            additionalMappings.push({ name: "sf_recordTypeId", dsColumn: "RecordTypeId", value: rtItems[0].getPKey() });
+          } else {
+            AppLog.error("GPV: no se encontró el record type Visit.Default en la base local");
+          }
+          return helper.saveTrackedObject(me, additionalMappings);
+        });
+      }
       return helper.saveTrackedObject(me, additionalMappings);
     } else {
       // Combine activity date time for Event, needs to be set - required by SF

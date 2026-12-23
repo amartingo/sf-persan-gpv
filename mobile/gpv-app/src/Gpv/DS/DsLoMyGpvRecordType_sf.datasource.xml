@@ -1,0 +1,26 @@
+<DataSource name="DsLoMyGpvRecordType" backendSystem="sf" businessObjectClass="LoMyGpvRecordType" external="true" distinct="false" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="RecordType" column="Id" />
+    <Attribute name="developerName" table="RecordType" column="DeveloperName" />
+  </Attributes>
+  <Entities>
+    <Entity name="RecordType" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+// GPV: Id de un record type en la tabla local (sin Ids fijos; lección p. 78).
+var sql = "SELECT RecordType.Id AS pKey, RecordType.DeveloperName AS developerName FROM RecordType ";
+sql += "WHERE RecordType.SobjectType = #sobjectType# AND RecordType.DeveloperName = #developerName# ";
+return Utils.replaceMacrosParam(sql, {sobjectType: jsonQuery.sobjectType, developerName: jsonQuery.developerName});
+    ]]></Load>
+    <Update><![CDATA[
+return undefined;
+    ]]></Update>
+    <Insert><![CDATA[
+return undefined;
+    ]]></Insert>
+    <Delete><![CDATA[
+return undefined;
+    ]]></Delete>
+  </Database>
+</DataSource>

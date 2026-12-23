@@ -17,7 +17,10 @@ Crea:
     dos sin EAN), con precio de visita y fechas de última comprobación variadas.
   - Visitas planificadas hoy y mañana por tienda y, en la tienda 1, una visita
     completada el día de la "visita anterior" con 3 revisiones de producto
-    (prueba los flows GPV del servidor).
+    (prueba los flows GPV del servidor). Visit y Revision_Producto__c son privados:
+    las visitas se comparten con el usuario móvil (VisitShare) y las revisiones son suyas.
+  - Lanza cgcloud.EffectiveAccountManagerSyncBatch: los Account Managers pasan al
+    equipo de cuenta y el usuario móvil ve sus tiendas (Account es privado).
 """
 import argparse
 import datetime as dt
@@ -197,11 +200,26 @@ for i, (nombre, extid, tel, calle, ciudad, cp, lat, lon) in enumerate(TIENDAS, s
         pbes = q(f"SELECT Id, Product2Id, UnitPrice FROM PricebookEntry WHERE Pricebook2Id='{pb}' ORDER BY Product2.Name LIMIT 3")
         for k, e in enumerate(pbes):
             get_or_create('Revision_Producto__c', f"Visita__c='{vprev}' AND Entrada_Tarifa_Id__c='{e['Id']}'", {
-                'Visita__c': vprev, 'Cuenta__c': aid, 'Producto__c': e['Product2Id'], 'Tarifa__c': pb,
+                'OwnerId': UID, 'Visita__c': vprev, 'Cuenta__c': aid, 'Producto__c': e['Product2Id'], 'Tarifa__c': pb,
                 'Entrada_Tarifa_Id__c': e['Id'], 'Tiene_Surtido__c': True, 'Facing__c': k != 1,
                 'Rotura_Stock__c': k == 1, 'Precio__c': round(float(e['UnitPrice']) + 0.10, 2),
                 'Promocion_Vigente__c': '3x2' if k == 2 else None,
                 'Detalle_Comprobacion__c': ['Comprobado', 'No_comprobado_falta_stock', 'Con_cambios'][k],
                 'Fecha_Comprobacion__c': ANT}, f'    Revisión {k + 1} de la visita anterior')
 
+print('Acceso del usuario móvil a visitas y revisiones de prueba (Visit y Revision_Producto__c son privados)')
+# Visitas creadas por el admin: compartidas con el usuario móvil (Visit no admite pasarle la propiedad:
+# TRANSFER_REQUIRES_READ). Las que crea el GPV en el móvil ya son suyas.
+for r in q(f"SELECT Id FROM Visit WHERE Account.Name LIKE '{MARCA}%'"):
+    if not q(f"SELECT Id FROM VisitShare WHERE ParentId='{r['Id']}' AND UserOrGroupId='{UID}' AND RowCause='Manual'"):
+        create('VisitShare', {'ParentId': r['Id'], 'UserOrGroupId': UID, 'AccessLevel': 'Edit', 'RowCause': 'Manual'})
+        print(f'  + VisitShare {r["Id"]}')
+for r in q(f"SELECT Id FROM Revision_Producto__c WHERE Cuenta__r.Name LIKE '{MARCA}%' AND OwnerId != '{UID}'"):
+    update('Revision_Producto__c', r['Id'], {'OwnerId': UID})
+    print(f'  ~ Revision_Producto__c {r["Id"]} -> propietario usuario móvil')
+print('Sincronización de Account Managers -> equipos de cuenta (visibilidad de tiendas)')
+import tempfile, os
+with tempfile.NamedTemporaryFile('w', suffix='.apex', delete=False) as fh:
+    fh.write('Database.executeBatch(new cgcloud.EffectiveAccountManagerSyncBatch());')
+sf(['apex', 'run', '-f', fh.name]); os.unlink(fh.name)
 print('Hecho.')

@@ -1,0 +1,6 @@
+<ListItem name="LiMyGpvRecordType">
+  <SimpleProperties>
+    <SimpleProperty id="true" name="pKey" type="DomPKey" storable="false" dataSourceProperty="pKey" />
+    <SimpleProperty name="developerName" type="DomText" storable="false" dataSourceProperty="developerName" />
+  </SimpleProperties>
+</ListItem>
