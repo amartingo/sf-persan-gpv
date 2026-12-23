@@ -18,8 +18,11 @@ private class GPV_VisitaPlanService_Test {
                           LIMIT 1];
         Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Visit' AND NamespacePrefix = 'cgcloud' AND DeveloperName = 'Default'].Id;
         Datetime inicio = System.now().addDays(1);
+        // Como el alta del móvil: llega con la visit template del alta; el flow GPV_Visita_Plantilla_Unica la quita
+        List<cgcloud__Visit_Template__c> tpl = [SELECT Id FROM cgcloud__Visit_Template__c WHERE Name = 'GPV Persan' LIMIT 1];
         return new Visit(AccountId = rs.AccountId, PlaceId = rs.Id, VisitorId = u.Id, RecordTypeId = rt, Status = 'Planned',
-                         PlannedVisitStartTime = inicio, PlannedVisitEndTime = inicio.addHours(1));
+                         PlannedVisitStartTime = inicio, PlannedVisitEndTime = inicio.addHours(1),
+                         cgcloud__Visit_Template__c = tpl.isEmpty() ? null : tpl[0].Id);
     }
 
     static List<String> nombresTareas() {

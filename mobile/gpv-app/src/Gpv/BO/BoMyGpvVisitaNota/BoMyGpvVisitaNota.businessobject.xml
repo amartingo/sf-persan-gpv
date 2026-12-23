@@ -2,7 +2,7 @@
   <DataSource name="DsBoMyGpvVisitaNota" />
   <SimpleProperties>
     <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
-    <SimpleProperty name="nota" type="DomText" id="false" dataSourceProperty="nota" />
+    <SimpleProperty name="nota" type="DomLongText" id="false" dataSourceProperty="nota" />
   </SimpleProperties>
   <ObjectLookups />
   <NestedObjects />

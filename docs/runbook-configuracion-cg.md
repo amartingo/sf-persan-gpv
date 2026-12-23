@@ -148,7 +148,7 @@ Aplicado con `scripts/gpv/configurar-sync.py --org validpersan --backup-dir <car
 - Fotos: la app usa las tablas locales `SF_File` / `SF_FileLink` (adjuntos estándar, enlazados por `ParentId`). Los tracked objects de ficheros (`ContentVersion`…) son solo de metadatos. Foto de incidencias → visita; foto de producto → Revisión de producto. **Sin confirmar en dispositivo.**
 - Pendiente tras subir el paquete de la app: **Force Client Metadata Update** y sincronizar el móvil antes de probar (sin eso no hay tablas ni columnas nuevas y no sale error).
 
-## 12. App móvil GPV (Modeler) — versión 1 (23/12/2026)
+## 12. App móvil GPV (Modeler) — versión 1 (23/12/2026; sustituida por la v3/v4, ver 14)
 
 Workspace: `mobile/gpv-app` (contracts 264.0002.00, plugin `@ind-rcg/modeler-sfdx-cli-plugin` 264.1045.0). Compila en Linux (`sf modeler workspace build -p mobile/gpv-app`).
 
@@ -192,13 +192,9 @@ Red del entorno cloud ampliada para la subida: `persan--valid.sandbox.file.force
 
 **Revertir**: reasignar un paquete anterior con publicación más reciente o revocar `SMADP-000000`; contratos estándar desde `.orig_backup/`.
 
-### Prueba en el dispositivo (pendiente)
+### Prueba en el dispositivo
 
-1. Instalar la app CG offline, login con `cgoffline@persan.com` (sandbox) y sincronizar.
-2. Agenda → visita de hoy de una tienda "GPV TEST" → debe abrir **Revisión** con los 12 productos.
-3. Sin iniciar: tocar un producto avisa "Inicia la visita". Iniciar visita → editar un producto → Guardar → la fila muestra fecha de hoy y "Revisado en esta visita".
-4. Foto de producto, escanear (EAN existente y uno inventado), nuevo producto, notas, foto incidencias, completar.
-5. Repetir **sin conexión** y sincronizar al final. Revisar `cgc_sync__Sync_Mobile_App_Log__c` (sin `UPLOAD_ERROR`) y en la org: revisiones, PricebookEntry (precio/fecha), Product2 de competencia, Account (fechas), ficheros enlazados a revisiones.
+Ver la sección 14 (v4: ficha de ejecución de visita con el action plan). La navegación por pestañas de esta versión ya no se usa.
 
 ## 13. Revisión previa a la prueba en dispositivo (23/12/2026)
 
@@ -271,7 +267,9 @@ Mismo modelo que el proyecto de UK (`traspaso-action-plan-visitas-movil.md`), he
 | Tests | `GPV_VisitaPlanService_Test` (SeeAllData, runAs usuario móvil): 4/4, 85 % de la clase y 100 % de los triggers |
 | Visitas de prueba | Las 6 planificadas migradas: sin template, plan con 3 tareas del usuario móvil. La completada del 10/12 se deja como estaba |
 
-### Móvil (paquete `SMADP-000002` "GPV Persan v3", asignado y publicado; Force Client Metadata Update)
+### Móvil (paquete `SMADP-000003` "GPV Persan v4", asignado y publicado; Force Client Metadata Update)
+
+`SMADP-000002` (v3) llevaba una versión anterior del enrutado; la v4 añade además las notas como texto largo (`DomLongText`).
 
 | Cambio | Ficheros |
 |---|---|
@@ -285,8 +283,23 @@ Mismo modelo que el proyecto de UK (`traspaso-action-plan-visitas-movil.md`), he
 
 Copias de los contratos estándar modificados en `mobile/gpv-app/.orig_backup/*.gpv-plan`.
 
+### Comprobaciones hechas sin dispositivo
+- Validación y build del workspace; SQL nuevo (agenda, enrutado, `myTaskKind`) probado en SQLite, incluidas visitas con template vacía, `' '` y nula.
+- Como usuario móvil (test con `runAs` + `AccessLevel.USER_MODE`, solo dry-run): todos los campos que sube la app (Visit, AssessmentTask, Revision_Producto__c, Product2, PricebookEntry, ContentVersion) se pueden crear/editar; una visita creada con la plantilla del alta e **iniciada o completada sin conexión** con sus 3 tareas se inserta bien (el flow quita la template antes del trigger de CG); en una visita existente se puede iniciar, escribir notas y completar tareas.
+- `comprobar-acceso-sync.py`: `N0`.
+
+### Prueba en el dispositivo
+1. **Borrar los datos de la app** (no basta con forzar el cierre) e iniciar sesión con `cgoffline@persan.com`; sincronizar.
+2. Your Day → visita de hoy de una tienda "GPV TEST" → se abre la **ficha de ejecución de visita**: cliente, detalle de la visita y Tasks (Revisión, Notas, Foto incidencias).
+3. Botón **Iniciar visita** (arriba a la derecha). Antes de iniciar, las tareas no se abren (aviso estándar).
+4. Revisión: lista de la tarifa, filtro, escanear, nuevo producto, ficha de producto con foto; **Completar tarea**. Notas: **Guardar y completar**. Foto incidencias: hacer/ver fotos, **Completar tarea**. Cada tarea pasa a En curso / Completada.
+5. **Terminar visita**.
+6. Crear una visita nueva (sale el cliente) y repetir 3–5 **sin conexión**; sincronizar al final.
+7. En la org: visita sin template con su plan y una sola tarea de cada tipo (las del móvil, enlazadas al flow), estados de las tareas, notas, revisiones, PricebookEntry (precio/fecha), ficheros de la visita y de las revisiones. `cgc_sync__Sync_Mobile_App_Log__c` sin `UPLOAD_ERROR`.
+
 ### Pendiente / sin confirmar en dispositivo
-- Todo lo del móvil está validado y compilado, y el SQL nuevo probado en SQLite, pero **no probado en dispositivo**.
+- Nada del móvil se ha probado todavía en dispositivo.
+- En la ficha de producto se quitó "Subir foto" (galería): la captura estándar de Retail Execution solo usa la cámara.
 - Al terminar la visita con tareas sin completar, el cockpit avisa de "tareas abiertas" (son RecordAction no obligatorias) y deja terminar.
 - Fotos: máximo 5 por registro padre (límite estándar de la captura de Retail Execution).
 - La tarea Revisión de ordenador solo consulta; la revisión producto a producto se hace en el móvil.
