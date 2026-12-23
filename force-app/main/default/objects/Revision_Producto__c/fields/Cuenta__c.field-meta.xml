@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cuenta__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Tienda (cuenta) de la visita.</description>
+    <label>Tienda</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Revisiones de producto</relationshipLabel>
+    <relationshipName>Revisiones_Producto</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

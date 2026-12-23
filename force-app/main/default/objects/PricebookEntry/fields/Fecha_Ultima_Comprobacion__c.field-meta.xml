@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fecha_Ultima_Comprobacion__c</fullName>
+    <description>GPV: día en que se actualizaron los datos del producto en una visita.</description>
+    <label>Fecha última comprobación</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

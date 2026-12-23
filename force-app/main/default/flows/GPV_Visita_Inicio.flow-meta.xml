@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <assignments>
+        <description>La cuenta no se pudo actualizar (p. ej. registro en Pending de SAP o regla de validación del cliente). Se ignora para no bloquear el guardado ni la subida de la visita.</description>
+        <name>Ignorar_fallo_cuenta</name>
+        <label>Ignorar fallo al actualizar la cuenta</label>
+        <locationX>314</locationX>
+        <locationY>600</locationY>
+        <assignmentItems>
+            <assignToReference>varFalloCuenta</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>$Flow.FaultMessage</elementReference>
+            </value>
+        </assignmentItems>
+    </assignments>
+    <decisions>
+        <name>Fecha_mas_reciente</name>
+        <label>¿Fecha de inicio posterior a la última visita?</label>
+        <locationX>182</locationX>
+        <locationY>360</locationY>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules>
+            <name>Si</name>
+            <conditionLogic>or</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Account.Fecha_Ultima_Visita__c</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>true</booleanValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Account.Fecha_Ultima_Visita__c</leftValueReference>
+                <operator>LessThan</operator>
+                <rightValue>
+                    <elementReference>fxFechaInicio</elementReference>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Actualizar_cuenta</targetReference>
+            </connector>
+            <label>Sí</label>
+        </rules>
+    </decisions>
+    <description>GPV: al iniciar una visita (o recibir una visita ya iniciada o completada creada sin conexión) mueve Fecha_Ultima_Visita__c de la cuenta a Fecha_Visita_Anterior__c y pone la fecha de inicio. No hace nada si la app ya lo subió (misma fecha) o si la fecha es más antigua.</description>
+    <environments>Default</environments>
+    <formulas>
+        <name>fxFechaInicio</name>
+        <dataType>Date</dataType>
+        <expression>IF(ISBLANK({!$Record.ActualVisitStartTime}), TODAY(), DATEVALUE({!$Record.ActualVisitStartTime}))</expression>
+    </formulas>
+    <interviewLabel>GPV Visita - Inicio {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>GPV Visita - Inicio actualiza la cuenta</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <recordUpdates>
+        <name>Actualizar_cuenta</name>
+        <label>Actualizar fechas de visita en la cuenta</label>
+        <locationX>50</locationX>
+        <locationY>480</locationY>
+        <faultConnector>
+            <targetReference>Ignorar_fallo_cuenta</targetReference>
+        </faultConnector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.AccountId</elementReference>
+            </value>
+        </filters>
+        <inputAssignments>
+            <field>Fecha_Ultima_Visita__c</field>
+            <value>
+                <elementReference>fxFechaInicio</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Fecha_Visita_Anterior__c</field>
+            <value>
+                <elementReference>$Record.Account.Fecha_Ultima_Visita__c</elementReference>
+            </value>
+        </inputAssignments>
+        <object>Account</object>
+    </recordUpdates>
+    <start>
+        <locationX>56</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Fecha_mas_reciente</targetReference>
+        </connector>
+        <filterFormula>AND(NOT(ISBLANK({!$Record.AccountId})), OR(ISPICKVAL({!$Record.Status}, &apos;InProgress&apos;), ISPICKVAL({!$Record.Status}, &apos;Completed&apos;)), OR(ISNEW(), ISCHANGED({!$Record.Status})))</filterFormula>
+        <object>Visit</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+    <variables>
+        <name>varFalloCuenta</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+</Flow>

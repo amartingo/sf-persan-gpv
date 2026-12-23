@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Detalle_Comprobacion__c</fullName>
+    <description>Detalle de la comprobación del producto (REQ-019).</description>
+    <label>Detalle de comprobación</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Comprobado</fullName>
+                <default>false</default>
+                <label>Comprobado</label>
+            </value>
+            <value>
+                <fullName>No_comprobado_falta_stock</fullName>
+                <default>false</default>
+                <label>No comprobado por falta de stock</label>
+            </value>
+            <value>
+                <fullName>No_comprobado</fullName>
+                <default>false</default>
+                <label>No comprobado</label>
+            </value>
+            <value>
+                <fullName>Con_cambios</fullName>
+                <default>false</default>
+                <label>Con cambios</label>
+            </value>
+            <value>
+                <fullName>Sin_cambios</fullName>
+                <default>false</default>
+                <label>Sin cambios</label>
+            </value>
+            <value>
+                <fullName>EAN_erroneo</fullName>
+                <default>false</default>
+                <label>EAN erróneo</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

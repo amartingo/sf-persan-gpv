@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Visita__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Visita en la que se revisó el producto.</description>
+    <label>Visita</label>
+    <referenceTo>Visit</referenceTo>
+    <relationshipLabel>Revisiones de producto</relationshipLabel>
+    <relationshipName>Revisiones_Producto</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rotura_Stock__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Hay rotura de stock del producto.</description>
+    <label>¿Rotura de stock?</label>
+    <type>Checkbox</type>
+</CustomField>

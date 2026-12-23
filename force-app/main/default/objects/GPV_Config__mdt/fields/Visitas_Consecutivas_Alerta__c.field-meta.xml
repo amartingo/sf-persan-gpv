@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Visitas_Consecutivas_Alerta__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <description>Nº de visitas consecutivas para alertas (REQ-014) y aviso de no comprobados (REQ-020).</description>
+    <label>Visitas consecutivas para alertas</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>

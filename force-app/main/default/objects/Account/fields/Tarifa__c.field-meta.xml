@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tarifa__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>GPV: pricebook de la tienda. Sus entradas son los productos que se revisan en la visita.</description>
+    <label>Tarifa</label>
+    <referenceTo>Pricebook2</referenceTo>
+    <relationshipLabel>Tiendas</relationshipLabel>
+    <relationshipName>Tiendas</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

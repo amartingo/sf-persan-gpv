@@ -76,3 +76,52 @@ Diseño previsto (pendiente de la definición de la plantilla y sus tareas):
 - **Móvil:** en el Modeler, asignar la plantilla en `Call::CreateNewCallProcess` (se llama desde 5 procesos, lección 3.4) y ocultar el selector.
 - **Online:** flow before save en Visit que fija la plantilla (leída de la Custom Metadata del proyecto) y regla de validación que impide otra.
 - **Riesgo conocido (lección 2.9):** en ordenador, iniciar una visita con plantilla da "You can't start a template-based visit". Las visitas se ejecutan en la app móvil; en ordenador solo se crean o consultan. Confirmar con Persan.
+
+## 7. Modelo de datos GPV (23/12/2026)
+
+Desplegado con `retrieve` previo de lo existente, `--dry-run` y despliegue. Fuentes en `force-app/main/default/`.
+
+| Componente | Detalle |
+|---|---|
+| `Account.Fecha_Ultima_Visita__c` / `Fecha_Visita_Anterior__c` | Date. Las mantiene el flow `GPV_Visita_Inicio` |
+| `Account.Tarifa__c` | Lookup a Pricebook2: pricebook de la tienda (uno por tienda) |
+| `PricebookEntry.Precio_Visita__c` (etiqueta "Precio") / `Fecha_Ultima_Comprobacion__c` | Los mantiene el flow `GPV_Revision_Actualiza_Tarifa` |
+| `Visit.Notas__c` | Texto largo (tarea Notas) |
+| Objeto `Revision_Producto__c` | Un registro por producto revisado y visita: surtido, precio, facing, rotura, promoción, detalle, fecha y foto. Lookups a Visita, Tienda, Producto y Tarifa + `Entrada_Tarifa_Id__c` (Id del PricebookEntry, indexado). **Salesforce no admite lookups a PricebookEntry** ni ficheros en PricebookEntry: por eso la foto va en la revisión |
+| Custom Metadata `GPV_Config__mdt` (registro `Default`) | Visitas consecutivas = 2, % variación de precio y email de alertas (por definir), plantilla = "GPV Persan" |
+| PS `GPV_CG_Offline_Mobile_Access` | Ampliado con los campos y el objeto GPV (usuario móvil) |
+| PS `GPV_Admin_Datos` | Campos y objeto GPV para admin y cargas (asignado al usuario de la CLI) |
+| RecordType `cgcloud__Account_Template__c.cgcloud__Customer` | Añadido `OVPE` a los valores permitidos de Sales Org (sin ello no se puede crear una plantilla de cliente de OVPE) |
+
+### Flows
+
+| Flow | Tipo | Qué hace |
+|---|---|---|
+| `GPV_Visita_Plantilla_Unica` | Before save, Visit | Toda visita CG lleva la plantilla de `GPV_Config.Default`. Corrige en lugar de rechazar, para no bloquear subidas del móvil |
+| `GPV_Visita_Inicio` | After save, Visit | Al pasar a InProgress/Completed (o llegar así en un alta offline): `Fecha_Visita_Anterior__c` ← última, `Fecha_Ultima_Visita__c` ← fecha de inicio. Solo si la fecha es posterior. **Ruta de fallo**: si la cuenta no se puede actualizar, la visita se guarda igual |
+| `GPV_Revision_Actualiza_Tarifa` | After save, Revisión | Copia precio y fecha al PricebookEntry; no pisa una comprobación más reciente |
+| `Productos_comprueba_estado_productos` (del cliente) | After save, Product2 | **Modificado con aprobación**: ya no se ejecuta en productos de competencia (`cgcloud__Competitive_Product__c = true`). Copia original en la carpeta de reversión de la sesión y en el historial de git |
+
+### Riesgos del cliente en Account (detectados)
+
+- `AccountTrigger` → `VS_CLS_SapSyncHandler`: con la cuenta en estado SAP **Pending**, un usuario no administrador no puede actualizarla. Los campos GPV no están en `ACCOUNT_TRACKED`, así que no cambian el estado SAP.
+- Regla `Validacion_Prefijo`: el teléfono debe empezar por "+" (también al actualizar).
+- Por eso el móvil **no sube cambios de Account**: el filtro "No comprobados última visita" se calcula en el móvil con las fechas sincronizadas, y la cuenta la actualiza el servidor con ruta de fallo.
+
+## 8. Plantilla de visita única
+
+- `cgcloud__Visit_Template__c` "GPV Persan" (OVPE, activa, Call/Sales, sin POS ni promociones, máx. 20 fotos, rol `CGCloud_Sales_User`).
+- Por defecto en `Sales_Organization_User` y `User_Setting` del usuario y en el System Setting `Default_Visit_Template`.
+
+## 9. Datos de prueba
+
+`scripts/gpv/crear-datos-prueba.py --org validpersan` (re-ejecutable; todo con "GPV TEST" en el nombre o descripción):
+- Plantilla de cliente "GPV Tienda" (OVPE).
+- Cadena "GPV TEST Cadena Supermercados Sur" + 3 tiendas hijas (Los Remedios, Nervión, Triana) con Account Extension, Account Manager = `cgoffline@persan.com`, RetailStore y coordenadas.
+- Un pricebook por tienda con 12 productos reales (10 con EAN-13, 2 sin EAN) y fechas de comprobación variadas.
+- Visitas planificadas hoy y mañana por tienda; en Los Remedios, una visita completada anterior con 3 revisiones.
+- Las cuentas nacen con `Status__c = New` (estado SAP del cliente).
+
+## 10. Recordatorios para cuando hablemos de productos
+
+> **Productos nuevos creados desde la visita (competencia):** se dan de alta como Product2 con `cgcloud__Competitive_Product__c = true`, entrada en la tarifa estándar (la crea el flow del cliente `PricebookEntry_Crea_materiales_en_el_Standard`, a 0 €) y entrada en el pricebook de la tienda. Están **excluidos** del flow `Productos_comprueba_estado_productos`; si se quita esa exclusión, nacerán inactivos y no bajarán al móvil. Pendiente también: envío a SAP (REQ-002) y email a Marketing (REQ-022).

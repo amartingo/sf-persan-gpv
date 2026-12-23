@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Plantilla_Visita__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <description>Nombre de la única plantilla de visita (cgcloud__Visit_Template__c) que se asigna a toda visita.</description>
+    <label>Plantilla de visita</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
