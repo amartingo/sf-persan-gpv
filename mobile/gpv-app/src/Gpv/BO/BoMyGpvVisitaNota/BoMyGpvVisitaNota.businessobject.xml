@@ -1,0 +1,13 @@
+<BusinessObject name="BoMyGpvVisitaNota" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvVisitaNota" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="nota" type="DomText" id="false" dataSourceProperty="nota" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods>
+    <Method name="beforeSaveAsync" />
+  </Methods>
+</BusinessObject>

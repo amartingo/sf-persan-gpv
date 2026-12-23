@@ -6,7 +6,8 @@
         <Declaration name="ValidacionOk" type="String" />
       </Declarations>
       <Parameters>
-        <Input name="CallBO" type="BoCall" />
+        <Input name="VisitPKey" type="DomPKey" />
+        <Input name="AccountPKey" type="DomPKey" />
         <Input name="TarifaPKey" type="DomPKey" />
         <Input name="Ean" type="String" />
       </Parameters>
@@ -15,8 +16,8 @@
       <Action name="CreateNuevo" actionType="CREATE" type="BoMyGpvNuevoProducto">
         <Parameters>
           <Input name="tarifaPKey" value="ProcessContext::TarifaPKey" />
-          <Input name="visitaPKey" value="ProcessContext::CallBO.pKey" />
-          <Input name="cuentaPKey" value="ProcessContext::CallBO.bpaMainPKey" />
+          <Input name="visitaPKey" value="ProcessContext::VisitPKey" />
+          <Input name="cuentaPKey" value="ProcessContext::AccountPKey" />
           <Input name="ean" value="ProcessContext::Ean" />
         </Parameters>
         <Return name="ProcessContext::NuevoBO" />
@@ -47,6 +48,9 @@
         </Cases>
       </Action>
       <Action name="SaveNuevo" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvNuevoProducto" value="ProcessContext::NuevoBO" />
+        </Parameters>
         <TransitionTo action="End" />
       </Action>
       <Action name="End" actionType="END">

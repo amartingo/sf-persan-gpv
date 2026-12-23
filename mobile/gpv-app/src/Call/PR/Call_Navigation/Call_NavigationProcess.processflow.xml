@@ -24,35 +24,7 @@
   </Entry>
   <Body>
     <Actions>
-      <!-- GPV: plantilla única "GPV Persan" -> pestañas GPV -->
-      <Action name="Navigation_Decision" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.id">
-        <Case value="GPV Persan" action="StartGpvNavigation" />
-        <CaseElse action="Navigation_Decision_Std" />
-      </Action>
-      <Action actionType="NAVIGATION" name="StartGpvNavigation">
-        <Parameters name="ProcessContext::NavigationName">
-          <Processes defaultProcess="ProcessContext::defaultProcess">
-            <Process id="GpvRevision" image="TaskList" label="gpvRevision" defaultLabel="Revisión" action="StartGpvRevisionProcess" process="Gpv::MyRevisionTabProcess" />
-            <Process id="Notes" image="Note" label="notes" defaultLabel="Notes" action="StartNotesProcess" />
-            <Process id="Attachments" image="Camera" label="gpvFotoIncidencias" defaultLabel="Foto incidencias" action="StartAttachmentProcess" />
-            <Process id="Complete_Call" image="Complete" label="callSummary" defaultLabel="Call Summary" action="Save_LoadAndSetPrerequisites_Complete" process="Call::CompleteTabProcess" />
-          </Processes>
-        </Parameters>
-        <TransitionTo action="StartGpvRevisionProcess" />
-      </Action>
-      <Action actionType="PROCESS" name="StartGpvRevisionProcess" process="Gpv::MyRevisionTabProcess">
-        <Parameters>
-          <Input name="MainBO" value="ProcessContext::CallBO" />
-        </Parameters>
-        <TransitionTo action="setCurrentTabName_GpvRevision" />
-      </Action>
-      <Action actionType="LOGIC" name="setCurrentTabName_GpvRevision" call="Utils.identity">
-        <Parameters>
-          <Input name="value" type="Literal" value="tab_GpvRevision" />
-        </Parameters>
-        <Return name="ProcessContext::CurrentTabPage" />
-      </Action>
-      <Action name="Navigation_Decision_Std" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.mobilityUserGuidance">
+      <Action name="Navigation_Decision" actionType="DECISION" parameter="ProcessContext::CallBO.luCallMeta.mobilityUserGuidance">
         <Case value="Sales" action="StartSalesNavigation" />
         <Case value="Merchandizing" action="StartMerchandizingNavigation" />
         <Case value="Delivery" action="StartDeliveryNavigation" />
@@ -442,7 +414,6 @@
       </Action>
       <!-- Redirect decission for validation errors to stay on the page where the user was before the validation -->
       <Action name="AfterValidationErrorUIRedirect_Decision" actionType="DECISION" parameter="ProcessContext::CurrentTabPage">
-        <Case value="tab_GpvRevision" action="StartGpvRevisionProcess" />
         <Case value="tab_Question" action="StartQuestionProcess" />
         <Case value="tab_Survey" action="StartSurveyProcess" />
         <Case value="tab_Attachments" action="StartAttachmentProcess" />

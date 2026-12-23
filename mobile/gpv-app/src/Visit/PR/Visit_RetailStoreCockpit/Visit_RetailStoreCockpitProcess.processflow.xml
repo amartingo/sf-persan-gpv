@@ -212,9 +212,13 @@
           <Case value="Ok" action="ShowCockpit" />
         </Cases>
       </Action>
-      <Action name="CardVisitTasks_openKPIScreenDecision" actionType="DECISION" parameter="Event.taskType">
+      <!-- GPV: decidir por myTaskKind (calculado en SQL), no por taskType (Toggle) -->
+      <Action name="CardVisitTasks_openKPIScreenDecision" actionType="DECISION" parameter="Event.myTaskKind">
         <Case value="InventoryCheck" action="CardVisitTasks_OpenInventoryCheckUI" />
         <Case value="Other" action="CardVisitTasks_OpenStoreCheckUI" />
+        <Case value="MyGpvRevision" action="CardVisitTasks_OpenGpvRevision" />
+        <Case value="MyGpvNotas" action="CardVisitTasks_OpenGpvNotas" />
+        <Case value="MyGpvFotos" action="CardVisitTasks_OpenGpvFotos" />
         <CaseEmpty action="ShowCockpit" />
         <CaseElse action="ShowCockpit" />
       </Action>
@@ -231,6 +235,31 @@
           <Input name="BoVisit" value="ProcessContext::MainBO" />
           <Input name="RetailStoreName" value="ProcessContext::RetailStoreDetail.name"></Input>
         </Parameters>
+      </Action>
+      <!-- GPV: tareas del action plan "GPV Persan" -->
+      <Action actionType="PROCESS" name="CardVisitTasks_OpenGpvRevision" process="Gpv::MyRevisionTabProcess">
+        <Parameters>
+          <Input name="MainBO" value="ProcessContext::MainBO" />
+          <Input name="TaskPKey" value="Event.pKey" />
+          <Input name="StoreName" value="ProcessContext::RetailStoreDetail.name" />
+        </Parameters>
+        <TransitionTo action="CardVisitTasks_loadData" />
+      </Action>
+      <Action actionType="PROCESS" name="CardVisitTasks_OpenGpvNotas" process="Gpv::MyNotasProcess">
+        <Parameters>
+          <Input name="VisitPKey" value="ProcessContext::MainBO.pKey" />
+          <Input name="TaskPKey" value="Event.pKey" />
+          <Input name="StoreName" value="ProcessContext::RetailStoreDetail.name" />
+        </Parameters>
+        <TransitionTo action="CardVisitTasks_loadData" />
+      </Action>
+      <Action actionType="PROCESS" name="CardVisitTasks_OpenGpvFotos" process="Gpv::MyFotoIncidenciasProcess">
+        <Parameters>
+          <Input name="VisitPKey" value="ProcessContext::MainBO.pKey" />
+          <Input name="TaskPKey" value="Event.pKey" />
+          <Input name="StoreName" value="ProcessContext::RetailStoreDetail.name" />
+        </Parameters>
+        <TransitionTo action="CardVisitTasks_loadData" />
       </Action>
       <!-- LOAD ContextMenu -->
       <Action name="GetContextMenu" actionType="LOAD" type="LoKPIContextMenu">

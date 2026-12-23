@@ -1,0 +1,58 @@
+<UIDescription name="Gpv::MyFotoIncidenciasUI" schemaVersion="0.0.0.5" layoutType="blank" uxMode="compatibility">
+  <Page pagePattern="SingleSectionPage">
+    <PageHeader>
+      <Bindings>
+        <Binding target="title" binding="ProcessContext::StoreName" />
+      </Bindings>
+      <MenuItems>
+        <MenuItem directlyVisible="true" itemId="takePicture">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvHacerFoto" defaultLabel="Hacer foto" />
+            <Resource target="Icon" type="Image" id="TakePicture" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="takePicture" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="false" itemId="reviewPictures">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvVerFotos" defaultLabel="Ver fotos" />
+            <Resource target="Icon" type="Image" id="Picture_PB" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="reviewPictures" />
+          </Events>
+        </MenuItem>
+        <MenuItem directlyVisible="true" itemId="completeTask">
+          <Bindings>
+            <Resource target="Text" type="Label" id="GpvCompletarTarea" defaultLabel="Completar tarea" />
+            <Resource target="Icon" type="Image" id="CheckGrey24" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="completeTask" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+    </PageHeader>
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="SingleElementArea">
+        <GroupedList name="GpvFotosList" searchable="false" dataSource="ProcessContext::Fotos.Items[]">
+          <Items name="Items" itemPattern="GpvFotoItem">
+            <ItemListLayout>
+              <Default>
+                <Col flex="1">
+                  <Row layoutType="itemIdentifier" bindingId="FileName" />
+                  <Row layoutType="itemSecondary" bindingId="Fecha" />
+                </Col>
+              </Default>
+            </ItemListLayout>
+            <Bindings>
+              <Binding target="FileName" type="Text" binding=".fileName" bindingMode="ONE_WAY" />
+              <Binding target="Fecha" type="Date" binding=".creationDate" bindingMode="ONE_WAY" />
+            </Bindings>
+          </Items>
+        </GroupedList>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

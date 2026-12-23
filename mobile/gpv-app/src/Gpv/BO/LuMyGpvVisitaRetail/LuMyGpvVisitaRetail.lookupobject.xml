@@ -1,0 +1,7 @@
+<LookupObject name="LuMyGpvVisitaRetail" generateLoadMethod="true" schemaVersion="1.1">
+  <DataSource name="DsLuMyGpvVisitaRetail" />
+  <SimpleProperties>
+    <SimpleProperty name="isRetail" type="DomText" storable="false" dataSourceProperty="isRetail" />
+  </SimpleProperties>
+  <Methods />
+</LookupObject>

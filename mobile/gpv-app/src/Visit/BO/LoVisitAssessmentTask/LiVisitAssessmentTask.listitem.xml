@@ -9,5 +9,6 @@
     <SimpleProperty name="isMandatory" type="DomText" dataSourceProperty="isMandatory" />
     <SimpleProperty name="statusImage" type="DomText" dataSourceProperty="statusImage" />
     <SimpleProperty name="visibleInUI" type="DomBool" dataSourceProperty="visibleInUI" />
+    <SimpleProperty name="myTaskKind" type="DomText" dataSourceProperty="myTaskKind" />
   </SimpleProperties>
 </ListItem>

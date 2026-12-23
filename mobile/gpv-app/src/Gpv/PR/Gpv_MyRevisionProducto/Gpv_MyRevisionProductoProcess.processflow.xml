@@ -7,7 +7,8 @@
         <Declaration name="FotoOk" type="String" />
       </Declarations>
       <Parameters>
-        <Input name="CallBO" type="BoCall" />
+        <Input name="VisitPKey" type="DomPKey" />
+        <Input name="AccountPKey" type="DomPKey" />
         <Input name="EntradaTarifaId" type="DomPKey" />
         <Input name="ProductoPKey" type="DomPKey" />
         <Input name="TarifaPKey" type="DomPKey" />
@@ -30,8 +31,8 @@
       </Action>
       <Action name="CreateRevision" actionType="CREATE" type="BoMyGpvRevisionProducto">
         <Parameters>
-          <Input name="visitaPKey" value="ProcessContext::CallBO.pKey" />
-          <Input name="cuentaPKey" value="ProcessContext::CallBO.bpaMainPKey" />
+          <Input name="visitaPKey" value="ProcessContext::VisitPKey" />
+          <Input name="cuentaPKey" value="ProcessContext::AccountPKey" />
           <Input name="productoPKey" value="ProcessContext::ProductoPKey" />
           <Input name="tarifaPKey" value="ProcessContext::TarifaPKey" />
           <Input name="entradaTarifaId" value="ProcessContext::EntradaTarifaId" />
@@ -54,7 +55,6 @@
         <Parameters>
           <Input name="productName" value="ProcessContext::ProductName" />
           <Input name="ean" value="ProcessContext::Ean" />
-          <Input name="callBO" value="ProcessContext::CallBO" />
         </Parameters>
         <TransitionTo action="ShowUI" />
       </Action>
@@ -63,7 +63,6 @@
         <Events>
           <Event name="saveProduct" action="Validate" />
           <Event name="takePicture" action="SaveBeforePicture" />
-          <Event name="selectPicture" action="SaveBeforeGallery" />
         </Events>
       </Action>
       <Action name="Validate" actionType="LOGIC" call="ProcessContext::RevisionBO.myValidar">
@@ -82,31 +81,22 @@
         </Cases>
       </Action>
       <Action name="SaveRevision" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvRevisionProducto" value="ProcessContext::RevisionBO" />
+        </Parameters>
         <TransitionTo action="End" />
       </Action>
       <!-- Foto del producto: la revisión se guarda antes, para que la foto (enlazada a ella)
-           suba siempre detrás de su registro padre. La captura es la estándar de la visita. -->
+           suba siempre detrás de su registro padre. La captura es la estándar de Retail Execution (Visit::CapturePictureProcess) con la revisión como padre. -->
       <Action name="SaveBeforePicture" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvRevisionProducto" value="ProcessContext::RevisionBO" />
+        </Parameters>
         <TransitionTo action="TakePicture" />
       </Action>
-      <Action name="TakePicture" actionType="PROCESS" process="Call::CapturePictureProcess">
+      <Action name="TakePicture" actionType="PROCESS" process="Visit::CapturePictureProcess">
         <Parameters>
-          <Input name="MainBO" value="ProcessContext::CallBO" />
-          <Input name="jDTPKey" value="ProcessContext::RevisionBO.pKey" />
-        </Parameters>
-        <ReturnValues>
-          <Return name="ProcessContext::FotoOk" value="success" />
-        </ReturnValues>
-        <TransitionTo action="RefreshPictures" />
-      </Action>
-      <Action name="SaveBeforeGallery" actionType="SAVE">
-        <TransitionTo action="SelectPicture" />
-      </Action>
-      <Action name="SelectPicture" actionType="PROCESS" process="Call::CapturePictureProcess">
-        <Parameters>
-          <Input name="MainBO" value="ProcessContext::CallBO" />
-          <Input name="jDTPKey" value="ProcessContext::RevisionBO.pKey" />
-          <Input name="openGallery" type="Literal" value="1" />
+          <Input name="parentId" value="ProcessContext::RevisionBO.pKey" />
         </Parameters>
         <ReturnValues>
           <Return name="ProcessContext::FotoOk" value="success" />
@@ -114,9 +104,6 @@
         <TransitionTo action="RefreshPictures" />
       </Action>
       <Action name="RefreshPictures" actionType="LOGIC" call="ProcessContext::RevisionBO.myActualizarFotos">
-        <Parameters>
-          <Input name="callBO" value="ProcessContext::CallBO" />
-        </Parameters>
         <TransitionTo action="ShowUI" />
       </Action>
       <Action name="End" actionType="END">

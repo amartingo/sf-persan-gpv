@@ -8,7 +8,10 @@
     <Attribute name="isRequired" table="AssessmentTask" column="IsRequired" />
     <DerivedAttribute name="isMandatory" value="CASE AssessmentTask.isRequired WHEN '1' THEN '| Mandatory' ELSE '' END" />
     <DerivedAttribute name="statusImage" value="CASE AssessmentTask.Status WHEN 'Completed' THEN 'Done' ELSE 'ChevronRight' END" />
-    <DerivedAttribute name="visibleInUI" value="CASE AssessmentTask.TaskType WHEN 'Other' THEN '1' WHEN 'InventoryCheck' THEN '1'  ELSE '0' END" />
+    <DerivedAttribute name="visibleInUI" value="CASE AssessmentTask.TaskType WHEN 'Other' THEN '1' WHEN 'InventoryCheck' THEN '1' WHEN 'RecordAction' THEN '1' ELSE '0' END" />
+    <!-- GPV: pantalla que abre cada tarea, calculada en SQL (no decidir por taskType: es un Toggle y RecordAction no llega como valor; lección 4.3).
+         Los nombres son los de los items de la action plan template "GPV Persan". -->
+    <DerivedAttribute name="myTaskKind" value="CASE WHEN AssessmentTask.TaskType = 'RecordAction' AND AssessmentTask.Name LIKE 'Revisi%' THEN 'MyGpvRevision' WHEN AssessmentTask.TaskType = 'RecordAction' AND AssessmentTask.Name = 'Notas' THEN 'MyGpvNotas' WHEN AssessmentTask.TaskType = 'RecordAction' AND AssessmentTask.Name LIKE 'Foto incid%' THEN 'MyGpvFotos' ELSE AssessmentTask.TaskType END" />
   </Attributes>
   <Entities>
     <Entity name="AssessmentTask" alias="" idAttribute="Id" />

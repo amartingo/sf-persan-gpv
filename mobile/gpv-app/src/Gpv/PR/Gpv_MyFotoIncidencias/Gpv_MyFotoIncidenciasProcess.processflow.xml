@@ -1,0 +1,87 @@
+<Process name="Gpv::MyFotoIncidenciasProcess" defaultAction="MarcarEnCurso" schemaVersion="0.0.0.5">
+  <!-- GPV: tarea "Foto incidencias" del action plan: fotos de la visita (ficheros con la visita como padre,
+       igual que el flow de ordenador GPV_Tarea_Foto_Incidencias). Captura y revisión estándar de Retail Execution. -->
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="TareaBO" type="BoMyGpvTarea" />
+        <Declaration name="Fotos" type="LoRetailVisitKPIAttachment" />
+        <Declaration name="FotoOk" type="String" />
+      </Declarations>
+      <Parameters>
+        <Input name="VisitPKey" type="String" />
+        <Input name="TaskPKey" type="String" />
+        <Input name="StoreName" type="String" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="LoadTarea" actionType="LOAD" type="BoMyGpvTarea">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::TaskPKey" />
+        </Parameters>
+        <Return name="ProcessContext::TareaBO" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="LoadFotos" actionType="LOAD" type="LoRetailVisitKPIAttachment">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::VisitPKey" />
+        </Parameters>
+        <Return name="ProcessContext::Fotos" />
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="ShowUI" actionType="VIEW">
+        <UIDescription>Gpv::MyFotoIncidenciasUI</UIDescription>
+        <Events>
+          <Event name="takePicture" action="TakePicture" />
+          <Event name="reviewPictures" action="ReviewPictures" />
+          <Event name="completeTask" action="Completar" />
+        </Events>
+      </Action>
+      <Action name="TakePicture" actionType="PROCESS" process="Visit::CapturePictureProcess">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::VisitPKey" />
+        </Parameters>
+        <ReturnValues>
+          <Return name="ProcessContext::FotoOk" value="success" />
+        </ReturnValues>
+        <TransitionTo action="LoadFotos" />
+      </Action>
+      <Action name="ReviewPictures" actionType="PROCESS" process="Visit::ReviewImageProcess">
+        <Parameters>
+          <Input name="parentId" value="ProcessContext::VisitPKey" />
+          <Input name="retailStoreName" value="ProcessContext::StoreName" />
+        </Parameters>
+        <TransitionTo action="LoadFotos" />
+      </Action>
+      <!-- Estado de la tarea del action plan: en curso al abrirla, completada al terminar -->
+      <Action name="MarcarEnCurso" actionType="LOGIC" call="ProcessContext::TareaBO.myMarcar">
+        <Parameters>
+          <Input name="estado" type="Literal" value="InProgress" />
+        </Parameters>
+        <TransitionTo action="SaveTareaInicio" />
+      </Action>
+      <Action name="SaveTareaInicio" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvTarea" value="ProcessContext::TareaBO" />
+        </Parameters>
+        <TransitionTo action="LoadFotos" />
+      </Action>
+      <Action name="Completar" actionType="LOGIC" call="ProcessContext::TareaBO.myMarcar">
+        <Parameters>
+          <Input name="estado" type="Literal" value="Completed" />
+        </Parameters>
+        <TransitionTo action="SaveTareaFin" />
+      </Action>
+      <Action name="SaveTareaFin" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvTarea" value="ProcessContext::TareaBO" />
+        </Parameters>
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="End" actionType="END" />
+    </Actions>
+  </Body>
+</Process>

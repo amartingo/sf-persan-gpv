@@ -1,0 +1,5 @@
+<ListItem name="LiMyGpvRetailStore">
+  <SimpleProperties>
+    <SimpleProperty id="true" name="pKey" type="DomPKey" storable="false" dataSourceProperty="pKey" />
+  </SimpleProperties>
+</ListItem>

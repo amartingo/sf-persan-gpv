@@ -107,17 +107,65 @@ deferreds.push(
     if (me.getLuCallMeta().getCompanyRequired() !== "Not required") {
       additionalMappings.push({ name: "sf_startDateTime", dsColumn: "PlannedVisitStartTime", value: Utils.convertAnsiDate2Date(ansi_sf_startDateTime).getTime() });
       additionalMappings.push({ name: "sf_endDateTime", dsColumn: "PlannedVisitEndTime", value: Utils.convertAnsiDate2Date(me.getDateThru().substr(0,10) + " " + me.getTimeThru() + ":00").getTime() });
-      // GPV: en altas, record type explícito (Visit.cgcloud__Default) leído de la tabla local.
-      // Sin él la capa de sync manda el predeterminado del usuario (Master) y la subida falla (lección p. 78).
+      // GPV: alta de visita en el móvil (camino Retail Execution con el action plan "GPV Persan"):
+      //  - RecordTypeId explícito (Visit.cgcloud__Default) leído de la tabla local; sin él la capa
+      //    de sync manda el predeterminado del usuario (Master) y la subida falla (lección p. 78).
+      //  - VisitorId = usuario: las visitas sin template bajan y se ven por VisitorId (lección 5.6).
+      //  - PlaceId = RetailStore del cliente, no la "Default Location" (lección 5.3).
+      //  - Las 3 tareas del plan (AssessmentTask RecordAction) en la misma transacción y detrás de la
+      //    visita (Dependent_Lookups ParentId, lección 4.4). El servidor (GPV_VisitaPlanService) las
+      //    enlaza con el plan y quita la visit template (flow GPV_Visita_Plantilla_Unica).
+      //    Los nombres tienen que coincidir con los items de la template y con DsLoVisitAssessmentTask_sf.
       if ((me.getObjectStatus() & STATE.NEW) > 0) {
-        return BoFactory.loadObjectByParamsAsync("LoMyGpvRecordType", { "sobjectType": "Visit", "developerName": "Default" }).then(function (loRecordType) {
-          var rtItems = Utils.isDefined(loRecordType) ? loRecordType.getAllItems() : [];
+        additionalMappings.push({ name: "sf_visitorId", dsColumn: "VisitorId", value: ApplicationContext.get('user').getPKey() });
+        return when.all([
+          BoFactory.loadObjectByParamsAsync("LoMyGpvRecordType", { "sobjectType": "Visit", "developerName": "Default" }),
+          BoFactory.loadObjectByParamsAsync("LoMyGpvRetailStore", { "accountPKey": me.getBpaMainPKey() })
+        ]).then(function (gpvRes) {
+          var rtItems = Utils.isDefined(gpvRes[0]) ? gpvRes[0].getAllItems() : [];
           if (rtItems.length > 0) {
             additionalMappings.push({ name: "sf_recordTypeId", dsColumn: "RecordTypeId", value: rtItems[0].getPKey() });
           } else {
             AppLog.error("GPV: no se encontró el record type Visit.Default en la base local");
           }
-          return helper.saveTrackedObject(me, additionalMappings);
+          var storeItems = Utils.isDefined(gpvRes[1]) ? gpvRes[1].getAllItems() : [];
+          if (storeItems.length > 0) {
+            me.setPlaceId(storeItems[0].getPKey());
+          } else {
+            AppLog.error("GPV: el cliente " + me.getBpaMainPKey() + " no tiene RetailStore en la base local");
+          }
+          return helper.saveTrackedObject(me, additionalMappings).then(function (saveResult) {
+            var gpvTareas = ["Revisión", "Notas", "Foto incidencias"];
+            var visitPKey = me.getPKey();
+            return when.all(gpvTareas.map(function (nombre, idx) {
+              return Facade.putTrackedObjectInTransaction({
+                name: "AssessmentTask",
+                idAttribute: "Id",
+                idProperty: "pKey",
+                mapping: {
+                  "pKey": "Id",
+                  "parentId": "ParentId",
+                  "name": "Name",
+                  "taskType": "TaskType",
+                  "status": "Status",
+                  "sequenceNumber": "SequenceNumber",
+                  "isRequired": "IsRequired"
+                },
+                changeType: "N",
+                data: {
+                  "pKey": PKey.next(),
+                  "parentId": visitPKey,
+                  "name": nombre,
+                  "taskType": "RecordAction",
+                  "status": "NotStarted",
+                  "sequenceNumber": idx + 1,
+                  "isRequired": "0"
+                }
+              });
+            })).then(function () {
+              return saveResult;
+            });
+          });
         });
       }
       return helper.saveTrackedObject(me, additionalMappings);

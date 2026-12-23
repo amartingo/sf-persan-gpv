@@ -1,0 +1,49 @@
+<Process name="Gpv::MyAbrirVisitaProcess" defaultAction="Retail_Decision" schemaVersion="0.0.0.5">
+  <!-- GPV: las visitas GPV (sin visit template, con el action plan "GPV Persan") se abren en la ficha
+       de ejecución de visita (Visit::LoadVisitProcess -> RetailStoreCockpit: cliente, detalle y tareas).
+       El resto sigue el camino estándar de visitas con template (Call::LoadCallProcess). -->
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="VisitaRetail" type="LuMyGpvVisitaRetail" />
+      </Declarations>
+      <Parameters>
+        <Input name="CallPKey" type="String" />
+        <Input name="ResponsiblePKey" type="DomPKey" />
+        <Input name="ActionName" type="String" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="LoadVisitaRetail" actionType="LOAD" type="LuMyGpvVisitaRetail">
+        <Parameters>
+          <Input name="visitPKey" value="ProcessContext::CallPKey" />
+        </Parameters>
+        <Return name="ProcessContext::VisitaRetail" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="Retail_Decision" actionType="DECISION" parameter="ProcessContext::VisitaRetail.isRetail">
+        <Case value="1" action="AbrirRetail" />
+        <CaseElse action="AbrirCall" />
+        <CaseEmpty action="AbrirCall" />
+      </Action>
+      <Action name="AbrirRetail" actionType="PROCESS" process="Visit::LoadVisitProcess">
+        <Parameters>
+          <Input name="VisitPKey" value="ProcessContext::CallPKey" />
+        </Parameters>
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="AbrirCall" actionType="PROCESS" process="Call::LoadCallProcess">
+        <Parameters>
+          <Input name="CallPKey" value="ProcessContext::CallPKey" />
+          <Input name="ResponsiblePKey" value="ProcessContext::ResponsiblePKey" />
+          <Input name="ActionName" value="ProcessContext::ActionName" />
+        </Parameters>
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="End" actionType="END" />
+    </Actions>
+  </Body>
+</Process>

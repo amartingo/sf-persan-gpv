@@ -253,3 +253,40 @@ Comprobaciones en servidor de riesgos que solo saldrían en el móvil (lecciones
 | `FW_EXCEPTION` "universalHESABatch ... no such column: Task.RecordTypeId" | Consulta estándar de notificaciones de usuario. Task tiene record types en la org, pero el tracked object de Task no descarga `RecordTypeId` | No bloquea. Pendiente de revisar si se quieren las notificaciones |
 | Sigue el "missing data" al abrir visitas | Las descargas bajo demanda de la visita (named fetch trees; al abrir una visita, la app pide `NFT_Account_Receivable`, entre otros) usan objetos sin acceso: `cgcloud__Account_Receivable__c`, `cgcloud__Listing_Classification__c` y `cgcloud__Listing_Module__c` | Lectura en `GPV_CG_Offline_Mobile_Access`. `comprobar-acceso-sync.py` revisa ahora también los named fetch trees (165 objetos, `N0`) |
 | En "New Visit" no aparece el campo de cliente | Plantilla "GPV Persan" con `cgcloud__Company_Required__c = Not required`: la app oculta el cliente | `Company_Required__c = Mandatory`. Copia previa en el scratchpad |
+
+## 14. Action plan "GPV Persan" en la ficha de ejecución de visita (v3, 23/12/2026)
+
+Mismo modelo que el proyecto de UK (`traspaso-action-plan-visitas-movil.md`), hecho desde cero: la visita GPV va **sin visit template** (camino Retail Execution) y sus tareas son un **action plan**. En el móvil se abre en la ficha de ejecución de visita (Retail Store Cockpit: cliente, detalle de la visita, botón estándar de iniciar/terminar y tarjeta Tasks).
+
+### Servidor
+
+| Pieza | Detalle |
+|---|---|
+| Flows de tarea (screen, entrada `visitId`) | `GPV_Tarea_Revision` (tarifa de la tienda con precio y última comprobación), `GPV_Tarea_Notas` (edita `cgcloud__Note__c`), `GPV_Tarea_Foto_Incidencias` (sube ficheros a la visita). Al terminar el flow, la tarea queda completada |
+| Action plan template | "GPV Persan" (Retail, Visit), versión 1 Final con 3 items RecordAction → `RecordAction.FlowDefinition` = API name del flow: **Revisión**, **Notas**, **Foto incidencias**. Script re-ejecutable `scripts/gpv/crear-plan-accion.py` (sin Ids fijos; comparte la template con los usuarios del PS móvil). Los nombres de las tareas tienen que coincidir con la app y con el Apex |
+| Licencias | Para crear templates/planes Retail hace falta la PSL **ActionPlansPsl** + PS `ActionPlans` (asignados al admin de la CLI y al usuario móvil) y la PSL/PS `LightningRetailExecutionStarterPsl` |
+| Flow `GPV_Visita_Plantilla_Unica` (before save) | Para visitas CG de usuarios con el PS `GPV_CG_Offline_Mobile_Access`: **quita la visit template** y rellena VisitorId/Responsible. Before-save para ir antes del trigger del paquete (con template no se puede iniciar como Retail) |
+| `GPV_Visit` (after insert) + `GPV_VisitaPlanService` (Queueable) | Crea el plan con la última versión Final de `GPV_Config__mdt.Plantilla_Plan_Accion__c` (vacío = apagado). Idempotente; no toca visitas con otro plan Retail (la template "Prueba" del cliente); tareas con propietario = visitante (AssessmentTask es privada); reintenta 3 veces y deja el job en Failed si no lo consigue |
+| `GPV_AssessmentTask` (after insert) | Enlaza las tareas creadas en el móvil con las del plan: conserva la del móvil (con lo hecho sin conexión), le copia `TaskDefinitionId`/`SequenceNumber` y borra la del plan |
+| Tests | `GPV_VisitaPlanService_Test` (SeeAllData, runAs usuario móvil): 4/4, 85 % de la clase y 100 % de los triggers |
+| Visitas de prueba | Las 6 planificadas migradas: sin template, plan con 3 tareas del usuario móvil. La completada del 10/12 se deja como estaba |
+
+### Móvil (paquete `SMADP-000002` "GPV Persan v3", asignado y publicado; Force Client Metadata Update)
+
+| Cambio | Ficheros |
+|---|---|
+| Your Day, agenda y contador muestran las visitas sin template (se resuelven contra la plantilla "GPV Persan" en el JOIN) | `DsLoAgendaOverview_sf`, `DsLuCallCountByDate_sf` |
+| Al abrir una visita GPV (sin template, o creada en el móvil con "GPV Persan") va a `Visit::LoadVisitProcess` → Retail Store Cockpit | `Gpv::MyAbrirVisitaProcess` + `LuMyGpvVisitaRetail`; llamado desde `Application_Cockpit` y `Call_Agenda` |
+| Tarjeta Tasks: se ven las RecordAction y cada una abre su pantalla según `myTaskKind` (calculado en SQL por nombre) | `DsLoVisitAssessmentTask_sf`, `LiVisitAssessmentTask`, `Visit_RetailStoreCockpit` |
+| Revisión / Notas / Foto incidencias: pasan la tarea a InProgress al abrirla y a Completed con "Completar tarea" / "Guardar y completar". Fotos con la captura estándar de Retail Execution (`Visit::CapturePictureProcess`, padre = revisión o visita) | `Gpv::MyRevisionTabProcess`, `Gpv::MyNotasProcess`, `Gpv::MyFotoIncidenciasProcess`, `BoMyGpvTarea`, `BoMyGpvVisitaNota` |
+| Alta en el móvil: VisitorId = usuario, PlaceId = RetailStore del cliente, RecordTypeId explícito y las 3 tareas en la misma transacción detrás de la visita | `BoCall.SaveAsync`, `LoMyGpvRetailStore` |
+| Corregido: el parámetro de texto de `DsLoMyGpvRecordType` iba sin `convertForDBParam` | |
+| `Call_LoadCall` y `Call_Navigation` vuelven al original (las visitas GPV ya no pasan por ahí) | `.orig_backup/*.gpv-v2` |
+
+Copias de los contratos estándar modificados en `mobile/gpv-app/.orig_backup/*.gpv-plan`.
+
+### Pendiente / sin confirmar en dispositivo
+- Todo lo del móvil está validado y compilado, y el SQL nuevo probado en SQLite, pero **no probado en dispositivo**.
+- Al terminar la visita con tareas sin completar, el cockpit avisa de "tareas abiertas" (son RecordAction no obligatorias) y deja terminar.
+- Fotos: máximo 5 por registro padre (límite estándar de la captura de Retail Execution).
+- La tarea Revisión de ordenador solo consulta; la revisión producto a producto se hace en el móvil.

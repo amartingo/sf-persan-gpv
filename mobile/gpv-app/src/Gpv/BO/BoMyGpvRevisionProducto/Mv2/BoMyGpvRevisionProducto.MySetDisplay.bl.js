@@ -40,10 +40,9 @@
  * @namespace CUSTOM
  * @param {String} productName
  * @param {String} ean
- * @param {BoCall} callBO
  * @returns promise
  */
-function mySetDisplay(productName, ean, callBO){
+function mySetDisplay(productName, ean){
     var me = this;
     ///////////////////////////////////////////////////////////////////////////////////////////////
     //                                                                                           //
@@ -51,10 +50,9 @@ function mySetDisplay(productName, ean, callBO){
     //                                                                                           //
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
-// GPV: textos de cabecera de la ficha al abrir una revisión ya existente.
 me.setProductName(Utils.isDefined(productName) ? productName : " ");
 me.setEanTexto(Utils.isEmptyString(ean) ? "Sin EAN" : "EAN " + ean);
-var promise = me.myActualizarFotos(callBO);
+var promise = me.myActualizarFotos();
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
     //                                                                                           //

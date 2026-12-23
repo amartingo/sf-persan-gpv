@@ -1,0 +1,26 @@
+<DataSource name="DsLoMyGpvRetailStore" backendSystem="sf" businessObjectClass="LoMyGpvRetailStore" external="true" distinct="false" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="RetailStore" column="Id" />
+  </Attributes>
+  <Entities>
+    <Entity name="RetailStore" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+// GPV: tienda (RetailStore) del cliente, para el PlaceId de las visitas creadas en el móvil (lección 5.3).
+var accountPKey = Utils.convertForDBParam(jsonQuery.accountPKey, "DomPKey");
+var sql = "SELECT RetailStore.Id AS pKey FROM RetailStore WHERE RetailStore.AccountId = #accountPKey# ";
+sql += "ORDER BY RetailStore.Id LIMIT 1 ";
+return Utils.replaceMacrosParam(sql, {accountPKey: accountPKey});
+    ]]></Load>
+    <Update><![CDATA[
+return undefined;
+    ]]></Update>
+    <Insert><![CDATA[
+return undefined;
+    ]]></Insert>
+    <Delete><![CDATA[
+return undefined;
+    ]]></Delete>
+  </Database>
+</DataSource>

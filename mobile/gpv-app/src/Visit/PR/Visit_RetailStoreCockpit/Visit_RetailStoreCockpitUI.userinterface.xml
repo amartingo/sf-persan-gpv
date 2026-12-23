@@ -242,6 +242,7 @@
                   <Param name="pKey" value=".pKey" />
                   <Param name="taskType" value=".taskType" />
                   <Param name="visitId" value=".visitId" />
+                  <Param name="myTaskKind" value=".myTaskKind" />
                 </Params>
               </ItemSelectedEvent>
               <ContextOpeningEvent event="contextMenuOpening">

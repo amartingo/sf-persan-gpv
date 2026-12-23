@@ -1,0 +1,15 @@
+<Datasource name="DsLuMyGpvVisitaRetail" objectClass="LuMyGpvVisitaRetail" external="true" backendSystem="sf" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+// GPV: las visitas sin visit template (camino Retail Execution, action plan GPV Persan) y las creadas
+// en el móvil con la plantilla del alta "GPV Persan" (el servidor les quita la template al subir)
+// se abren en la ficha de ejecución de visita (Visit::LoadVisitProcess -> RetailStoreCockpit).
+var visitPKey = Utils.convertForDBParam(jsonQuery.visitPKey, "DomPKey");
+var sql = "SELECT CASE WHEN TRIM(IFNULL(Visit.Visit_Template__c, '')) = '' OR Visit_Template__c.Name = 'GPV Persan' ";
+sql += "THEN '1' ELSE '0' END AS isRetail ";
+sql += "FROM Visit LEFT OUTER JOIN Visit_Template__c ON Visit.Visit_Template__c = Visit_Template__c.Id ";
+sql += "WHERE Visit.Id = #visitPKey# ";
+return Utils.replaceMacrosParam(sql, {visitPKey: visitPKey});
+    ]]></Load>
+  </Database>
+</Datasource>

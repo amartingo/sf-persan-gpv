@@ -622,7 +622,7 @@
         </Parameters>
         <TransitionTo action="ShowCalendarView_Decision" />
       </Action>
-      <Action actionType="PROCESS" name="LoadCallFinal" process="Call::LoadCallProcess">
+      <Action actionType="PROCESS" name="LoadCallFinal" process="Gpv::MyAbrirVisitaProcess">
         <Parameters>
           <Input name="CallPKey" value="Event.pKey" />
           <Input name="ResponsiblePKey" value="ProcessContext::CurrentResponsiblePKey" />
@@ -1524,7 +1524,7 @@
         <CaseElse action="LoadCallForScannedCustomer" />
         <CaseEmpty action="ScanCustomer_CallPlanningMetaPKey_Decision" />
       </Action>
-      <Action name="LoadCallForScannedCustomer" actionType="PROCESS" process="Call::LoadCallProcess">
+      <Action name="LoadCallForScannedCustomer" actionType="PROCESS" process="Gpv::MyAbrirVisitaProcess">
         <Parameters>
           <Input name="CallPKey" value="ProcessContext::ScanCustomer_FirstVisit" />
           <Input name="ResponsiblePKey" value="ProcessContext::CurrentResponsiblePKey" />
@@ -1600,7 +1600,7 @@
           <Return name="ProcessContext::ScanCustomer_CallPKey" value="callPKey" />
         </ReturnValues>
       </Action>
-      <Action name="LoadCallAfterScan" actionType="PROCESS" process="Call::LoadCallProcess">
+      <Action name="LoadCallAfterScan" actionType="PROCESS" process="Gpv::MyAbrirVisitaProcess">
         <Parameters>
           <Input name="CallPKey" value="ProcessContext::ScanCustomer_CallPKey" />
           <Input name="ResponsiblePKey" value="ProcessContext::CurrentResponsiblePKey" />

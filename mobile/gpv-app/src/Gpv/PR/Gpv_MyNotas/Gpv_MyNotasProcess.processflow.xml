@@ -1,0 +1,72 @@
+<Process name="Gpv::MyNotasProcess" defaultAction="MarcarEnCurso" schemaVersion="0.0.0.5">
+  <!-- GPV: tarea "Notas" del action plan: notas de la visita (Visit.cgcloud__Note__c) -->
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="NotaBO" type="BoMyGpvVisitaNota" />
+        <Declaration name="TareaBO" type="BoMyGpvTarea" />
+      </Declarations>
+      <Parameters>
+        <Input name="VisitPKey" type="String" />
+        <Input name="TaskPKey" type="String" />
+        <Input name="StoreName" type="String" />
+      </Parameters>
+    </ProcessContext>
+    <EntryActions>
+      <Action name="LoadNota" actionType="LOAD" type="BoMyGpvVisitaNota">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::VisitPKey" />
+        </Parameters>
+        <Return name="ProcessContext::NotaBO" />
+      </Action>
+      <Action name="LoadTarea" actionType="LOAD" type="BoMyGpvTarea">
+        <Parameters>
+          <Input name="pKey" value="ProcessContext::TaskPKey" />
+        </Parameters>
+        <Return name="ProcessContext::TareaBO" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <Action name="ShowUI" actionType="VIEW">
+        <UIDescription>Gpv::MyNotasUI</UIDescription>
+        <Events>
+          <Event name="saveNotes" action="GuardarNotas" />
+        </Events>
+      </Action>
+      <Action name="GuardarNotas" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvVisitaNota" value="ProcessContext::NotaBO" />
+        </Parameters>
+        <TransitionTo action="Completar" />
+      </Action>
+      <!-- Estado de la tarea del action plan: en curso al abrirla, completada al terminar -->
+      <Action name="MarcarEnCurso" actionType="LOGIC" call="ProcessContext::TareaBO.myMarcar">
+        <Parameters>
+          <Input name="estado" type="Literal" value="InProgress" />
+        </Parameters>
+        <TransitionTo action="SaveTareaInicio" />
+      </Action>
+      <Action name="SaveTareaInicio" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvTarea" value="ProcessContext::TareaBO" />
+        </Parameters>
+        <TransitionTo action="ShowUI" />
+      </Action>
+      <Action name="Completar" actionType="LOGIC" call="ProcessContext::TareaBO.myMarcar">
+        <Parameters>
+          <Input name="estado" type="Literal" value="Completed" />
+        </Parameters>
+        <TransitionTo action="SaveTareaFin" />
+      </Action>
+      <Action name="SaveTareaFin" actionType="SAVE">
+        <Parameters>
+          <Input name="boMyGpvTarea" value="ProcessContext::TareaBO" />
+        </Parameters>
+        <TransitionTo action="End" />
+      </Action>
+      <Action name="End" actionType="END" />
+    </Actions>
+  </Body>
+</Process>

@@ -2,22 +2,16 @@
   <Page pagePattern="SingleSectionPage">
     <PageHeader>
       <Bindings>
-        <Binding target="title" binding="ProcessContext::MainBO.luCustomer.name" />
+        <Binding target="title" binding="ProcessContext::StoreName" />
       </Bindings>
       <MenuItems>
-        <MenuItem directlyVisible="true" itemId="startVisit">
+        <MenuItem directlyVisible="true" itemId="completeTask">
           <Bindings>
-            <Binding type="Visible" target="Visible" call="ProcessContext::Lista.myEsVisible">
-              <Parameters>
-                <Input name="valor" value="ProcessContext::MainBO.clbStatus" />
-                <Input name="esperado" type="Literal" value="Planned" />
-              </Parameters>
-            </Binding>
-            <Resource target="Text" type="Label" id="GpvIniciarVisita" defaultLabel="Iniciar visita" />
-            <Resource target="Icon" type="Image" id="StartVisit" />
+            <Resource target="Text" type="Label" id="GpvCompletarTarea" defaultLabel="Completar tarea" />
+            <Resource target="Icon" type="Image" id="CheckGrey24" />
           </Bindings>
           <Events>
-            <ButtonPressedEvent event="startVisit" />
+            <ButtonPressedEvent event="completeTask" />
           </Events>
         </MenuItem>
         <MenuItem directlyVisible="true" itemId="scanProduct">

@@ -1,0 +1,16 @@
+<DataSource name="DsBoMyGpvVisitaNota" backendSystem="sf" businessObjectClass="BoMyGpvVisitaNota" external="false" editableEntity="Visit" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Visit" column="Id" />
+    <Attribute name="nota" table="Visit" column="Note__c" />
+  </Attributes>
+  <Entities>
+    <Entity name="Visit" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+    Visit.Id = #pKey#
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

@@ -11,7 +11,9 @@
 // GPV: Id de un record type en la tabla local (sin Ids fijos; lección p. 78).
 var sql = "SELECT RecordType.Id AS pKey, RecordType.DeveloperName AS developerName FROM RecordType ";
 sql += "WHERE RecordType.SobjectType = #sobjectType# AND RecordType.DeveloperName = #developerName# ";
-return Utils.replaceMacrosParam(sql, {sobjectType: jsonQuery.sobjectType, developerName: jsonQuery.developerName});
+var sobjectType = Utils.convertForDBParam(jsonQuery.sobjectType, "DomText");
+var developerName = Utils.convertForDBParam(jsonQuery.developerName, "DomText");
+return Utils.replaceMacrosParam(sql, {sobjectType: sobjectType, developerName: developerName});
     ]]></Load>
     <Update><![CDATA[
 return undefined;

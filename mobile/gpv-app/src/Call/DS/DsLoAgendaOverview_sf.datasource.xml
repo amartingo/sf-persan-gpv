@@ -207,7 +207,7 @@
        }
 
        sqlStmt1 += "FROM Visit, User ";
-       sqlStmt1 += "JOIN Visit_Template__c ON Visit.Visit_Template__c = Visit_Template__c.Id ";
+       sqlStmt1 += "JOIN Visit_Template__c ON Visit_Template__c.Id = CASE WHEN TRIM(IFNULL(Visit.Visit_Template__c, '')) = '' THEN (SELECT gpvVt.Id FROM Visit_Template__c gpvVt WHERE gpvVt.Name = 'GPV Persan' LIMIT 1) ELSE Visit.Visit_Template__c END ";
        sqlStmt1 += "LEFT OUTER JOIN Account ON (Visit.AccountId = Account.Id) ";
 
 	   if (Utils.isDefined(cardMode)) {
@@ -360,7 +360,7 @@
       }
   
       sqlStmt2 += "FROM Visit ";
-      sqlStmt2 += "JOIN Visit_Template__c ON Visit.Visit_Template__c = Visit_Template__c.Id ";
+      sqlStmt2 += "JOIN Visit_Template__c ON Visit_Template__c.Id = CASE WHEN TRIM(IFNULL(Visit.Visit_Template__c, '')) = '' THEN (SELECT gpvVt.Id FROM Visit_Template__c gpvVt WHERE gpvVt.Name = 'GPV Persan' LIMIT 1) ELSE Visit.Visit_Template__c END ";
       sqlStmt2 += "LEFT OUTER JOIN Account ON (Visit.AccountId = Account.Id) ";
       sqlStmt2 += "INNER JOIN Substitution__c SubBpaRel ";
       sqlStmt2 += "ON Visit.AccountId = SubBpaRel.Account__c ";

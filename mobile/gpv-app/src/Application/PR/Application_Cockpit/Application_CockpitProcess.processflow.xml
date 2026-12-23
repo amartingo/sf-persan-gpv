@@ -602,7 +602,7 @@
         </Parameters>
         <TransitionTo action="CardVisits_refresh" />
       </Action>
-      <Action name="CardVisits_LoadCallFinal" actionType="PROCESS" process="Call::LoadCallProcess">
+      <Action name="CardVisits_LoadCallFinal" actionType="PROCESS" process="Gpv::MyAbrirVisitaProcess">
         <Parameters>
           <Input name="CallPKey" value="Event.pKey" />
           <Input name="ResponsiblePKey" value="ProcessContext::CurrentUser" />

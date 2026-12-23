@@ -23,15 +23,6 @@
             <ButtonPressedEvent event="takePicture" />
           </Events>
         </MenuItem>
-        <MenuItem directlyVisible="false" itemId="selectPicture">
-          <Bindings>
-            <Resource target="Text" type="Label" id="GpvSubirFoto" defaultLabel="Subir foto" />
-            <Resource target="Icon" type="Image" id="Picture_PB" />
-          </Bindings>
-          <Events>
-            <ButtonPressedEvent event="selectPicture" />
-          </Events>
-        </MenuItem>
       </MenuItems>
     </PageHeader>
     <Section sectionName="masterSection" sectionPattern="SingleAreaSection">

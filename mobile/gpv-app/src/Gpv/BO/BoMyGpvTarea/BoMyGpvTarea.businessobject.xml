@@ -1,0 +1,14 @@
+<BusinessObject name="BoMyGpvTarea" schemaVersion="1.1" generateLoadMethod="true">
+  <DataSource name="DsBoMyGpvTarea" />
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" id="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="status" type="DomText" id="false" dataSourceProperty="status" />
+  </SimpleProperties>
+  <ObjectLookups />
+  <NestedObjects />
+  <ListObjects />
+  <Methods>
+    <Method name="beforeSaveAsync" />
+    <Method name="myMarcar" />
+  </Methods>
+</BusinessObject>

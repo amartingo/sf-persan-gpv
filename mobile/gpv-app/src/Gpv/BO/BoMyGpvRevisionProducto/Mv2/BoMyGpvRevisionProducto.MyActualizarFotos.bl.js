@@ -38,10 +38,9 @@
  * @kind businessobject
  * @async
  * @namespace CUSTOM
- * @param {BoCall} callBO
  * @returns promise
  */
-function myActualizarFotos(callBO){
+function myActualizarFotos(){
     var me = this;
     ///////////////////////////////////////////////////////////////////////////////////////////////
     //                                                                                           //
@@ -49,18 +48,12 @@ function myActualizarFotos(callBO){
     //                                                                                           //
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
-// GPV: cuenta las fotos de la visita enlazadas a esta revisión (foto de producto).
-var n = 0;
-if (Utils.isDefined(callBO) && Utils.isDefined(callBO.getLoCallAttachments())) {
-  var items = callBO.getLoCallAttachments().getAllItems();
-  for (var i = 0; i < items.length; i++) {
-    if (items[i].getClbMainPKey() == me.getPKey()) {
-      n++;
-    }
-  }
-}
-me.setFotosTexto(n === 0 ? "Sin foto" : (n === 1 ? "1 foto" : n + " fotos"));
-var promise = when.resolve(n);
+// GPV: fotos del producto = ficheros enlazados a la revisión (Visit::CapturePictureProcess con parentId = revisión).
+var promise = BoFactory.loadObjectByParamsAsync("LoRetailVisitKPIAttachment", { "parentId": me.getPKey() }).then(function (lo) {
+  var n = Utils.isDefined(lo) ? lo.getAllItems().length : 0;
+  me.setFotosTexto(n === 0 ? "Sin foto" : (n === 1 ? "1 foto" : n + " fotos"));
+  return n;
+});
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
     //                                                                                           //
