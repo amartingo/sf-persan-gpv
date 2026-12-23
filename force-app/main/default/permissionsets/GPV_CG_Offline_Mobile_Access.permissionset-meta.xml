@@ -3,6 +3,11 @@
     <description>GPV usuario móvil: objetos Visit/RetailStore/Product2, record type de Visit, FLS extra de CG, campos GPV y Revisión de producto.</description>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Account.OperatingHoursId</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Account.Fax</field>
         <readable>true</readable>
     </fieldPermissions>

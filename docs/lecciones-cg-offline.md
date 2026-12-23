@@ -45,6 +45,8 @@ Convenciones:
 | Planes de acción creados por el usuario móvil **sin tareas**, sin dar error (p. 81) | El usuario que crea la visita no puede leer la **action plan template** (`UserRecordAccess.HasReadAccess = false`). Salesforce crea el ActionPlan, pero no sus items | Compartir la template (Read, Manual) con cada usuario que vaya a recibir planes |
 | "FIELD_CUSTOM_VALIDATION_EXCEPTION" al crear el usuario móvil por API (p. 60) | Reglas de validación de User del cliente: aprovisionamiento desde el directorio corporativo, dominio, Federation ID… | **No saltarse las reglas.** El usuario lo crea o lo cede la org. Las reglas no bloquearon la *actualización* del usuario |
 
+| (Persan) "U2005" en "Downloading Data": `'Visit' / 'cgcloud__Account_Manager__c' is not supported`; después, "no view permission on OperatingHoursId" | Una PSL asignada **no** activa los objetos: hace falta el PS estándar de la licencia. Los PS de CG no dan permiso de objeto en sus hijos de Account. El servidor comprueba la FLS de los campos de las named queries | Asignar los PS estándar `LightningRetailExecutionStarterPsl` e `IndustriesVisit`; objetos y FLS que falten en un PS propio. **Antes del primer sync**, ejecutar `scripts/gpv/comprobar-acceso-sync.py` (runAs + dry-run): tiene que dar `N0` |
+
 **Permission sets que funcionaron:**
 - **Usuario móvil:**
   - PSL `LightningRetailExecutionStarterPsl`.
