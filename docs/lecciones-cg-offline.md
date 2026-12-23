@@ -47,6 +47,9 @@ Convenciones:
 
 | (Persan) "U2005" en "Downloading Data": `'Visit' / 'cgcloud__Account_Manager__c' is not supported`; después, "no view permission on OperatingHoursId" | Una PSL asignada **no** activa los objetos: hace falta el PS estándar de la licencia. Los PS de CG no dan permiso de objeto en sus hijos de Account. El servidor comprueba la FLS de los campos de las named queries | Asignar los PS estándar `LightningRetailExecutionStarterPsl` e `IndustriesVisit`; objetos y FLS que falten en un PS propio. **Antes del primer sync**, ejecutar `scripts/gpv/comprobar-acceso-sync.py` (runAs + dry-run): tiene que dar `N0` |
 
+| (Persan) "cannot be opened ... due to missing data" en todas las visitas; el buscador de clientes de la visita nueva sale vacío; log "No working day for date calculation found!" | `Sales_Organization_User__c` sin días laborables | Marcar `Works_On_*` (L-V) y `Work_Begins/Ends__c` al crear el usuario de la Sales Org |
+| (Persan) "Picklist repository not initialized properly. No toggle values loaded." | Sales Org nueva (no 0000–0003): el batch de picklists solo genera repositorio para las Business Areas que tienen `Sync_Mobile_App_PL_Map_Ext__c`, y el paquete solo trae las de ejemplo | Añadir la Sales Org a la GVS `cgc_sync__Business_Area`, copiar las extensiones de la 0000 con la nueva Business Area (textos en el orden de idiomas de la Sales Org) y relanzar el batch |
+
 **Permission sets que funcionaron:**
 - **Usuario móvil:**
   - PSL `LightningRetailExecutionStarterPsl`.

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>0000</fullName>
+        <default>false</default>
+        <label>0000</label>
+    </customValue>
+    <customValue>
+        <fullName>0001</fullName>
+        <default>false</default>
+        <label>0001</label>
+    </customValue>
+    <customValue>
+        <fullName>0002</fullName>
+        <default>false</default>
+        <label>0002</label>
+    </customValue>
+    <customValue>
+        <fullName>0003</fullName>
+        <default>false</default>
+        <label>0003</label>
+    </customValue>
+    <customValue>
+        <fullName>OVPE</fullName>
+        <default>false</default>
+        <label>OVPE</label>
+    </customValue>
+    <description>Business Area value</description>
+    <masterLabel>Business Area</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>
