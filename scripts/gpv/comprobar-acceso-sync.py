@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Comprueba, como el usuario móvil, el acceso a todo lo que pide la sincronización de CG offline.
 
-Recorre los tracked objects activos de la client app y las named queries y verifica con
+Recorre los tracked objects activos de la client app, las named queries y los named fetch trees y verifica con
 System.runAs(usuario), sin guardar nada en la org (deploy --dry-run + RunSpecifiedTests):
   - acceso de lectura a cada objeto;
   - FLS de lectura de los campos de sus field sets y Custom_Index_List;
@@ -43,6 +43,10 @@ tracked = q(f"SELECT {NS}Object_Api_Name__c, {NS}Fieldset_Name_List__c, {NS}Cust
             f"{NS}Dependent_Lookups__c, {NS}Only_Metadata_Needed__c FROM {NS}Sync_Tracked_Object_Config__c "
             f"WHERE {NS}Active__c = true AND {NS}ClientApp_ID__c = '{APP}'")
 named = q(f"SELECT {NS}SOQL_Statement__c FROM {NS}Sync_Named_Query__c")
+nft = q(f"SELECT {NS}Object_Api_Name__c, {NS}Join_Field__c, {NS}Parent_Join_Field__c, {NS}Child_Join_Field__c, "
+        f"{NS}Where__c, {NS}Where_2__c, {NS}Where_3__c, {NS}Where_4__c FROM {NS}Sync_Named_Fetch_Tree_Nodes__c")
+inactivos = q(f"SELECT {NS}Object_Api_Name__c, {NS}Fieldset_Name_List__c FROM {NS}Sync_Tracked_Object_Config__c "
+              f"WHERE {NS}Active__c = false AND {NS}ClientApp_ID__c = '{APP}'")
 
 objetos, fieldsets, campos = set(), {}, {}
 for r in tracked:
@@ -61,6 +65,20 @@ for r in named:
     for o in re.findall(r'(?i)\bfrom\s+([A-Za-z0-9_]+)', soql):
         objetos.add(o)
         campos.setdefault(o, set()).update(tokens(soql))
+for r in nft:
+    o = r[f'{NS}Object_Api_Name__c']
+    objetos.add(o)
+    t = set()
+    for k in ('Join_Field__c', 'Child_Join_Field__c', 'Where__c', 'Where_2__c', 'Where_3__c', 'Where_4__c'):
+        t |= tokens(r.get(NS + k))
+    campos.setdefault(o, set()).update(t)
+# Los objetos que solo bajan por named fetch tree usan los field sets de su tracked object (aunque esté inactivo)
+nft_objs = {r[f'{NS}Object_Api_Name__c'] for r in nft}
+for r in inactivos:
+    o = r[f'{NS}Object_Api_Name__c']
+    if o in nft_objs:
+        fieldsets.setdefault(o, set()).update(
+            x for x in (r.get(f'{NS}Fieldset_Name_List__c') or '').replace(' ', '').split(',') if x)
 
 
 def lista(items):
