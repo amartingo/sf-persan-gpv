@@ -1,0 +1,160 @@
+<!--
+  +==============================================================================+
+  |                          MIGRATION NOTES                                     |
+  |           Managed Package (CGCloud)  →  Core Salesforce Data Model           |
+  +==============================================================================+
+  |                                                                              |
+  |  ENTITY / FIELD CHANGES                                                      |
+  |  ─────────────────────────────────────────────────────────────────────────   |
+  |  Mobile_Link__c              → MobileDeepLink                                |
+  |  Mobile_Link__c.Active__c    → MobileDeepLink.IsActive                       |
+  |  Mobile_Link__c.Sort__c      → MobileDeepLink.DisplayOrder                   |
+  |  Mobile_Link__c.Description_#Language#__c                                    |
+  |                              → MobileDeepLink.Description                    |
+  |                                (language variant pattern deprecated)         |
+  |  Mobile_Link__c.Scheme_Name__c → MobileDeepLink.SchemeName                   |
+  |  Mobile_Link__c.URL__c       → MobileDeepLink.Url                            |
+  |  Mobile_Link__c.Sales_Org__c → MobileDeepLink.InternalOrganizationUnitId     |
+  |    #SALESORG# (code) → #INTERNALORGUNITID#                                   |
+  |                                                                              |
+  |  Mobile_Link__c.IsDeleted    → MobileDeepLink.IsDeleted                      |
+  |  SF_File.Usage__c            → SF_File.Purpose                               |
+  |                                (custom field → ContentVersion standard field)|
+  |                                                                              |
+  |  REMOVED / DEPRECATED FIELDS (not in MVP for MobileDeepLink)                 |
+  |  ─────────────────────────────────────────────────────────────────────────   |
+  |  Asset_Id__c       — not in MVP; replaced with DerivedAttribute ' '          |
+  |  Asset_Type__c     — not in MVP; replaced with DerivedAttribute ' '          |
+  |  Dashboard_State__c— not in MVP; replaced with DerivedAttribute ' '          |
+  |  Display_In__c     — not in MVP; replaced with DerivedAttribute ' '          |
+  |  Login_Host__c     — not in MVP; replaced with DerivedAttribute ' '          |
+  |  Org_Id__c         — not in MVP; replaced with DerivedAttribute ' '          |
+  |  Record_Type_Name__c— not in MVP; addCond filter blocks commented out        |
+  |                                                                              |
+  |  BUSINESS LOGIC IMPACT                                                       |
+  |  ─────────────────────────────────────────────────────────────────────────   |
+  |  All jsonQuery.card and jsonQuery.cockpit conditional WHERE filters have     |
+  |  been commented out because they referenced fields not in MVP.               |
+  |  The datasource now returns all active MobileDeepLink records scoped by      |
+  |  InternalOrganizationUnitId. Re-evaluate once core model exposes             |
+  |  equivalent discriminators for card type and cockpit context.                |
+  |                                                                              |
+  |  SCHEMA ADDITIONS                                                            |
+  |  ─────────────────────────────────────────────────────────────────────────   |
+  |  Added <Entities> section (required for schemaVersion 2.0 external DS)       |
+  |                                                                              |
+  +==============================================================================+
+-->
+<Datasource name="DsLoSysMobileLink" backendSystem="sfc" businessObjectClass="LoSysMobileLink" external="true" distinct="false" editableEntity="MobileDeepLink" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="MobileDeepLink" column="Id" />
+    <Attribute name="active" table="MobileDeepLink" column="IsActive" />
+    <Attribute name="sort" table="MobileDeepLink" column="DisplayOrder" />
+    <Attribute name="description" table="MobileDeepLink" column="Description" />
+    <Attribute name="schemeName" table="MobileDeepLink" column="SchemeName" />
+    <Attribute name="url" table="MobileDeepLink" column="Url" />
+    <DerivedAttribute name="dashboardState" value="' '" />
+    <DerivedAttribute name="orgId" value="' '" />
+    <DerivedAttribute name="loginHost" value="' '" />
+    <DerivedAttribute name="assetId" value="' '" />
+    <DerivedAttribute name="assetType" value="' '" />
+    <DerivedAttribute name="displayIn" value="' '" />
+    <DerivedAttribute name="mediaPath" value="' '" />
+    <DerivedAttribute name="fileType" value="' '" />
+  </Attributes>
+
+  <Entities>
+    <Entity name="MobileDeepLink" alias="" idAttribute="Id" />
+  </Entities>
+
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+      var sqlParams = {};
+      var sqlStmt = "";
+      var addCond = "";
+
+      // MIGRATION: EinsteinAnalytics (MobileLinks) is permanently removed — Asset_Type__c, Asset_Id__c, Dashboard_State__c, Org_Id__c, Login_Host__c have no equivalent in MobileDeepLink.
+      // Display_In__c (cockpit scoping for YourDay / StoreCockpit) is deferred — no MVP equivalent exists yet in MobileDeepLink; UX requirements are not yet defined.
+      /*
+      if (jsonQuery.cockpit == "YourDay") {
+        addCond += " AND MobileDeepLink.Display_In__c LIKE '%Your Day%' ";
+      }
+      if (jsonQuery.cockpit == "StoreCockpit") {
+        addCond += " AND MobileDeepLink.Display_In__c LIKE '%Store Cockpit%' ";
+      }
+      */
+
+      sqlStmt += " SELECT pKey, ";
+      sqlStmt += " active, ";
+      sqlStmt += " sort, ";
+      sqlStmt += " orgId, ";
+      sqlStmt += " loginHost, ";
+      sqlStmt += " assetId, ";
+      sqlStmt += " assetType, ";
+      sqlStmt += " dashboardState, ";
+      sqlStmt += " schemeName, ";
+      sqlStmt += " description, ";
+      sqlStmt += " max(usage), ";
+      sqlStmt += " displayIn, ";
+      sqlStmt += " url, ";
+      sqlStmt += " parentid, ";
+      sqlStmt += " fileName, ";
+      sqlStmt += " fileType, ";
+      sqlStmt += " mediaPath ";
+      sqlStmt += " FROM ";
+
+      sqlStmt += " (SELECT DISTINCT MobileDeepLink.Id as pKey, ";
+      sqlStmt += " MobileDeepLink.IsActive as active, ";
+      sqlStmt += " MobileDeepLink.DisplayOrder as sort, ";
+
+      // MIGRATION: Org_Id__c not in MVP → static ' '
+      sqlStmt += " ' ' as orgId, ";
+      // MIGRATION: Login_Host__c not in MVP → static ' '
+      sqlStmt += " ' ' as loginHost, ";
+      // MIGRATION: Asset_Id__c not in MVP → static ' '
+      sqlStmt += " ' ' as assetId, ";
+      // MIGRATION: Asset_Type__c not in MVP → static ' '
+      sqlStmt += " ' ' as assetType, ";
+      // MIGRATION: Dashboard_State__c not in MVP → static ' '
+      sqlStmt += " ' ' as dashboardState, ";
+
+      sqlStmt += " MobileDeepLink.SchemeName as schemeName, ";
+      sqlStmt += " MobileDeepLink.Description as description, ";
+
+      // MIGRATION: Display_In__c not in MVP → static ' '
+      sqlStmt += " ' ' as displayIn, ";
+
+      sqlStmt += " MobileDeepLink.Url as url, ";
+      sqlStmt += " SF_File.Purpose as usage, ";
+      sqlStmt += " SF_FileLink.ParentId as parentid, ";
+      sqlStmt += " SF_File.PathOnClient as fileName, ";
+      sqlStmt += " replace(SF_File.PathOnClient, rtrim(SF_File.PathOnClient,replace(SF_File.PathOnClient, '.', '')),'') as fileType, ";
+      sqlStmt += " CASE SF_File.Purpose WHEN 'Icon' THEN SF_File.VersionData ELSE ' ' END as mediaPath ";
+      sqlStmt += " FROM MobileDeepLink ";
+      sqlStmt += " LEFT OUTER JOIN SF_FileLink ON SF_FileLink.ParentId = MobileDeepLink.Id ";
+      sqlStmt += " AND SF_FileLink.IsDeleted <> '1' ";
+      sqlStmt += " LEFT OUTER JOIN SF_File ON SF_FileLink.FileId = SF_File.Id ";
+      sqlStmt += " AND SF_File.Purpose = 'Icon' ";
+      sqlStmt += " AND SF_File.IsDeleted <> '1' ";
+      sqlStmt += " WHERE 1=1 ";
+      sqlStmt += " AND MobileDeepLink.IsActive = '1' ";
+      
+      sqlStmt += " AND MobileDeepLink.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      // MIGRATION: Added usage type filter
+      sqlStmt += " AND MobileDeepLink.UsageType = 'Retail' ";
+
+      sqlStmt +=   addCond;
+      sqlStmt += " AND MobileDeepLink.IsDeleted <> '1' ";
+      sqlStmt += " ORDER BY MobileDeepLink.Id AND SF_File.Purpose = 'Icon' ASC) ";
+
+      sqlStmt += " GROUP BY pKey ";
+
+      sqlStmt += " ORDER BY CAST(sort as integer) ASC, ";
+      sqlStmt += " UPPER(description) ASC ";
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+    ]]></Load>
+  </Database>
+</Datasource>

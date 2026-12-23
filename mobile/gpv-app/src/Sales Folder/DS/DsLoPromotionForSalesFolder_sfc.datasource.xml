@@ -1,0 +1,58 @@
+<DataSource name="DsLoPromotionForSalesFolder" backendSystem="sfc" businessObjectClass="LoPromotionForSalesFolder" external="false" editableEntity="Promotion" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Promotion" column="Id" />
+    <!-- MIGRATION: sloganText Slogan_#Language#__c → Promotion.DisplayName -->
+    <Attribute name="sloganText" table="Promotion" column="DisplayName" />
+    <!-- MIGRATION: dateFrom Date_From__c → Promotion.StartDate -->
+    <Attribute name="dateFrom" table="Promotion" column="StartDate" />
+    <!-- MIGRATION: dateThru Date_Thru__c → Promotion.EndDate -->
+    <Attribute name="dateThru" table="Promotion" column="EndDate" />
+    <DerivedAttribute name="usage" value="max(SF_File.Purpose)" />
+    <DerivedAttribute name="mediaPath" value="CASE SF_File.Purpose WHEN 'Icon' THEN SF_File.VersionData ELSE ' ' END" />
+    <DerivedAttribute name="fileType" value="replace(SF_File.PathOnClient, rtrim(SF_File.PathOnClient, replace(SF_File.PathOnClient, '.', '')), '')" />
+  </Attributes>
+  <Entities>
+    <Entity name="Promotion" alias="" idAttribute="Id" />
+    <Entity name="PromotionPresentation" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="PromotionPresentation.PromotionId" comparator="eq" rightSideType="Attribute" rightSideValue="Promotion.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="SF_FileLink" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="SF_FileLink.ParentId" comparator="eq" rightSideType="Attribute" rightSideValue="Promotion.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="SF_File" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="SF_FileLink.FileId" comparator="eq" rightSideType="Attribute" rightSideValue="SF_File.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+  PromotionPresentation.PresentationId = #salesFolderPKey#
+  AND Promotion.IsActive = 1
+  AND Promotion.Status = 'Committed'
+  AND #compareAsDate('Promotion.StartDate', 'Date','<=' , #TodayAsDate# , 'Date')#
+  AND #compareAsDate('Promotion.EndDate', 'Date','>=' , #TodayAsDate# , 'Date')#
+  AND Promotion.UsageType = 'TRADEPROMOTION'
+  AND Promotion.BusinessUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <Parameters>
+    <Parameter name="salesFolderPKey" type="TEXT" />
+  </Parameters>
+  <!-- MIGRATION: OrderCriteria changed — legacy Promotion__c.Date_From__c/Slogan_#Language#__c → Core Promotion.StartDate/DisplayName -->
+  <OrderCriteria>
+    <OrderCriterion entity="Promotion" attribute="StartDate" direction="ASC" />
+    <OrderCriterion entity="Promotion" attribute="DisplayName" direction="ASC" />
+  </OrderCriteria>
+  <GroupBy>
+    <GroupByCriterion entity="Promotion" attribute="Id" />
+  </GroupBy>
+</DataSource>

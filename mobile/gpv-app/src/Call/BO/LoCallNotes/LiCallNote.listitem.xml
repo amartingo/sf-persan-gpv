@@ -1,0 +1,17 @@
+<ListItem name="LiCallNote">
+  <SimpleProperties>
+    <!-- clbMainPKey-->
+    <SimpleProperty name="pKey" type="DomPKey" storable="true" dataSourceProperty="pKey" />
+    <SimpleProperty name="bpaMainPKey" type="DomPKey" storable="true" dataSourceProperty="bpaMainPKey" />
+    <SimpleProperty name="noteDate" type="DomDateTime" storable="true" dataSourceProperty="noteDate" />
+    <SimpleProperty name="text" type="DomText" storable="true" dataSourceProperty="text" />
+    <SimpleProperty name="shortText" type="DomText" />
+    <SimpleProperty name="responsiblePKey" type="DomPKey" dataSourceProperty="responsiblePKey"/>
+    <SimpleProperty name="responsibleName" type="DomString" storable="true" dataSourceProperty="responsibleName" />
+    <SimpleProperty name="noteSubText" type="DomText" />
+    <!-- LUMINA-VS: BEGIN — composite-row props written by BuildCompositeVisitNotesUi; undeclared keys are dropped from list items (blank rows). No authorText: "added by" line removed per VS#1 alignment. -->
+    <SimpleProperty name="dateText" type="DomText" />
+    <SimpleProperty name="noteText" type="DomText" />
+    <!-- LUMINA-VS: END -->
+  </SimpleProperties>
+</ListItem>

@@ -1,0 +1,23 @@
+<DataSource name="DsLoVisitsByVisitStatus" backendSystem="sfc" businessObjectClass="LoVisitsByVisitStatus" external="false" editableEntity="Visit" schemaVersion="2.0">
+  <!-- For more information about the supported properties and nodes see corresponding DataSource.md file under ~Workspace/contractSnippets/YourModuel Section/DS/DS_DataSource -->
+  <Attributes>
+    <!-- MIGRATION: Subject__c → Description (core field mapping) -->
+    <Attribute name="subject" table="Visit" column="Description" />
+    <Attribute name="plannedVisitStartTime" table="Visit" column="PlannedVisitStartTime" />
+  </Attributes>
+  <Entities>
+    <Entity name="Visit" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition>
+    <![CDATA[
+     Visit.Status = #visitStatus#
+     AND Visit.VisitorId = '#UserPKey#'
+  ]]>
+  </QueryCondition>
+  <OrderCriteria>
+    <OrderCriterion entity="Visit" attribute="plannedVisitStartTime" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="visitStatus" type="TEXT" />
+  </Parameters>
+</DataSource>

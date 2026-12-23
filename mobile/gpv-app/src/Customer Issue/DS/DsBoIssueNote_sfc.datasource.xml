@@ -1,0 +1,23 @@
+<!-- Datasource migrated from Account_Task__c to AssessmentTask -->
+<!-- editableEntity changed to AssessmentTask for core data model compatibility -->
+<DataSource name="DsBoIssueNote" backendSystem="sfc" businessObjectClass="BoIssueNote" external="false" editableEntity="AssessmentTask" readOnly="false" schemaVersion="2.0">
+  <Attributes>
+    <!-- Account_Task__c.Id → AssessmentTask.Id -->
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- Account_Task__c.Note__c → AssessmentTask.Comments -->
+    <Attribute name="text" table="AssessmentTask" column="Comments" />
+    <!-- Derived from AssessmentTask.Id for nested object relationship -->
+    <DerivedAttribute name="svcIssuePKey" value="AssessmentTask.Id" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+		AssessmentTask.Id= #svcIssuePKey#
+		AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+		]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="svcIssuePKey" type="TEXT" />
+  </Parameters>
+</DataSource>

@@ -1,0 +1,10 @@
+<!-- M2C_TODO_TRADE_MOBILE_SETTINGS: Revisit once TradeMobileSettings is available -->
+<DataSource name="DsLuSysSettingById" backendSystem="sfc" businessObjectClass="LuSysSettingById" external="false" distinct="false" readOnly="true" editableEntity="User" schemaVersion="2.0">
+  <Attributes>
+    <DerivedAttribute name="pKey" value="''" />
+    <DerivedAttribute name="value" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="User" alias="" idAttribute="Id" />
+  </Entities>
+</DataSource>

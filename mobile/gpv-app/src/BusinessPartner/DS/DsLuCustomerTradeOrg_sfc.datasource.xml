@@ -1,0 +1,47 @@
+<DataSource name="DsLuCustomerTradeOrg" businessObjectClass="LuCustomerTradeOrg" backendSystem="sfc" external="false" distinct="true" editableEntity="AccountAccountRelation" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: customerPKey Account_Trade_Org_Hierarchy__c → AccountAccountRelation.RelatedAccountId (Child_Account__c → RelatedAccountId) -->
+    <Attribute name="customerPKey" table="AccountAccountRelation" column="RelatedAccountId" />
+    <!-- MIGRATION: tradeOrgPKey Account_Trade_Org_Hierarchy__c → AccountAccountRelation.AccountId (Parent_Account__c → AccountId) -->
+    <Attribute name="tradeOrgPKey" table="AccountAccountRelation" column="AccountId" />
+    <DerivedAttribute name="structureType" value="'TradeOrg'" />
+    <Attribute name="id" table="Account" column="AccountNumber" />
+    <Attribute name="name" table="Account" column="Name" />
+    <DerivedAttribute name="name2" value="''" />
+    <Attribute name="city" table="Account" column="ShippingCity" />
+  </Attributes>
+  <Entities>
+    <Entity name="AccountAccountRelation" alias="" idAttribute="Id" />
+    <Entity name="PartyRoleRelation" alias="" idAttribute="Id">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="PartyRoleRelation.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.PartyRoleRelationId" />
+          <Condition leftSideValue="PartyRoleRelation.RoleRelationshipType" comparator="eq" rightSideType="Literal" rightSideValue="'TradeOrgHierarchy'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="AccountInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AccountInternalOrgUnit.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.AccountId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="Account" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="Account.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.AccountId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+   AccountAccountRelation.RelatedAccountId = #pKey#
+   AND AccountAccountRelation.HierarchyType = 'Parent'
+   AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+        ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

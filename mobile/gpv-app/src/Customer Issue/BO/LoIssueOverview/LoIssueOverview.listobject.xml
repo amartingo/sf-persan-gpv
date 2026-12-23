@@ -1,0 +1,193 @@
+<ListObject name="LoIssueOverview" generateLoadMethod="false" schemaVersion="1.1" filter="InDatabase" paging="true">
+  <DataSource name="DsLoIssueOverview" />
+  <Item objectClass="LiIssueOverview" />
+  <Methods>
+    <Method name="beforeSaveAsync" />
+    <Method name="afterSaveAsync" />
+    <Method name="afterLoadAsync" />
+    <Method name="beforeLoadAsync" />
+    <Method name="afterDoValidateAsync" />
+    <Method name="beforeDoValidateAsync" />
+    <Method name="setOnlyRelevantFilter" />
+    <Method name="addItem" />
+    <Method name="fillListItemFromObjectMD" />
+    <Method name="setOnlyRelevantFilterAfterAction" />
+    <Method name="getInfoForCustomerTasksCard" />
+    <Method name="getCustomerTasksForCard" />
+    <Method name="getAllCustomerTasksForCard" />
+    <Method name="setFirstItemAsCurrent" />
+    <Method name="updateIssueStatus" />
+    <Method name="filterByStateQuickFilter" />
+    <Method name="prepareIssueStateFilter" />
+    <Method name="filterByPriorityQuickFilter" />
+    <Method name="prepareIssuePriorityFilter" />
+    <Method name="filterByDueDateQuickFilter" />
+    <Method name="prepareIssueDueDateFilter" />
+    <Method name="reapplyQuickFilters" />
+    <Method name="deriveUIAttributes" />
+  </Methods>
+  <AdvancedSearchObjects>
+    <AdvancedSearchObject name="AsoIssue">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Selection" toggleId="ABC" />
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="SvcIssuePhase" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" defaultValue="#UserPKey#" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_Customer" property="ownerBpaMainPKey" type="Lookup" lookupProcess="Customer::LookupProcess" lookupProcessReturnValue="customerPKey" lookupObject="LuCustomer" lookupObjectDisplayValue="name" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueSupervisor">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Selection" toggleId="ABC" />
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="SvcIssuePhase" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" defaultValue="#UserPKey#" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_Customer" property="ownerBpaMainPKey" type="Lookup" lookupProcess="Customer::LookupProcess" lookupProcessReturnValue="customerPKey" lookupObject="LuCustomer" lookupObjectDisplayValue="name" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueCall">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Selection" toggleId="ABC" />
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="SvcIssuePhase" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueCallSupervisor">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Selection" toggleId="ABC" />
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="SvcIssuePhase" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+
+    <AdvancedSearchObject name="AsoIssueCore">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <!-- M2C_TODO_AT_PRIORITY: AssessmentTask.Priority (dynamic-enum) will be available from release 266. -->
+        <!-- <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Number" /> -->
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="AssessmentTaskStatus" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" defaultValue="#UserPKey#" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_Customer" property="ownerBpaMainPKey" type="Lookup" lookupProcess="Customer::LookupProcess" lookupProcessReturnValue="customerPKey" lookupObject="LuCustomer" lookupObjectDisplayValue="name" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueSupervisorCore">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <!-- M2C_TODO_AT_PRIORITY: AssessmentTask.Priority (dynamic-enum) will be available from release 266. -->
+        <!-- <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Number" /> -->
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="AssessmentTaskStatus" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" defaultValue="#UserPKey#" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_Customer" property="ownerBpaMainPKey" type="Lookup" lookupProcess="Customer::LookupProcess" lookupProcessReturnValue="customerPKey" lookupObject="LuCustomer" lookupObjectDisplayValue="name" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueCallCore">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <!-- M2C_TODO_AT_PRIORITY: AssessmentTask.Priority (dynamic-enum) will be available from release 266. -->
+        <!-- <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Number" /> -->
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="AssessmentTaskStatus" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" lookupProcess="User::UserAndSupervisorLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+    <AdvancedSearchObject name="AsoIssueCallSupervisorCore">
+      <AdvancedSearchAttributes profileId="default">
+        <AdvancedSearchAttribute label="AsoIssue_Text" property="text" type="Text" />
+        <AdvancedSearchAttribute label="AsoIssue_IssueType" property="svcMetaPKey" type="Lookup" lookupProcess="ServiceRequest::MetaLookupForASOProcess" lookupProcessReturnValue="svcRequestMetaPKey" lookupObject="LuSvcRequestMeta" lookupObjectDisplayValue="text">
+          <Parameters>
+            <Input name="metaType" value="Issue" type="Literal" />
+            <Input name="issueType" value="CustomerIssue" type="Literal" />
+          </Parameters>
+        </AdvancedSearchAttribute>
+        <!-- M2C_TODO_AT_PRIORITY: AssessmentTask.Priority (dynamic-enum) will be available from release 266. -->
+        <!-- <AdvancedSearchAttribute label="AsoIssue_Priority" property="priority" type="Number" toggleId="ABC" /> -->
+        <AdvancedSearchAttribute label="AsoIssue_Classification" property="classification" type="Selection" toggleId="SvcClassification" />
+        <AdvancedSearchAttribute label="AsoIssue_InitiationDate" property="initiationDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_DueDate" property="dueDate" type="Date" />
+        <AdvancedSearchAttribute label="AsoIssue_Phase" property="issuePhase" type="Selection" toggleId="AssessmentTaskStatus" />
+        <AdvancedSearchAttribute label="AsoIssue_UserInitiator" property="initiatorPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserOwner" property="ownerPKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+        <AdvancedSearchAttribute label="AsoIssue_UserResponsible" property="responsiblePKey" lookupProcess="User::TeamLookupProcess" lookupProcessReturnValue="userPKey" lookupObject="LuUser" lookupObjectDisplayValue="name" type="Lookup" />
+      </AdvancedSearchAttributes>
+    </AdvancedSearchObject>
+
+  </AdvancedSearchObjects>
+</ListObject>

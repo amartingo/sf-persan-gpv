@@ -1,0 +1,27 @@
+<DataSource name="DsLuIssueOwnerForCreate" backendSystem="sfc" businessObjectClass="LuIssueOwnerForCreate" external="false" editableEntity="AccountTeamMemberPeriod" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: entity Account_Manager__c → AccountTeamMemberPeriod (column renames) -->
+    <Attribute name="pKey" table="AccountTeamMemberPeriod" column="Id" />
+    <!-- MIGRATION: usrMainPKey → AccountTeamMemberPeriod.UserId -->
+    <Attribute name="usrMainPKey" table="AccountTeamMemberPeriod" column="UserId" />
+  </Attributes>
+  <Entities>
+    <Entity name="AccountTeamMemberPeriod" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+      AccountTeamMemberPeriod.AccountId = #customerPKey#
+      AND AccountTeamMemberPeriod.RoleInTerritory2 = #managementType#
+      AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date', '<=', #TodayAsDate#, 'Date')#
+      AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date', '>=', #TodayAsDate#, 'Date')#
+      AND AccountTeamMemberPeriod.UsageType = 'Trade'
+      AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+    ]]></QueryCondition>
+  <OrderCriteria>
+    <OrderCriterion entity="AccountTeamMemberPeriod" attribute="IsPrimaryManager" direction="DESC" />
+    <OrderCriterion entity="AccountTeamMemberPeriod" attribute="StartDate" direction="DESC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="customerPKey" type="TEXT" />
+    <Parameter name="managementType" type="TEXT" />
+  </Parameters>
+</DataSource>

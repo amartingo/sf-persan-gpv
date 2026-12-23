@@ -1,0 +1,33 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: User_Accountable__c entity replaced with InternalOrgUnitUser -->
+<DataSource name="DsLoTeamUserOverview" backendSystem="sfc" businessObjectClass="LoTeamUserOverview" external="false" readOnly="true" editableEntity="User" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="User" column="ID" />
+    <!-- MIGRATION: Changed from User_Accountable__c.Id to InternalOrgUnitUser.Id -->
+    <Attribute name="userAccountableId" table="InternalOrgUnitUser" column="Id" />
+    <DerivedAttribute name="name" value="User.LastName || ', ' || User.FirstName" />
+    <DerivedAttribute name="grouping1" value="substr(User.LastName || ', ' || User.FirstName,1,1)" />
+  </Attributes>
+  <!-- MIGRATION: Replaced User_Accountable__c with InternalOrgUnitUser -->
+  <Entities>
+    <Entity name="User" alias="" idAttribute="Id" />
+    <!-- MIGRATION: Filter to default mobile InternalOrgUnitUser row to avoid duplicate User rows when a user belongs to multiple org units. Predicate is inside the join (not WHERE) so the LEFT OUTER JOIN is preserved for users without an InternalOrgUnitUser row. -->
+    <Entity name="InternalOrgUnitUser">
+      <Join Type="left outer">
+        <ComplexJoin><![CDATA[
+            InternalOrgUnitUser.UserId = User.Id
+            AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true
+        ]]></ComplexJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+  (User.Id IN (#teamList#))
+  ]]></QueryCondition>
+  <OrderCriteria>
+    <OrderCriterion entity="User" attribute="LastName" direction="asc" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="teamList" type="LIST" />
+  </Parameters>
+</DataSource>

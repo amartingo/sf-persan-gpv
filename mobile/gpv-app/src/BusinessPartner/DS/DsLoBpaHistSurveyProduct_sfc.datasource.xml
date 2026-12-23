@@ -1,0 +1,72 @@
+<Datasource name="DsLoBpaHistSurveyProduct" backendSystem="sfc" businessObjectClass="LoBpaHistSurveyProduct" external="false" editableEntity="AssortmentProduct" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Historic_Product__c.Id → AssortmentProduct.Id (leaf, deletable record per Gap 6) -->
+    <Attribute name="pKey" table="AssortmentProduct" column="Id" />
+    <!-- MIGRATION: Historic_Product__c.Account__c → StoreAssortment.AccountId -->
+    <Attribute name="bpaCustomerPKey" table="StoreAssortment" column="AccountId" />
+    <!-- MIGRATION: bpaPOSPKey kept as derived ' ' — POS dimension dropped (Gap 5) -->
+    <DerivedAttribute name="bpaPOSPKey" value="' '" />
+    <!-- MIGRATION: Historic_Product__c.Product__c → AssortmentProduct.ProductId -->
+    <Attribute name="prdMainPKey" table="AssortmentProduct" column="ProductId" />
+    <!-- MIGRATION: Historic_Product__c.Visit_Template__c → Assortment.VisitSpecId -->
+    <Attribute name="clbMetaPKey" table="Assortment" column="VisitSpecId" />
+    <!-- MIGRATION: historicProductAssortmentId is the FK from the leaf back to the parent Assortment;
+         sourced from AssortmentProduct.AssortmentId so BeforeSaveAsync writes it directly on the leaf row. -->
+    <Attribute name="historicProductAssortmentId" table="AssortmentProduct" column="AssortmentId" />
+    <!-- MIGRATION: StartDate / EndDate on the leaf are SF-required on insert; BeforeSaveAsync stamps
+         them on every NEW_DIRTY row before default save (mirrors the parent Assortment's StartDate/EndDate). -->
+    <Attribute name="startDate" table="AssortmentProduct" column="StartDate" />
+    <Attribute name="endDate"   table="AssortmentProduct" column="EndDate"   />
+  </Attributes>
+  <Entities>
+    <!-- MIGRATION: Historic_Product__c → AssortmentProduct + Assortment + StoreAssortment chain -->
+    <Entity name="AssortmentProduct" alias="" idAttribute="Id" />
+    <Entity name="Assortment" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="Assortment.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AssortmentProduct.AssortmentId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="StoreAssortment" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="StoreAssortment.AssortmentId" comparator="eq" rightSideType="Attribute" rightSideValue="Assortment.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Assortment.Type = 'VisitSpecification' filter disambiguates from listing chain (Type = 'AuthorizationList') -->
+  <QueryCondition><![CDATA[
+       Assortment.Type = 'VisitSpecification'
+       AND AssortmentProduct.IsDeleted <> '1'
+       AND Assortment.IsDeleted <> '1'
+       AND StoreAssortment.IsDeleted <> '1'
+        ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="clbMetaPKeyComp" type="TEXT" />
+    <Parameter name="clbMetaPKey" type="TEXT" />
+    <Parameter name="bpaCustomerPKeyComp" type="TEXT" />
+    <Parameter name="bpaCustomerPKey" type="TEXT" />
+    <Parameter name="prdMainPKeyComp" type="TEXT" />
+    <Parameter name="prdMainPKey" type="TEXT" />
+  </Parameters>
+  <ConditionalParameters>
+    <ConditionalParameter name="clbMetaPKey">
+      <SimpleConditions>
+        <Condition leftSideValue="Assortment.VisitSpecId" comparator="#clbMetaPKeyComp#" rightSideType="Attribute" rightSideValue="'#clbMetaPKey#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="bpaCustomerPKey">
+      <SimpleConditions>
+        <Condition leftSideValue="StoreAssortment.AccountId" comparator="#bpaCustomerPKeyComp#" rightSideType="Attribute" rightSideValue="'#bpaCustomerPKey#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="prdMainPKey">
+      <SimpleConditions>
+        <Condition leftSideValue="AssortmentProduct.ProductId" comparator="#prdMainPKeyComp#" rightSideType="Attribute" rightSideValue="'#prdMainPKey#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+  </ConditionalParameters>
+</Datasource>

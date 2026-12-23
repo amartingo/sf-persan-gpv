@@ -1,0 +1,77 @@
+<!-- MIGRATION: Visit_Template__c → VisitSpec -->
+<DataSource name="DsLuCallMeta" backendSystem="sfc" businessObjectClass="LuCallMeta" external="false" distinct="false" readOnly="true" editableEntity="VisitSpec" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="VisitSpec" column="Id" />
+    <!-- MIGRATION: Meta_Type__c → VisitCategory -->
+    <Attribute name="metaType" table="VisitSpec" column="VisitCategory" />
+    <Attribute name="id" table="VisitSpec" column="Name" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="deleteAllowed" value="'1'" />
+    <!-- MIGRATION: Cancel_Reason_Required__c → IsCnclRsnRqr -->
+    <Attribute name="cancelReasonRequired" table="VisitSpec" column="IsCnclRsnRqr" />
+    <!-- MIGRATION: deprecated in core model - mapped to geolocation tracking field -->
+    <Attribute name="locCaptureDuringCancel" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: deprecated in core model - mapped to geolocation tracking field -->
+    <Attribute name="locCaptureDuringComplete" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: Loc_Capture_At_Start__c → ShouldTrkGeolc -->
+    <Attribute name="locCaptureDuringStart" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: Capture_Proceeding_Time__c → ShouldCaptureStartEndTime -->
+    <Attribute name="captureProceedingTime" table="VisitSpec" column="ShouldCaptureStartEndTime" />
+    <!-- MIGRATION: Default_Duration__c → DefaultDrtn -->
+    <Attribute name="defaultDuration" table="VisitSpec" column="DefaultDrtn" />
+    <Attribute name="durationType" table="VisitSpec" column="DurationType" />
+    <!-- MIGRATION: Description_#Language#__c → Description (language variant collapsed to base field) -->
+    <Attribute name="text" table="VisitSpec" column="Description" />
+    <!-- M2C_TODO_INSTORELOCATION_REPLACE: Consider POS Check - Field will be coming in 266 -->
+    <DerivedAttribute name="considerPOSCheck" value="'0'" />
+    <DerivedAttribute name="considerTargetValues" value="'1'" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="mobilityRelevant" value="'1'" />
+    <!-- MIGRATION: Company_Required__c → IsAccountRequired (1/0 converted to DomClbCompanyRequired values) -->
+    <DerivedAttribute name="companyRequired" value="CASE WHEN VisitSpec.IsAccountRequired = 1 THEN 'Mandatory' ELSE 'Not required' END" />
+    <!-- MIGRATION: Sync_Options__c → SyncTriggerOption. Core shortened the picklist API names (OnVstCmpl / OnVstCncl / OnVstCmplCncl); translate back to DomClbSyncOptions values consumed by BoCall.SaveAsync. -->
+    <DerivedAttribute name="syncOptions" value="CASE VisitSpec.SyncTriggerOption WHEN 'OnVstCmpl' THEN 'CompleteCall' WHEN 'OnVstCncl' THEN 'CancelCall' WHEN 'OnVstCmplCncl' THEN 'CompleteCancelCall' ELSE VisitSpec.SyncTriggerOption END" />
+    <!-- MIGRATION: Promotion_Finding_Lead_Time__c → PromotionFindingLeadDays -->
+    <Attribute name="prmFindingLeadTime" table="VisitSpec" column="PromotionFindingLeadDays" />
+    <!-- MIGRATION: Update_Planned_Times__c → ShouldHideTimeTracking -->
+    <Attribute name="updatePlannedTimes" table="VisitSpec" column="ShouldHideTimeTracking" />
+    <!-- MIGRATION: Historical_Products__c → ShouldIncludeHistPrdct -->
+    <Attribute name="historicalProducts" table="VisitSpec" column="ShouldIncludeHistPrdct" />
+    <!-- MIGRATION: deprecated in core model -->
+    <Attribute name="tagMediaDateTime" table="VisitSpec" column="ShouldCaptureStartEndTime" />
+    <!-- MIGRATION: Tag_Media_Date_Time__c - mapped to ShouldCaptureStartEndTime -->
+    <Attribute name="tagMediaGeoLocation" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: Derivation_Threshold__c - mapped to GeofenceDistance -->
+    <Attribute name="deviationThreshold" table="VisitSpec" column="GeofenceDistance" />
+    <!-- MIGRATION: Distance_Unit__c - mapped to DistanceUnit on VisitSpec -->
+    <Attribute name="distanceUnit" table="VisitSpec" column="DistanceUnit" />
+    <!-- MIGRATION: Max_Pictures__c → MaximumPicCount -->
+    <Attribute name="maxPictures" table="VisitSpec" column="MaximumPicCount" />
+    <!-- MIGRATION: Mobility_User_Guidance__c → MobilityUserGuidanceType -->
+    <Attribute name="mobilityUserGuidance" table="VisitSpec" column="MobilityUserGuidanceType" />
+    <DerivedAttribute name="usrTimeEntryMetaPKey" value="' '" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="isStartVisitRqrToCheckIn" value="'1'" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="doesShowReadOnlyVisitInfo" value="'1'" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="limitToOneVisitInProgress" value="'1'" />
+    <!-- MIGRATION: Cmpl_Vst_Geolc_Validation__c → CpltGeofnChkTyp -->
+    <Attribute name="cmplVstGeolcValidation" table="VisitSpec" column="CpltGeofnChkTyp" />
+    <!-- MIGRATION: Start_Vst_Geolc_Validation__c → StartGeofnChkTyp -->
+    <Attribute name="startVstGeolcValidation" table="VisitSpec" column="StartGeofnChkTyp" />
+  </Attributes>
+  <Entities>
+    <Entity name="VisitSpec" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+   VisitSpec.Id = '#pKey#'
+   AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+   AND VisitSpec.UsageType = 'Retail'
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

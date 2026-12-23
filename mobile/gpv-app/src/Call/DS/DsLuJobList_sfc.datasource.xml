@@ -1,0 +1,42 @@
+<DataSource name="DsLuJobList" backendSystem="sfc" businessObjectClass="LuJobList" external="false" distinct="false" readOnly="true" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- MIGRATION: Pattern 13 — Description_#Language#__c → Description (no language variant in Core) -->
+    <Attribute name="jobDefListText" table="AssessmentTaskDefinition" column="Description" />
+    <Attribute name="customerPKey" table="AssessmentTask" column="PartyReferenceRecordId" />
+    <Attribute name="customerName" table="Account" column="Name" />
+    <!-- MIGRATION: Date→DateTime (StartTime/EndTime are DateTime in Core); use DateTimeAttribute to expose date-only via validFrom/validThru. Matches convention in DsBoCall_sf, DsLoVisit_sf, DsLoPreviousVisit_sf. -->
+    <DateTimeAttribute dateName="validFrom" timeName="validFromTime" table="AssessmentTask" column="StartTime" />
+    <DateTimeAttribute dateName="validThru" timeName="validThruTime" table="AssessmentTask" column="EndTime" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+    <Entity name="AssessmentTaskDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="Account" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.PartyReferenceRecordId" comparator="eq" rightSideType="Attribute" rightSideValue="Account.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <OrderCriteria />
+  <!-- MIGRATION: Core consolidates Job_List__c, Account_Task__c, Pictograph_Audit__c, Safety/Vehicle/Asset Check tables into a single AssessmentTask with a TaskType discriminator. Exclude non-job-list TaskTypes that did not exist in MP's dedicated Job_List__c. -->
+  <!-- MIGRATION: In MP this lookup queried Job_List__c, which never held instances backed by standard JDLs. Core's consolidated AssessmentTask table holds both, so add an explicit IsStandardTask='0' filter to keep this lookup non-standard-only, matching MP UX. -->
+  <QueryCondition><![CDATA[
+				AssessmentTask.Id = #pKey#
+				AND AssessmentTask.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit')
+				AND AssessmentTaskDefinition.IsStandardTask = '0'
+				AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+				AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+			]]></QueryCondition>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

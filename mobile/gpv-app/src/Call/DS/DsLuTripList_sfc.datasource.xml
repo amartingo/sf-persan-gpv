@@ -1,0 +1,22 @@
+<DataSource name="DsLuTripList" backendSystem="sfc" businessObjectClass="LuTripList" external="false" editableEntity="Route" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Trip_List__c → Route -->
+    <Attribute name="pKey" table="Route" column="Id" />
+    <!-- MIGRATION: Description_#Language#__c → Description (Pattern 13 — language variant collapsed) -->
+    <Attribute name="text" table="Route" column="Description" />
+  </Attributes>
+  <Entities>
+    <Entity name="Route" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+       Route.Id = #pKey#
+       AND Route.IsDeleted <> '1'
+       AND Route.IsTripList = '1'
+       AND Route.UsageType = 'Retail'
+       AND Route.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+    ]]></QueryCondition>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

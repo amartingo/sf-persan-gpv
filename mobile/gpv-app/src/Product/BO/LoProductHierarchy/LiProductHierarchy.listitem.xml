@@ -1,0 +1,11 @@
+<ListItem name="LiProductHierarchy">
+  <SimpleProperties>
+    <SimpleProperty name="pKey" type="DomPKey" />
+    <SimpleProperty name="criterionPKey" type="DomPKey" dataSourceProperty="CriterionPKey" />
+    <SimpleProperty name="description" type="DomText" dataSourceProperty="Description" />
+    <SimpleProperty name="sort" type="DomSmallInteger" dataSourceProperty="Sort" />
+    <SimpleProperty name="productGroupLevel" type="DomPrdGroupLevel" dataSourceProperty="ProductGroupLevel" />
+    <!-- Added to get the category name while setting the root category name in the product detail -->
+    <SimpleProperty name="categoryName" type="DomText" dataSourceProperty="CategoryName" />
+  </SimpleProperties>
+</ListItem>

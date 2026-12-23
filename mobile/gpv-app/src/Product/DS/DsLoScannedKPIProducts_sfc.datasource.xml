@@ -1,0 +1,36 @@
+<DataSource name="DsLoScannedKPIProducts" backendSystem="sfc" businessObjectClass="LoScannedKPIProducts" external="false" editableEntity="Product2" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce field names -->
+    <Attribute name="productPKey" table="Product2" column="Id" />
+    <Attribute name="productName" table="Product2" column="Name" />
+    <Attribute name="productCode" table="Product2" column="ProductCode" />
+    <!-- MIGRATION: GTIN__c → GlobalTradeItemNumber -->
+    <Attribute name="gtin" table="Product2" column="GlobalTradeItemNumber" />
+    <!-- MIGRATION: Description_1_#Language#__c → Product2.Description -->
+    <DerivedAttribute name="grouping1" value="substr(Product2.Description,1,1)" />
+  </Attributes>
+  <Entities>
+    <Entity name="Product2" alias="" idAttribute="" />
+    <!-- MIGRATION: Product can belong to multiple IOUs in Core; scope to active IOU rows (precedent: DsLoScannedProduct_sf, DsLuProduct_sf) -->
+    <Entity name="ProductInternalOrgUnit" alias="" >
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductInternalOrgUnit.ProductId" comparator="EQ" rightSideType="Attribute" rightSideValue="Product2.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+    Product2.GlobalTradeItemNumber = #gTIN#
+    AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+    AND ProductInternalOrgUnit.LifecyclePhase = 'Active'
+    ]]></QueryCondition>
+  <OrderCriteria />
+  <GroupBy>
+    <!-- MIGRATION: Dedup rows when a product is attached to multiple IOUs -->
+    <GroupByCriterion entity="Product2" attribute="Id" />
+  </GroupBy>
+  <Parameters>
+    <Parameter name="gTIN" type="TEXT" />
+  </Parameters>
+</DataSource>

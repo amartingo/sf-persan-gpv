@@ -1,0 +1,44 @@
+<DataSource name="DsLoLogistics" backendSystem="sfc" businessObjectClass="LoLogistics" external="false" editableEntity="ProductUnitOfMeasure" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce entities -->
+    <!-- MIGRATION: Unit_of_Measure__c → ProductUnitOfMeasure -->
+    <Attribute name="pKey" table="ProductUnitOfMeasure" column="Id" />
+    <!-- MIGRATION: Pieces_per_smallest_unit__c - ConversionFactor field from UnitOfMeasure -->
+    <Attribute name="piecesPerSmallestUnit" table="UnitOfMeasure" column="ConversionFactor" />
+    <!-- MIGRATION: Unit_Type__c → UnitOfMeasure.Type (picklist text, matches DomPrdLogisticUnit; legacy Unit_Type__c was also a picklist). -->
+    <Attribute name="unitType" table="UnitOfMeasure" column="Type" />
+    <!-- MIGRATION: Volume__c → ProductUnitOfMeasure.UnitVolume -->
+    <Attribute name="cndCpVolume" table="ProductUnitOfMeasure" column="UnitVolume" />
+    <!-- MIGRATION: Weight__c → ProductUnitOfMeasure.UnitWeight -->
+    <Attribute name="cndCpWeight" table="ProductUnitOfMeasure" column="UnitWeight" />
+    <!-- MIGRATION: GTIN__c → ProductUnitOfMeasure.GlobalTradeItemNumber -->
+    <Attribute name="eAN" table="ProductUnitOfMeasure" column="GlobalTradeItemNumber" />
+    <DerivedAttribute name="empties" value="''" />
+    <DerivedAttribute name="emptiesQuantity" value="''" />
+    <!-- Calculate piecesPerParentUnit in AfterLoadAsync -->
+    <DerivedAttribute name="piecesPerParentUnit" value="''" />
+  </Attributes>
+  <Entities>
+    <!-- Migration: Unit_of_Measure__c → ProductUnitOfMeasure -->
+    <Entity name="ProductUnitOfMeasure" alias="" idAttribute="Id" />
+    <!-- MIGRATION: UnitOfMeasure → INNER JOIN on ProductUnitOfMeasure.UnitOfMeasureId -->
+    <Entity name="UnitOfMeasure" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductUnitOfMeasure.UnitOfMeasureId" comparator="eq" rightSideType="Attribute" rightSideValue="UnitOfMeasure.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+   ProductUnitOfMeasure.ProductId = #ProductPKey#
+   AND ProductUnitOfMeasure.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+        ]]></QueryCondition>
+  <OrderCriteria>
+    <!-- Migration: Sort__c → Sequence -->
+    <OrderCriterion entity="ProductUnitOfMeasure" attribute="Sequence" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="ProductPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

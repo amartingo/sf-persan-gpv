@@ -1,0 +1,43 @@
+
+<DataSource name="DsLoTripList" backendSystem="sfc" businessObjectClass="LoTripList" external="false" editableEntity="Route" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Trip_List__c → Route -->
+    <Attribute name="pKey" table="Route" column="Id" />
+    <!-- MIGRATION: Valid_From__c → ValidFrom -->
+    <Attribute name="validFrom" table="Route" column="ValidFrom" />
+    <!-- MIGRATION: Valid_Thru__c → ValidTo -->
+    <Attribute name="validThru" table="Route" column="ValidTo" />
+    <!-- MIGRATION: Description_#Language#__c → Description (Pattern 13 — language variant collapsed) -->
+    <Attribute name="text" table="Route" column="Description" />
+    <!-- MIGRATION: Type__c → Frequency -->
+    <Attribute name="metaType" table="Route" column="Frequency" />
+    <!-- MIGRATION: Responsible__c → AssigneeId -->
+    <Attribute name="responsiblePKey" table="Route" column="AssigneeId" />
+  </Attributes>
+  <Entities>
+    <Entity name="Route" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+      ((#referenceDateFrom# = '' AND #referenceDateThru# = '')
+      OR (#compareAsDate('Route.ValidFrom', 'DateTime','<=',#referenceDateThru#, 'Date')#
+      AND #compareAsDate('Route.ValidTo', 'DateTime','>=',#referenceDateFrom#, 'Date')#))
+      AND Route.OwnerId = #responsiblePKey#
+      AND Route.IsDeleted <> '1'
+      AND Route.IsTripList = '1'
+      AND Route.UsageType = 'Retail'
+      AND Route.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+      #cond#
+  ]]></QueryCondition>
+  <OrderCriteria>
+    <!-- MIGRATION: Trip_List__c.Description_#Language#__c → Route.Description -->
+    <OrderCriterion entity="Route" attribute="Description" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="referenceDateFrom" type="INTEGER" />
+    <Parameter name="referenceDateThru" type="INTEGER" />
+    <Parameter name="responsiblePKey" type="TEXT" />
+    <Parameter name="cond" treatAs="sqlSnippet" />
+    <Parameter name="tplMainPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

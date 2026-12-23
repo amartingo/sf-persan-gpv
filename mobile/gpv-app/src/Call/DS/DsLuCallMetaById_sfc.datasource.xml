@@ -1,0 +1,55 @@
+<!-- MIGRATION: Visit_Template__c → VisitSpec -->
+<DataSource name="DsLuCallMetaById" backendSystem="sfc" businessObjectClass="LuCallMetaById" external="false" distinct="false" readOnly="true" editableEntity="VisitSpec" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="VisitSpec" column="Id" />
+    <!-- MIGRATION: Meta_Type__c → VisitCategory -->
+    <Attribute name="metaType" table="VisitSpec" column="VisitCategory" />
+    <Attribute name="id" table="VisitSpec" column="Name" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="deleteAllowed" value="'1'" />
+    <!-- MIGRATION: Cancel_Reason_Required__c → IsCnclRsnRqr -->
+    <Attribute name="cancelReasonRequired" table="VisitSpec" column="IsCnclRsnRqr" />
+    <!-- MIGRATION: Loc_Capture_During_Cancel__c → ShouldTrkGeolc -->
+    <Attribute name="locCaptureDuringCancel" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: Loc_Capture_During_Complete__c → ShouldTrkGeolc -->
+    <Attribute name="locCaptureDuringComplete" table="VisitSpec" column="ShouldTrkGeolc" />
+    <!-- MIGRATION: Capture_Proceeding_Time__c → ShouldCaptureStartEndTime -->
+    <Attribute name="captureProceedingTime" table="VisitSpec" column="ShouldCaptureStartEndTime" />
+    <!-- MIGRATION: Default_Duration__c → DefaultDrtn -->
+    <Attribute name="defaultDuration" table="VisitSpec" column="DefaultDrtn" />
+    <!-- MIGRATION: Description_#Language#__c → Description (language variant collapsed to base field) -->
+    <Attribute name="text" table="VisitSpec" column="Description" />
+    <!-- MIGRATION: Consider_POS_Check__c - deferred decision, no target mapping in core model yet -->
+    <DerivedAttribute name="considerPOSCheck" value="'0'" />
+    <DerivedAttribute name="considerTargetValues" value="'1'" />
+    <!-- MIGRATION: deprecated in core model -->
+    <DerivedAttribute name="mobilityRelevant" value="'1'" />
+    <!-- MIGRATION: Company_Required__c → IsAccountRequired (1/0 converted to DomClbCompanyRequired values) -->
+    <DerivedAttribute name="companyRequired" value="CASE WHEN VisitSpec.IsAccountRequired = 1 THEN 'Mandatory' ELSE 'Not required' END" />
+    <!-- MIGRATION: Sync_Options__c → SyncTriggerOption. Core shortened the picklist API names (OnVstCmpl / OnVstCncl / OnVstCmplCncl); translate back to DomClbSyncOptions values consumed by BoCall.SaveAsync. -->
+    <DerivedAttribute name="syncOptions" value="CASE VisitSpec.SyncTriggerOption WHEN 'OnVstCmpl' THEN 'CompleteCall' WHEN 'OnVstCncl' THEN 'CancelCall' WHEN 'OnVstCmplCncl' THEN 'CompleteCancelCall' ELSE VisitSpec.SyncTriggerOption END" />
+    <!-- MIGRATION: Promotion_Finding_Lead_Time__c → PromotionFindingLeadDays -->
+    <Attribute name="prmFindingLeadTime" table="VisitSpec" column="PromotionFindingLeadDays" />
+    <!-- MIGRATION: Update_Planned_Times__c → ShouldHideTimeTracking -->
+    <Attribute name="updatePlannedTimes" table="VisitSpec" column="ShouldHideTimeTracking" />
+    <!-- MIGRATION: Historical_Products__c → ShouldIncludeHistPrdct -->
+    <Attribute name="historicalProducts" table="VisitSpec" column="ShouldIncludeHistPrdct" />
+    <!-- MIGRATION: Cmpl_Vst_Geolc_Validation__c → CpltGeofnChkTyp -->
+    <Attribute name="cmplVstGeolcValidation" table="VisitSpec" column="CpltGeofnChkTyp" />
+    <!-- MIGRATION: Start_Vst_Geolc_Validation__c → StartGeofnChkTyp -->
+    <Attribute name="startVstGeolcValidation" table="VisitSpec" column="StartGeofnChkTyp" />
+  </Attributes>
+  <Entities>
+    <Entity name="VisitSpec" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Visit_Template__c.Name → VisitSpec.Name; added Retail usage-type and org-unit filters -->
+  <QueryCondition><![CDATA[
+   VisitSpec.Name = #iD#
+   AND VisitSpec.UsageType = 'Retail'
+   AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="iD" type="TEXT" />
+  </Parameters>
+</DataSource>

@@ -1,0 +1,6 @@
+<package version="264.0">
+    <dependencies>
+        <dependency id="Consumer Goods Cloud - Mobile App" majorVersion="264" minorVersion="0" />
+        <dependency id="Consumer Goods Cloud - Managed Package" majorVersion="264" minorVersion="0" />
+    </dependencies>
+</package>

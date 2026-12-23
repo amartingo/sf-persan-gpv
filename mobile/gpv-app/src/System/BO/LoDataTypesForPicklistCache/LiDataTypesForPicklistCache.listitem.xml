@@ -1,0 +1,14 @@
+<ListItem name="LiDataTypesForPicklistCache">
+  <SimpleProperties>
+    <!-- Added for Core mode save handling: PKey is the AIDV Id, the picklist cache is used to resolve the AIDV Id for the selected option to store in the AIV child record in BoJobManager.SaveAsync.bl.js-->
+    <SimpleProperty name="pKey" type="DomPKey" storable="false" dataSourceProperty="pKey" />
+    <SimpleProperty name="toggleId" type="DomText" storable="false" dataSourceProperty="toggleId" />
+    <SimpleProperty name="hasEmpty" type="DomBool" storable="false" dataSourceProperty="hasEmpty" />
+    <SimpleProperty name="isDefault" type="DomBool" storable="false" dataSourceProperty="isDefault" />
+    <SimpleProperty name="code" type="DomText" storable="false" dataSourceProperty="code" />
+    <SimpleProperty name="text" type="DomText" storable="false" dataSourceProperty="text" />
+    <SimpleProperty name="shortText" type="DomText" storable="false" dataSourceProperty="shortText" />
+    <SimpleProperty name="imageId" type="DomText" storable="false" dataSourceProperty="imageId" />
+    <SimpleProperty name="sortOrder" type="DomText" storable="false" dataSourceProperty="sortOrder" />
+  </SimpleProperties>
+</ListItem>

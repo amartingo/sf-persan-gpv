@@ -1,0 +1,80 @@
+<!-- Datasource migrated from Account_Task__c to AssessmentTask -->
+<!-- editableEntity changed to AssessmentTask for core data model compatibility -->
+<DataSource name="DsBoIssue" backendSystem="sfc" businessObjectClass="BoIssue" external="false" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Attributes>
+    <!-- Account_Task__c.Id → AssessmentTask.Id -->
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- Account_Task__c.Description_#Language#__c → AssessmentTask.Description -->
+    <Attribute name="text" table="AssessmentTask" column="Description" />
+    <!-- Account_Task__c.Category__c → AssessmentTask.Category -->
+    <Attribute name="classification" table="AssessmentTask" column="Category" />
+    <!-- Account_Task__c.CreatedDate → AssessmentTask.CreatedDate -->
+    <Attribute name="initiationDate" table="AssessmentTask" column="CreatedDate" />
+    <!-- Account_Task__c.Due_Date__c → AssessmentTask.DueDate -->
+    <Attribute name="dueDate" table="AssessmentTask" column="DueDate" />
+    <!-- Account_Task__c.Priority__c → derived (not stored in core data model) -->
+    <DerivedAttribute name="priority" value="' '" />
+    <!-- Core data model priority (same source, different type binding) -->
+    <Attribute name="priorityCore" table="AssessmentTask" column="SequenceNumber" />
+    <!-- Account_Task__c.Responsible__c → AssessmentTask.AssignedToId -->
+    <Attribute name="responsiblePKey" table="AssessmentTask" column="AssignedToId" />
+    <!-- Account_Task__c.Owner__c → AssessmentTask.AccountableId -->
+    <Attribute name="ownerPKey" table="AssessmentTask" column="AccountableId" />
+    <!-- Account_Task__c.Customer__c → AssessmentTask.PartyReferenceRecordId -->
+    <Attribute name="ownerBpaMainPKey" table="AssessmentTask" column="PartyReferenceRecordId" />
+    <!-- Account_Task__c.CreatedById → AssessmentTask.CreatedById -->
+    <Attribute name="initiatorPKey" table="AssessmentTask" column="CreatedById" />
+    <!-- Account_Task__c.Phase__c → derived (toggle mapping handles display; issuePhaseCore is the writable field) -->
+    <DerivedAttribute name="issuePhase" value="' '" />
+    <!-- Core data model phase → AssessmentTask.Status -->
+    <Attribute name="issuePhaseCore" table="AssessmentTask" column="Status" />
+    <!-- Account_Task__c.Name → AssessmentTask.Name -->
+    <Attribute name="issueId" table="AssessmentTask" column="Name" />
+    <!-- Account_Task__c.Account_Task_Template__c → AssessmentTask.AssessmentTaskDefinitionId -->
+    <Attribute name="svcRequestMetaPKey" table="AssessmentTask" column="AssessmentTaskDefinitionId" />
+    <!-- Uses toggleMapping framework macro to map Status values to state keys -->
+    <DerivedAttribute name="actualStatePKey" value="#toggleMapping('AssessmentTask', 'Status')#" />
+    <!-- M2C_TODO_WORKFLOW: nextStatePKey not used in core workflow model -->
+    <DerivedAttribute name="nextStatePKey" value="' '" />
+    <!-- M2C_TODO_WORKFLOW: Account_Task_Template__c.Workflow__c not used in core workflow model  -->
+    <DerivedAttribute name="wfeWorkflowPKey" value="''" />
+    <!-- Hard-coded metaType for Issue classification -->
+    <DerivedAttribute name="metaType" value="'Issue'" />
+    <!-- AssessmentTask.InternalOrganizationUnitId → stored as internalOrgUnitId (FK) -->
+    <Attribute name="internalOrgUnitId" table="AssessmentTask" column="InternalOrganizationUnitId" />
+    <!-- InternalOrganizationUnit.OrganizationCode → human-readable salesOrg code -->
+    <Attribute name="salesOrg" table="InternalOrganizationUnit" column="OrganizationCode" />
+    <DerivedAttribute name="clbMainPKey" value="' '" />
+    <DerivedAttribute name="fromClbMainPKey" value="' '" />
+    <!-- Account_Task__c.Task_Type__c → AssessmentTask.TaskType -->
+    <Attribute name="taskType" table="AssessmentTask" column="TaskType" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+    <!-- Join retained for the QueryCondition's AssessmentTaskDefinition.InternalOrganizationUnitId filter below.
+         ReferencedApprovalStatus now lives on BoSvcRequestMeta (its own AssessmentTaskDefinition datasource); see W-23643371. -->
+    <Entity name="AssessmentTaskDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="InternalOrganizationUnit" alias="">
+      <Join Type="left">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+		AssessmentTask.Id = #pKey#
+		AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+		AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+		]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

@@ -1,0 +1,234 @@
+<DataSource name="DsLoActivityPerformance" backendSystem="sfc" businessObjectClass="LoActivityPerformance" readOnly="true" external="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: pKey migrated from Job_Definition_List__c.Id to AssessmentTaskDefinition.Id -->
+    <Attribute name="pKey" table="AssessmentTaskDefinition" column="Id" />
+    <!-- MIGRATION: activityDescription migrated from Job_Definition_List__c.Description_#Language#__c to AssessmentTaskDefinition.Description (Pattern 13 — language variant) -->
+    <Attribute name="activityDescription" table="AssessmentTaskDefinition" column="Description" />
+    <!-- MIGRATION: activityScore migrated from Job_Definition_List__c.Activity_Score__c to AssessmentTaskDefinition.MaximumActivityScore -->
+    <Attribute name="activityScore" table="AssessmentTaskDefinition" column="MaximumActivityScore" />
+    <!-- MIGRATION: thresholdFulfilled migrated from Job_Definition_List__c.Threshold_Fulfilled__c to AssessmentTaskDefinition.FulfilledThresholdPercent -->
+    <Attribute name="thresholdFulfilled" table="AssessmentTaskDefinition" column="FulfilledThresholdPercent" />
+    <!-- MIGRATION: thresholdPartiallyFulfilled migrated from Job_Definition_List__c.Threshold_Partially_Fulfilled__c to AssessmentTaskDefinition.PartialFulfilledThldPercent -->
+    <Attribute name="thresholdPartiallyFulfilled" table="AssessmentTaskDefinition" column="PartialFulfilledThldPercent" />
+    <!-- MIGRATION: activityValidFrom migrated from Job_Definition_List__c.Valid_From__c to AssessmentTaskDefinition.ValidFrom -->
+    <Attribute name="activityValidFrom" table="AssessmentTaskDefinition" column="ValidFrom" />
+    <!-- MIGRATION: activityValidThru migrated from Job_Definition_List__c.Valid_Thru__c to AssessmentTaskDefinition.ValidTo -->
+    <Attribute name="activityValidThru" table="AssessmentTaskDefinition" column="ValidTo" />
+    <!-- MIGRATION: activityTemplateDescription migrated from Job_Definition_List_Template__c.Description_#Language#__c to AsmtTskDefTmpl.Description (Pattern 13 — language variant) -->
+    <Attribute name="activityTemplateDescription" table="AsmtTskDefTmpl" column="Description" />
+    <!-- MIGRATION: promotionId migrated from Job_Definition_List__c.Promotion__c to AssessmentTaskDefinition.PromotionId -->
+    <Attribute name="promotionId" table="AssessmentTaskDefinition" column="PromotionId" />
+    <!-- MIGRATION: promotionDescription migrated from Promotion__c.Slogan_#Language#__c to Promotion.DisplayName (Pattern 6 — Slogan language field) -->
+    <Attribute name="promotionDescription" table="Promotion" column="DisplayName" />
+    <!-- MIGRATION: promotionDateFrom migrated from Promotion__c.Date_From__c to Promotion.StartDate -->
+    <Attribute name="promotionDateFrom" table="Promotion" column="StartDate" />
+    <!-- MIGRATION: promotionDateThru migrated from Promotion__c.Date_Thru__c to Promotion.EndDate -->
+    <Attribute name="promotionDateThru" table="Promotion" column="EndDate" />
+    <DerivedAttribute name="mediaPath" value="' '" />
+    <DerivedAttribute name="usage" value="' '" />
+    <DerivedAttribute name="fileType" value="' '" />
+  </Attributes>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+var validFrom = "";
+var validThru = "";
+var ownerPKey = "";
+var clbMainPKey = "";
+var bpaMainPKey = "";
+var clbMetaPKey = "";
+
+if (Utils.isDefined(jsonQuery.validFrom)) {
+validFrom = Utils.convertForDBParam(jsonQuery.validFrom, 'DomDate');
+}
+if (Utils.isDefined(jsonQuery.validThru)) {
+validThru = Utils.convertForDBParam(jsonQuery.validThru, 'DomDate');
+}
+if (Utils.isDefined(jsonQuery.ownerPKey)) {
+ownerPKey = Utils.convertForDBParam(jsonQuery.ownerPKey, 'DomPKey');
+}
+if (Utils.isDefined(jsonQuery.clbMainPKey)) {
+clbMainPKey = Utils.convertForDBParam(jsonQuery.clbMainPKey, 'DomPKey');
+}
+if (Utils.isDefined(jsonQuery.bpaMainPKey)) {
+bpaMainPKey = Utils.convertForDBParam(jsonQuery.bpaMainPKey, 'DomPKey');
+}
+if (Utils.isDefined(jsonQuery.clbMetaPKey)) {
+clbMetaPKey = Utils.convertForDBParam(jsonQuery.clbMetaPKey, 'DomPKey');
+}
+var sqlParams = {validFrom, validThru, ownerPKey, clbMainPKey, bpaMainPKey, clbMetaPKey};
+
+var sqlStmt = "";
+
+sqlStmt += " SELECT pKey, ";
+sqlStmt += " activityDescription, ";
+sqlStmt += " activityScore, ";
+sqlStmt += " thresholdFulfilled, ";
+sqlStmt += " thresholdPartiallyFulfilled, ";
+sqlStmt += " activityValidFrom, ";
+sqlStmt += " activityValidThru,";
+sqlStmt += " activityTemplateDescription, ";
+sqlStmt += " promotionId, ";
+sqlStmt += " promotionDescription, ";
+sqlStmt += " promotionDateFrom, ";
+sqlStmt += " promotionDateThru, ";
+sqlStmt += " usage, ";
+sqlStmt += " fileType, ";
+sqlStmt += " mediaPath ";
+sqlStmt += " FROM ";
+
+/* MIGRATION: Job_Definition_List__c → AssessmentTaskDefinition, Job_Definition_List_Template__c → AsmtTskDefTmpl, Promotion__c → Promotion */
+/* MIGRATION: Description_#Language#__c → Description (Pattern 13), Slogan_#Language#__c → DisplayName (Pattern 6) */
+/* MIGRATION: SF_File.Usage__c → SF_File.Purpose */
+sqlStmt += " (SELECT AssessmentTaskDefinition.Id as pKey, ";
+sqlStmt += " AssessmentTaskDefinition.Description as activityDescription, ";
+sqlStmt += " AssessmentTaskDefinition.MaximumActivityScore as activityScore, ";
+sqlStmt += " AssessmentTaskDefinition.FulfilledThresholdPercent as thresholdFulfilled, ";
+sqlStmt += " AssessmentTaskDefinition.PartialFulfilledThldPercent as thresholdPartiallyFulfilled, ";
+sqlStmt += " AssessmentTaskDefinition.ValidFrom as activityValidFrom, ";
+sqlStmt += " AssessmentTaskDefinition.ValidTo as activityValidThru, ";
+sqlStmt += " AsmtTskDefTmpl.Description as activityTemplateDescription, ";
+sqlStmt += " AssessmentTaskDefinition.PromotionId as promotionId, ";
+/* MIGRATION: Promotion.DisplayName can be NULL when no active/committed promotion matches the LEFT OUTER JOIN; coalesce to a blank string so the storable DomText promotionDescription property does not fail validation ("Invalid data in promotionDescription"). */
+sqlStmt += " IFNULL(Promotion.DisplayName, ' ') as promotionDescription, ";
+sqlStmt += " Promotion.StartDate as promotionDateFrom, ";
+sqlStmt += " Promotion.EndDate as promotionDateThru, ";
+sqlStmt += " SF_File.Purpose as usage, ";
+sqlStmt += " SF_FileLink.ParentId as parentid, ";
+sqlStmt += " SF_File.PathOnClient as fileName, ";
+sqlStmt += " replace(SF_File.PathOnClient, rtrim(SF_File.PathOnClient,replace(SF_File.PathOnClient, '.', '')),'') as fileType, ";
+sqlStmt += " CASE SF_File.Purpose WHEN 'InitialBadge' THEN SF_File.VersionData WHEN 'FulfilledBadge' THEN SF_File.VersionData ELSE ' ' END as mediaPath ";
+sqlStmt += " FROM AssessmentTaskDefinition ";
+/* MIGRATION: Job_Definition_List_Template__c → AsmtTskDefTmpl; join key: Job_Definition_List_Template__c → AsmtTskDefTmplId */
+sqlStmt += " INNER JOIN AsmtTskDefTmpl ON AssessmentTaskDefinition.AsmtTskDefTmplId = AsmtTskDefTmpl.Id ";
+sqlStmt += " AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += " AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+sqlStmt += " AND AsmtTskDefTmpl.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+/* MIGRATION: Promotion__c → Promotion; Active__c → IsActive, Phase__c → Status, date fields renamed */
+sqlStmt += " LEFT OUTER JOIN Promotion ON AssessmentTaskDefinition.PromotionId = Promotion.Id ";
+sqlStmt += " AND Promotion.IsActive = '1' ";
+sqlStmt += " AND Promotion.BusinessUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt += " AND Promotion.Status = 'Committed' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += " AND Promotion.UsageType = 'TRADEPROMOTION' ";
+sqlStmt += " AND #compareAsDate('Promotion.StartDate', 'Date','<=' , #validFrom# , 'Date')# ";
+sqlStmt += " AND #compareAsDate('Promotion.EndDate', 'Date','>=' , #validThru# , 'Date')# ";
+sqlStmt += " LEFT OUTER JOIN SF_FileLink ON SF_FileLink.ParentId = AssessmentTaskDefinition.Id ";
+sqlStmt += " AND SF_FileLink.IsDeleted <> '1' ";
+/* MIGRATION: SF_File.Usage__c → SF_File.Purpose */
+sqlStmt += " LEFT OUTER JOIN SF_File ON SF_FileLink.FileId = SF_File.Id ";
+sqlStmt += " AND SF_File.Purpose IN ('InitialBadge', 'FulfilledBadge') ";
+sqlStmt += " AND SF_File.IsDeleted <> '1' ";
+sqlStmt += " WHERE 1=1 ";
+sqlStmt += " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt += " AND AssessmentTaskDefinition.Id IN ( ";
+
+/* MIGRATION: Branch 1 — Account-specific ATDs (Consider_Account = '1') */
+/* MIGRATION: Job_DL_Job_Definition_Template__c → AssessmentTaskIndDefinition */
+/* MIGRATION: Job_Definition_List_Account__c → AsmtTskDefAcct, Job_Definition_List_Account_Set__c → AsmtTskDefActionableList */
+/* MIGRATION: Account_Set_Account__c → ActionableListMember */
+/* MIGRATION: Job_Template__c removed — deprecated (Pattern 5); Name = 'Question'/'Survey' filter no longer needed */
+/* MIGRATION: Approval_State__c <> 'Canceled' replaced with ValidFrom/ValidTo today check (Pattern 9) */
+
+sqlStmt += " SELECT AssessmentTaskDefinition.Id ";
+sqlStmt += " FROM AssessmentTaskDefinition ";
+sqlStmt += " LEFT OUTER JOIN AsmtTskDefAcct ON AssessmentTaskDefinition.Id = AsmtTskDefAcct.AssessmentTaskDefinitionId AND AsmtTskDefAcct.AccountId = #bpaMainPKey# ";
+sqlStmt += " LEFT OUTER JOIN AsmtTskDefActionableList ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId ";
+sqlStmt += " LEFT OUTER JOIN ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = #bpaMainPKey# ";
+sqlStmt += " INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskDefinition.Id = AssessmentTaskIndDefinition.AssessmentTaskDefinitionId ";
+sqlStmt += " AND AssessmentTaskIndDefinition.IsExcluded = '0' ";
+// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+sqlStmt += " LEFT JOIN AssessmentIndicatorDefinition ON AssessmentTaskIndDefinition.AssessmentIndDefinitionId = AssessmentIndicatorDefinition.Id AND AssessmentIndicatorDefinition.IsActive = '1' AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " WHERE (1 = 1) ";
+sqlStmt+= " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsActive = '1' ";
+/* MIGRATION: Approval_State__c <> 'Canceled' → ValidFrom/ValidTo today check (Pattern 9) */
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= "	AND AssessmentTaskDefinition.IsStandardTask = '1' ";
+sqlStmt+= "	AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' , #validFrom# , 'Date')# ";
+sqlStmt+= "	AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' , #validThru# , 'Date')# ";
+sqlStmt+= "	AND (AssessmentTaskDefinition.ShouldIncludeSpecAcct ='1'  ";
+sqlStmt+= "	AND ((AsmtTskDefAcct.AccountId IS NOT NULL AND (AsmtTskDefAcct.IsExcluded = '0' AND AsmtTskDefAcct.isDeleted = '0')) ";
+sqlStmt+= "	OR (AsmtTskDefActionableList.ActionableListId IS NOT NULL  ";
+sqlStmt+= "     AND (AsmtTskDefAcct.AccountId IS NULL ";
+sqlStmt+= "           OR (AsmtTskDefAcct.AccountId IS NOT NULL  ";
+sqlStmt+= "                AND (AsmtTskDefAcct.IsExcluded = '0' OR AsmtTskDefAcct.isDeleted = '1')))))) ";
+sqlStmt+= "	AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+sqlStmt+= " AND ((AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.AccountId IS NOT NULL) ";
+sqlStmt+= "	OR (ActionableListMember.ReferenceRecordId = #bpaMainPKey# AND ActionableListMember.ReferenceRecordId IS NOT NULL)) ";
+sqlStmt+= " ";
+
+
+sqlStmt+= "UNION ALL ";
+
+
+/* MIGRATION: Branch 2 — Non-account-specific ATDs (Consider_Account = '0') */
+sqlStmt+= " SELECT AssessmentTaskDefinition.Id ";
+sqlStmt+= " FROM AssessmentTaskDefinition ";
+sqlStmt+= " INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskDefinition.Id = AssessmentTaskIndDefinition.AssessmentTaskDefinitionId ";
+sqlStmt+= " AND AssessmentTaskIndDefinition.IsExcluded = '0' ";
+// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+sqlStmt+= " LEFT JOIN AssessmentIndicatorDefinition ON AssessmentTaskIndDefinition.AssessmentIndDefinitionId = AssessmentIndicatorDefinition.Id AND AssessmentIndicatorDefinition.IsActive = '1' AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " WHERE ";
+sqlStmt+= "  (1 = 1) ";
+sqlStmt+= " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsActive = '1' ";
+/* MIGRATION: Approval_State__c <> 'Canceled' → ValidFrom/ValidTo today check (Pattern 9) */
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsStandardTask = '1' ";
+sqlStmt+= "	AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' , #validFrom# , 'Date')# ";
+sqlStmt+= "	AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' , #validThru# , 'Date')# ";
+sqlStmt+= " AND AssessmentTaskDefinition.ShouldIncludeSpecAcct = '0' ";
+sqlStmt+= "	AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+sqlStmt+= " ";
+
+
+sqlStmt+= "UNION ALL ";
+
+
+/* MIGRATION: Branch 3 — AssessmentTask-based ATDs (Job_List__c → AssessmentTask) */
+sqlStmt+= " ";
+sqlStmt+= " SELECT AssessmentTaskDefinition.Id ";
+sqlStmt+= " FROM AssessmentTask ";
+sqlStmt+= " LEFT JOIN AssessmentTaskDefinition ON AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= " INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskDefinition.Id = AssessmentTaskIndDefinition.AssessmentTaskDefinitionId ";
+sqlStmt+= " AND AssessmentTaskIndDefinition.IsExcluded = '0' ";
+// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+sqlStmt+= " LEFT JOIN AssessmentIndicatorDefinition ON AssessmentTaskIndDefinition.AssessmentIndDefinitionId = AssessmentIndicatorDefinition.Id AND AssessmentIndicatorDefinition.IsActive = '1' AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " WHERE (1 = 1) ";
+sqlStmt+= " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsActive = '1' ";
+/* MIGRATION: Approval_State__c <> 'Canceled' → ValidFrom/ValidTo today check (Pattern 9) */
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+/* MIGRATION: Job_List__c.Manager__c → AssessmentTask.AssignedToId */
+sqlStmt+= "AND AssessmentTask.AssignedToId = #ownerPKey# ";
+/* MIGRATION: Job_List__c.Valid_From__c/Valid_Thru__c → AssessmentTask.StartTime/EndTime */
+sqlStmt+= "AND #compareAsDate('AssessmentTask.StartTime', 'Date','<=' , #validFrom# , 'Date')# ";
+sqlStmt+= "AND #compareAsDate('AssessmentTask.EndTime', 'Date','>=' , #validThru# , 'Date')# ";
+sqlStmt+= "AND ( ";
+/* MIGRATION: Job_List__c.Visit__c → AssessmentTask.ParentId */
+sqlStmt+= "		AssessmentTask.ParentId = #clbMainPKey# ";
+sqlStmt+= "		OR AssessmentTask.ParentId = ' ' ";
+sqlStmt+= "		OR AssessmentTask.ParentId is NULL ";
+sqlStmt+= "		) ";
+/* MIGRATION: Job_List__c.Account__c → AssessmentTask.PartyReferenceRecordId */
+sqlStmt+= "	AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# ";
+sqlStmt+= "	AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+sqlStmt+= " ) ";
+
+
+sqlStmt += " AND AssessmentTaskDefinition.IsScoreRelevant = '1' ";
+/* MIGRATION: SF_File.Usage__c → SF_File.Purpose */
+sqlStmt += " ORDER BY AssessmentTaskDefinition.Id AND SF_File.Purpose IN ('InitialBadge', 'FulfilledBadge') ASC) ";
+sqlStmt += " ORDER BY activityValidFrom ASC, ";
+sqlStmt += " UPPER(activityDescription) ASC ";
+
+return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+  ]]></Load>
+  </Database>
+</DataSource>

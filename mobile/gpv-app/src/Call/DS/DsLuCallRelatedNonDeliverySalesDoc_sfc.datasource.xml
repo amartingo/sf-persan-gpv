@@ -1,0 +1,32 @@
+<!-- MIGRATION: Order__c → (none). DSD not yet implemented on Core. This DS is stubbed to return documentsCount = 0. -->
+<!-- M2C_TODO_DSD: Order__c has no Core equivalent until DSD (Direct Store Delivery) is implemented. Revisit this datasource
+     and restore the real query (Visit__c = #callPKey#, Phase__c = 'Initial', Document_Type__c = 'OrderEntry') against the
+     migrated entity once DSD lands. Until then it must NOT read Order__c (table absent from the Core SQLite schema →
+     SQLITE_ERROR: no such table: Order__c on Call completion). -->
+<Datasource name="DsLuCallRelatedNonDeliverySalesDoc" objectClass="LuCallRelatedNonDeliverySalesDoc" businessObjectClass="LuCallRelatedNonDeliverySalesDoc" backendSystem="sfc" readOnly="true" external="true" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+			// M2C_TODO_DSD: DSD not supported in CoreMode. The original DsLuCallRelatedNonDeliverySalesDoc_sf datasource
+			// queried Order__c (COUNT(*) WHERE Visit__c = #callPKey# AND Phase__c = 'Initial' AND Document_Type__c = 'OrderEntry').
+			// Order__c does not exist in the Core SQLite schema until DSD is implemented, so reading it throws
+			// "SQLITE_ERROR: no such table: Order__c" when a Call is set to Complete. Return documentsCount = 0 via a
+			// constant SELECT (no table, no condition) so the change-status wizard treats it as "no open non-delivery
+			// sales documents" and completes cleanly. Revisit once DSD lands.
+			var sqlStmt = "SELECT 0 AS documentsCount ";
+
+			return {sql: sqlStmt, params: []};
+		]]></Load>
+    <Update><![CDATA[
+			// Intended to be empty
+			return undefined;
+		]]></Update>
+    <Insert><![CDATA[
+			// Intended to be empty
+			return undefined;
+		]]></Insert>
+    <Delete><![CDATA[
+			// Intended to be empty
+			return undefined;
+		]]></Delete>
+  </Database>
+</Datasource>

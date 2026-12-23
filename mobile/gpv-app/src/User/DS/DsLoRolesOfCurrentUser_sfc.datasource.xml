@@ -1,0 +1,59 @@
+<!-- MIGRATION: Converted to external datasource to split semicolon-delimited UserRole field -->
+<!-- MIGRATION: Was: PermissionSetAssignment + SetupEntityAccess + Custom_Permission_User_Role_Mapping__c -->
+<!-- MIGRATION: Now: InternalOrgUnitUser.UserRole (multiselect picklist, split via recursive CTE) -->
+<!-- MIGRATION: pKey was Custom_Permission_User_Role_Mapping__c.Custom_Permission__c, now role name (unique per user) -->
+<DataSource name="DsLoRolesOfCurrentUser" backendSystem="sfc" businessObjectClass="LoRolesOfCurrentUser" readOnly="true" external="true" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="Id" />
+    <Attribute name="usrRoleId" table="InternalOrgUnitUser" column="UserRole" />
+  </Attributes>
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      var userSfId = Utils.convertForDBParam(ApplicationContext.get('user').getPKey(), "DomPKey");
+
+      // Recursive CTE: splits the semicolon-delimited UserRole field into one row per role.
+      // e.g. 'RetailUser;Supervisor' -> ['RetailUser', 'Supervisor']
+      var sqlStmt =
+        "WITH RECURSIVE split(role, rest) AS (" +
+        "  SELECT" +
+        "    CASE WHEN INSTR(UserRole, ';') > 0" +
+        "         THEN SUBSTR(UserRole, 1, INSTR(UserRole, ';') - 1)" +
+        "         ELSE UserRole END," +
+        "    CASE WHEN INSTR(UserRole, ';') > 0" +
+        "         THEN SUBSTR(UserRole, INSTR(UserRole, ';') + 1)" +
+        "         ELSE '' END" +
+        "  FROM (" +
+        "    SELECT InternalOrgUnitUser.UserRole" +
+        "    FROM InternalOrgUnitUser" +
+        "    WHERE InternalOrgUnitUser.UserId = #userSfId#" +
+        "      AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true" +
+        "      AND InternalOrgUnitUser.IsDeleted <> '1'" +
+        "    LIMIT 1" +
+        "  )" +
+        "  WHERE UserRole IS NOT NULL AND UserRole != ''" +
+        "  UNION ALL" +
+        "  SELECT" +
+        "    CASE WHEN INSTR(rest, ';') > 0" +
+        "         THEN SUBSTR(rest, 1, INSTR(rest, ';') - 1)" +
+        "         ELSE rest END," +
+        "    CASE WHEN INSTR(rest, ';') > 0" +
+        "         THEN SUBSTR(rest, INSTR(rest, ';') + 1)" +
+        "         ELSE '' END" +
+        "  FROM split" +
+        "  WHERE rest != ''" +
+        ") " +
+        "SELECT" +
+        "  role AS pKey," +
+        "  role AS usrRoleId" +
+        " FROM split" +
+        " WHERE role != ''";
+
+      var sqlParams = { userSfId: userSfId };
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+    ]]></Load>
+  </Database>
+</DataSource>

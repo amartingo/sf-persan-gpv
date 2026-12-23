@@ -1,0 +1,71 @@
+<DataSource name="DsLoScannedProduct" backendSystem="sfc" businessObjectClass="LoScannedProduct" external="false" editableEntity="Product2" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce entities -->
+    <!-- MIGRATION: Unit_of_Measure__c → ProductUnitOfMeasure -->
+    <Attribute name="pKey" table="ProductUnitOfMeasure" column="Id" />
+    <Attribute name="productPKey" table="Product2" column="Id" />
+    <!-- MIGRATION: Unit_of_Measure__c.Id → ProductUnitOfMeasure.Id -->
+    <Attribute name="logisticPKey" table="ProductUnitOfMeasure" column="Id" />
+    <DerivedAttribute name="prdStatePKey" value="' '" />
+    <!-- MIGRATION: Consumer_Goods_Product_Code__c → ProductCode -->
+    <Attribute name="productId" table="Product2" column="ProductCode" />
+    <!-- MIGRATION: Short_Description_#Language#__c → Product2.ShortDescription -->
+    <Attribute name="shortText" table="Product2" column="ShortDescription" />
+    <!-- MIGRATION: GTIN__c → GlobalTradeItemNumber -->
+    <Attribute name="eAN" table="Product2" column="GlobalTradeItemNumber" />
+    <DerivedAttribute name="fieldStateValid" value="CASE  WHEN (Product2.Id IS NOT NULL ) THEN 1 ELSE 0 END" />
+    <!-- MIGRATION: Competitive_Product__c → IsCompetitiveProduct -->
+    <Attribute name="foreignProduct" table="Product2" column="IsCompetitiveProduct" />
+    <!-- MIGRATION: Unit_Type__c → UnitOfMeasure.Type (picklist text, matches DomPrdLogisticUnit; legacy Unit_Type__c was a picklist not an Id). -->
+    <Attribute name="unitType" table="UnitOfMeasure" column="Type" />
+    <!-- MIGRATION: Description_1_#Language#__c → Product2.Description -->
+    <DerivedAttribute name="grouping1" value="substr(Product2.Description,1,1)" />
+  </Attributes>
+  <Entities>
+    <Entity name="Product2" alias="" />
+    <!-- MIGRATION: Unit_of_Measure__c → ProductUnitOfMeasure (left outer: scan can match a product without UoM) -->
+    <Entity name="ProductUnitOfMeasure" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="Product2.Id" comparator="eq" rightSideType="Attribute" rightSideValue="ProductUnitOfMeasure.ProductId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: join UnitOfMeasure for Type-based picklist filter (uoMScanBehavior === "Current"). -->
+    <Entity name="UnitOfMeasure" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductUnitOfMeasure.UnitOfMeasureId" comparator="eq" rightSideType="Attribute" rightSideValue="UnitOfMeasure.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Product_Template__c (deprecated) → ProductInternalOrgUnit scoping by org unit (precedent: DsLuProduct_sf) -->
+    <Entity name="ProductInternalOrgUnit" alias="" >
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductInternalOrgUnit.ProductId" comparator="EQ" rightSideType="Attribute" rightSideValue="Product2.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+   (Product2.GlobalTradeItemNumber = #eAN#
+   OR ProductUnitOfMeasure.GlobalTradeItemNumber = #eAN#)
+   AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+   AND ProductInternalOrgUnit.LifecyclePhase = 'Active'
+   #additionalCondition#
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <GroupBy>
+    <!-- MIGRATION: Consumer_Goods_Product_Code__c → ProductCode -->
+    <GroupByCriterion entity="Product2" attribute="ProductCode" />
+    <!-- MIGRATION: Unit_Type__c → UnitOfMeasure.Type (picklist text, mirrors unitType attribute mapping). -->
+    <GroupByCriterion entity="UnitOfMeasure" attribute="Type" />
+  </GroupBy>
+  <Parameters>
+    <Parameter name="eAN" type="TEXT" />
+    <Parameter name="additionalCondition" treatAs="sqlSnippet" />
+    <Parameter name="uoMScanDefaultUnit" type="TEXT" />
+    <Parameter name="isOrderUnit" type="TEXT" />
+  </Parameters>
+</DataSource>

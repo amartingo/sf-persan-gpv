@@ -1,0 +1,50 @@
+<DataSource name="DsLoBpaUsrCallSettings" backendSystem="sfc" businessObjectClass="LoBpaUsrCallSettings" external="false" editableEntity="AccountVisitSchedulePlan" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan -->
+    <Attribute name="pKey" table="AccountVisitSchedulePlan" column="Id" />
+    <Attribute name="customerPKey" table="AccountVisitSchedulePlan" column="AccountId" />
+    <Attribute name="validFrom" table="AccountVisitSchedulePlan" column="ScheduleStartDate" />
+    <Attribute name="validThru" table="AccountVisitSchedulePlan" column="ScheduleEndDate" />
+    <Attribute name="clbMetaPKey" table="AccountVisitSchedulePlan" column="VisitSpecId" />
+    <!-- MIGRATION: Management_Type__c → BusinessFunction -->
+    <Attribute name="managementType" table="AccountVisitSchedulePlan" column="BusinessFunction" />
+    <DerivedAttribute name="initialYear" value="''" />
+    <Attribute name="frequency" table="AccountVisitSchedulePlan" column="VisitInterval" />
+    <Attribute name="frequencyUnit" table="AccountVisitSchedulePlan" column="VisitIntervalUnit" />
+    <!-- MIGRATION: Overdue_Check__c → IsOverdueCheck -->
+    <Attribute name="overdueCheck" table="AccountVisitSchedulePlan" column="IsOverdueCheck" />
+    <Attribute name="overdueDate" table="AccountVisitSchedulePlan" column="ExecutionOverdueDate" />
+  </Attributes>
+  <Entities>
+    <!-- MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan -->
+    <Entity name="AccountVisitSchedulePlan" alias="" idAttribute="Id" />
+    <!-- MIGRATION: Account_Manager__c → AccountTeamMemberPeriod -->
+    <Entity name="AccountTeamMemberPeriod" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <!-- MIGRATION: Account__c → AccountId -->
+          <Condition leftSideValue="AccountTeamMemberPeriod.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountVisitSchedulePlan.AccountId" />
+          <!-- MIGRATION: Management_Type__c → RoleInTerritory2, BusinessFunction -->
+          <Condition leftSideValue="AccountTeamMemberPeriod.RoleInTerritory2" comparator="eq" rightSideType="Attribute" rightSideValue="AccountVisitSchedulePlan.BusinessFunction" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+  AccountVisitSchedulePlan.IsActive='1'
+  AND AccountVisitSchedulePlan.AccountId = #customerPKey#
+  AND AccountVisitSchedulePlan.VisitSpecId = #clbMetaPKey#
+  AND #compareAsDate('AccountVisitSchedulePlan.ScheduleStartDate', 'Date','<=',#TodayAsDate#, 'Date')#
+  AND #compareAsDate('AccountVisitSchedulePlan.ScheduleEndDate', 'Date','>=',#TodayAsDate#, 'Date')#
+  AND AccountVisitSchedulePlan.UsageType = 'Retail'
+  AND AccountTeamMemberPeriod.UsageType = 'Trade'
+  AND AccountVisitSchedulePlan.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="customerPKey" type="TEXT" />
+    <Parameter name="clbMetaPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

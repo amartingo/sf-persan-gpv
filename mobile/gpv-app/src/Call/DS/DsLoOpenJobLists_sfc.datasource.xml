@@ -1,0 +1,224 @@
+<DataSource name="DsLoOpenJobLists" backendSystem="sfc" businessObjectClass="LoOpenJobLists" external="false" distinct="true" readOnly="true" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- MIGRATION: Pattern 13 — Description_#Language#__c → Description (no language variant in Core) -->
+    <Attribute name="jobDefinitionListText" table="AssessmentTaskDefinition" column="Description" />
+    <!-- MIGRATION: Date→DateTime (StartTime/EndTime are DateTime in Core); use DateTimeAttribute to expose date-only via validFrom/validThru. Matches convention in DsBoCall_sf, DsLoVisit_sf, DsLoPreviousVisit_sf. -->
+    <DateTimeAttribute dateName="validFrom" timeName="validFromTime" table="AssessmentTask" column="StartTime" />
+    <DateTimeAttribute dateName="validThru" timeName="validThruTime" table="AssessmentTask" column="EndTime" />
+    <Attribute name="clbMetaPKey" table="AssessmentTask" column="VisitSpecId" />
+    <Attribute name="userPKey" table="AssessmentTask" column="AssignedToId" />
+    <Attribute name="customerPKey" table="AssessmentTask" column="PartyReferenceRecordId" />
+    <Attribute name="customerName" table="Account" column="Name" />
+    <Attribute name="customerId" table="Account" column="Id" />
+    <Attribute name="customerStreet" table="Account" column="ShippingStreet" />
+    <Attribute name="customerZIP" table="Account" column="ShippingPostalCode" />
+    <Attribute name="customerCity" table="Account" column="ShippingCity" />
+    <Attribute name="customerState" table="Account" column="ShippingState" />
+    <!-- MIGRATION: Job_Definition_List__c.Promotion__c → AssessmentTaskDefinition.PromotionId -->
+    <Attribute name="promotionId" table="AssessmentTaskDefinition" column="PromotionId" />
+    <!-- MIGRATION: Pattern 6 — Slogan_#Language#__c → DisplayName -->
+    <Attribute name="promotionSlogan" table="Promotion" column="DisplayName" />
+    <Attribute name="promotionDateFrom" table="Promotion" column="StartDate" />
+    <Attribute name="promotionDateThru" table="Promotion" column="EndDate" />
+    <DerivedAttribute name="customerAddress" value="trim(Account.ShippingStreet)|| ''  || CASE WHEN length(trim(Account.ShippingStreet)) &gt; 0 THEN ', ' ELSE '' END || Account.ShippingCity" />
+    <!-- MIGRATION: Account_Manager__c.Id → AccountTeamMemberPeriod.Id -->
+    <DerivedAttribute name="managed" value="CASE WHEN AccountTeamMemberPeriod.Id IS NULL THEN '0' ELSE '1' END" />
+    <!-- MIGRATION: Pattern 14 — SubMain.Substituted__c → SubMain.UserId -->
+    <DerivedAttribute name="substituted" value="CASE WHEN SubMain.UserId IS NULL THEN '0' ELSE '1' END" />
+    <DerivedAttribute name="substitutedUsrPKey" value="CASE WHEN SubMain.UserId IS NULL THEN ' ' ELSE SubMain.UserId END" />
+  </Attributes>
+  <Entities>
+    <!-- MIGRATION: Job_List__c → AssessmentTask -->
+    <Entity name="AssessmentTask" alias="" />
+    <!-- MIGRATION: Job_Definition_List__c → AssessmentTaskDefinition; Job_Definition_List__c FK → AssessmentTaskDefinitionId -->
+    <Entity name="AssessmentTaskDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="Account" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.PartyReferenceRecordId" comparator="eq" rightSideType="Attribute" rightSideValue="Account.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Account_Manager__c → AccountTeamMemberPeriod; field renames: Account__c→AccountId, User__c→UserId, Management_Type__c→RoleInTerritory2, Valid_From__c→StartDate, Valid_Thru__c→EndDate -->
+    <Entity name="AccountTeamMemberPeriod" alias="">
+      <Join Type="left">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.PartyReferenceRecordId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountTeamMemberPeriod.AccountId" />
+          <Condition leftSideValue="AssessmentTask.AssignedToId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountTeamMemberPeriod.UserId" />
+          <Condition leftSideValue="AccountTeamMemberPeriod.UserId" comparator="eq" rightSideType="Parameter" rightSideValue="'#responsiblePKey#'" />
+          <Condition leftSideValue="AccountTeamMemberPeriod.StartDate" leftSideType="Date" comparator="le" comparatorType="Date" rightSideValue="#referenceDateThru#" rightSideType="Date" />
+          <Condition leftSideValue="AccountTeamMemberPeriod.EndDate" leftSideType="Date" comparator="ge" comparatorType="Date" rightSideValue="#referenceDateFrom#" rightSideType="Date" />
+          <Condition leftSideValue="AccountTeamMemberPeriod.RoleInTerritory2" comparator="ne" rightSideType="Parameter" rightSideValue="'Substitution'" />
+          <!-- MIGRATION: Added usage type filter -->
+          <Condition leftSideValue="AccountTeamMemberPeriod.UsageType" comparator="eq" rightSideType="Parameter" rightSideValue="'Trade'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Pattern 14 — Substitution__c SubBpaRel → AccountTeamMemberPeriod SubBpaRel (child record: substituting user) -->
+    <!-- SubBpaRel.SubstitutionId points to SubMain.Id (self-referential); Active__c removed (deprecated) -->
+    <Entity name="AccountTeamMemberPeriod" alias="SubBpaRel">
+      <Join Type="left">
+        <SimpleJoin>
+          <Condition leftSideValue="SubBpaRel.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTask.PartyReferenceRecordId" />
+          <Condition leftSideValue="SubBpaRel.UserId" comparator="eq" rightSideType="Parameter" rightSideValue="'#responsiblePKey#'" />
+          <!-- MIGRATION: Added usage type filter -->
+          <Condition leftSideValue="SubBpaRel.UsageType" comparator="eq" rightSideType="Parameter" rightSideValue="'Trade'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Pattern 14 — Substitution__c SubMain → AccountTeamMemberPeriod SubMain (parent record: substituted user) -->
+    <!-- SubMain.Id = SubBpaRel.SubstitutionId; Substituted__c→UserId; Active__c removed -->
+    <Entity name="AccountTeamMemberPeriod" alias="SubMain">
+      <Join Type="left">
+        <SimpleJoin>
+          <Condition leftSideValue="SubMain.Id" comparator="eq" rightSideType="Attribute" rightSideValue="SubBpaRel.SubstitutionId" />
+          <Condition leftSideValue="SubMain.UserId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTask.AssignedToId" />
+          <!-- MIGRATION: Added usage type filter -->
+          <Condition leftSideValue="SubMain.UsageType" comparator="eq" rightSideType="Parameter" rightSideValue="'Trade'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Pattern 2 — Sales_Org__c scoping via JOIN to InternalOrgUnitUser. Loads the responsible user's default mobile IOU unconditionally so both the main path and the substitution branch can compare against it. Matches convention in DsBoUser_sf / DsBoUserSettings_sf. -->
+    <Entity name="InternalOrgUnitUser" alias="">
+      <Join Type="left">
+        <SimpleJoin>
+          <Condition leftSideValue="InternalOrgUnitUser.UserId" comparator="eq" rightSideType="Parameter" rightSideValue="'#responsiblePKey#'" />
+          <Condition leftSideValue="InternalOrgUnitUser.IsDfltMobIntrOrgUnit" comparator="eq" rightSideType="Parameter" rightSideValue="'1'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Promotion__c → Promotion; Active__c→IsActive, Phase__c→Status, Date_From__c→StartDate, Date_Thru__c→EndDate -->
+    <Entity name="Promotion" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTaskDefinition.PromotionId" comparator="eq" rightSideType="Attribute" rightSideValue="Promotion.Id" />
+          <Condition leftSideValue="Promotion.IsActive" comparator="eq" rightSideType="Parameter" rightSideValue="'1'" />
+          <Condition leftSideValue="Promotion.Status" comparator="eq" rightSideType="Parameter" rightSideValue="'Committed'" />
+          <Condition leftSideValue="Promotion.StartDate" leftSideType="Date" comparator="le" comparatorType="Date" rightSideValue="#referenceDateThru#" rightSideType="Date" />
+          <Condition leftSideValue="Promotion.EndDate" leftSideType="Date" comparator="ge" comparatorType="Date" rightSideValue="#referenceDateFrom#" rightSideType="Date" />
+          <!-- MIGRATION: Added usage type filter -->
+          <Condition leftSideValue="Promotion.UsageType" comparator="eq" rightSideType="Parameter" rightSideValue="'TRADEPROMOTION'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Core consolidates Job_List__c, Account_Task__c, Pictograph_Audit__c, Safety/Vehicle/Asset Check tables into a single AssessmentTask with a TaskType discriminator. Exclude non-job-list TaskTypes that did not exist in MP's dedicated Job_List__c. -->
+  <!-- MIGRATION: In MP the sidebar queried Job_List__c, which never held instances backed by standard JDLs (those auto-attach at Visit creation through a different path). Core's consolidated AssessmentTask table holds both, so add an explicit IsStandardTask='0' filter to keep the sidebar non-standard-only, matching MP UX. -->
+  <!-- MIGRATION: Pattern 2 IOU scoping — AssessmentTask.InternalOrganizationUnitId must equal the responsible user's default mobile IOU (loaded via the InternalOrgUnitUser join). Drops blank-IOU rows and cross-IOU rows. Equivalent to MP's Sales_Org__c = #SALESORG# scoping. -->
+  <QueryCondition><![CDATA[
+AssessmentTask.Status != 'Completed'
+AND AssessmentTask.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit')
+AND AssessmentTaskDefinition.IsStandardTask = '0'
+AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+AND AssessmentTask.InternalOrganizationUnitId = InternalOrgUnitUser.InternalOrganizationUnitId
+AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=', #referenceDateThru#, 'Date')#
+AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=', #referenceDateFrom#, 'Date')#
+AND #compareAsDate('AssessmentTask.StartTime', 'DateTime','<=' , #referenceDateThru# , 'Date')#
+AND #compareAsDate('AssessmentTask.EndTime', 'DateTime','>=' , #referenceDateFrom# , 'Date')#
+AND AssessmentTask.ParentId = ' '
+AND (
+	AccountTeamMemberPeriod.Id IS NOT NULL
+	OR (
+		SubMain.Id IS NOT NULL
+		AND SubMain.InternalOrganizationUnitId = InternalOrgUnitUser.InternalOrganizationUnitId
+		AND SubMain.StartDate <= #referenceDateThru#
+		AND SubMain.EndDate >= #referenceDateFrom#
+		AND SubBpaRel.StartDate <= #referenceDateThru#
+		AND SubBpaRel.EndDate >= #referenceDateFrom#
+	)
+)
+]]></QueryCondition>
+  <!-- MIGRATION: Pattern 13 — Description_#Language#__c → Description -->
+  <OrderCriteria>
+    <OrderCriterion entity="AssessmentTaskDefinition" attribute="Description" direction="ASC" />
+    <OrderCriterion entity="Account" attribute="Name" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="responsiblePKey" type="TEXT" />
+    <Parameter name="referenceDateThru" type="INTEGER" />
+    <Parameter name="referenceDateFrom" type="INTEGER" />
+    <Parameter name="customerPKeyComp" type="TEXT" />
+    <Parameter name="customerPKey" type="TEXT" />
+    <Parameter name="jobDefinitionListTextComp" type="TEXT" />
+    <Parameter name="jobDefinitionListText" type="TEXT" />
+    <Parameter name="customerStreetComp" type="TEXT" />
+    <Parameter name="customerStreet" type="TEXT" />
+    <Parameter name="customerZIPComp" type="TEXT" />
+    <Parameter name="customerZIP" type="TEXT" />
+    <Parameter name="customerCityComp" type="TEXT" />
+    <Parameter name="customerCity" type="TEXT" />
+    <Parameter name="customerStateComp" type="TEXT" />
+    <Parameter name="customerState" type="TEXT" />
+    <Parameter name="validFromComp" type="TEXT" />
+    <Parameter name="validFrom" type="INTEGER" />
+    <Parameter name="validThruComp" type="TEXT" />
+    <Parameter name="validThru" type="INTEGER" />
+    <Parameter name="substitutedComp" type="TEXT" />
+    <Parameter name="substituted" type="TEXT" />
+  </Parameters>
+  <QuickSearchParameters>
+    <!-- MIGRATION: Pattern 13 — Description_#Language#__c → Description -->
+    <QuickSearchParameter name="AssessmentTaskDefinition.Description" />
+    <QuickSearchParameter name="Account.Name" />
+    <QuickSearchParameter name="customerAddress" />
+    <QuickSearchParameter name="promotionSlogan" />
+    <QuickSearchParameter name="promotionDateFrom" />
+    <QuickSearchParameter name="promotionDateThru" />
+  </QuickSearchParameters>
+  <ConditionalParameters>
+    <ConditionalParameter name="customerPKey">
+      <SimpleConditions>
+        <Condition leftSideValue="AssessmentTask.PartyReferenceRecordId" comparator="#customerPKeyComp#" rightSideType="Attribute" rightSideValue="'#customerPKey#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="jobDefinitionListText">
+      <SimpleConditions>
+        <!-- MIGRATION: Pattern 13 — Description_#Language#__c → Description -->
+        <Condition leftSideValue="AssessmentTaskDefinition.Description" comparator="#jobDefinitionListTextComp#" rightSideType="Attribute" rightSideValue="'#jobDefinitionListText#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="customerStreet">
+      <SimpleConditions>
+        <Condition leftSideValue="Account.ShippingStreet" comparator="#customerStreetComp#" rightSideType="Attribute" rightSideValue="'#customerStreet#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="customerZIP">
+      <SimpleConditions>
+        <Condition leftSideValue="Account.ShippingPostalCode" comparator="#customerZIPComp#" rightSideType="Attribute" rightSideValue="'#customerZIP#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="customerCity">
+      <SimpleConditions>
+        <Condition leftSideValue="Account.ShippingCity" comparator="#customerCityComp#" rightSideType="Attribute" rightSideValue="'#customerCity#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="customerState">
+      <SimpleConditions>
+        <Condition leftSideValue="Account.ShippingState" comparator="#customerStateComp#" rightSideType="Attribute" rightSideValue="'#customerState#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="validFrom">
+      <SimpleConditions>
+        <Condition leftSideValue="AssessmentTask.StartTime" leftSideType="DateTime" comparator="#validFromComp#" comparatorType="Date" rightSideValue="#validFrom#" rightSideType="Date" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="validThru">
+      <SimpleConditions>
+        <Condition leftSideValue="AssessmentTask.EndTime" leftSideType="DateTime" comparator="#validThruComp#" comparatorType="Date" rightSideValue="#validThru#" rightSideType="Date" />
+      </SimpleConditions>
+    </ConditionalParameter>
+    <ConditionalParameter name="substituted">
+      <SimpleConditions>
+        <Condition leftSideValue="substituted" comparator="#substitutedComp#" rightSideType="Attribute" rightSideValue="'#substituted#'" />
+      </SimpleConditions>
+    </ConditionalParameter>
+  </ConditionalParameters>
+</DataSource>

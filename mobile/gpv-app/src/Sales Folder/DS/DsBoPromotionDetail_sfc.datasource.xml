@@ -1,0 +1,24 @@
+<DataSource name="DsBoPromotionDetail" backendSystem="sfc" businessObjectClass="BoPromotionDetail" external="false" editableEntity="PresentationPage" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="PresentationPage" column="Id" />
+    <DerivedAttribute name="dateFrom" value="' '" />
+    <DerivedAttribute name="dateThru" value="' '" />
+    <!-- MIGRATION: entity Sell_Sheet__c → PresentationPage; sloganText Description_#Language#__c → Description -->
+    <Attribute name="sloganText" table="PresentationPage" column="Description" />
+    <DerivedAttribute name="groupText" value="' '" />
+    <!-- MIGRATION: annotationText Note__c → AdditionalInformation -->
+    <Attribute name="annotationText" table="PresentationPage" column="AdditionalInformation" />
+  </Attributes>
+  <Entities>
+    <Entity name="PresentationPage" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+  PresentationPage.Id = #pKey#
+  AND PresentationPage.UsageType = 'Retail'
+  AND PresentationPage.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

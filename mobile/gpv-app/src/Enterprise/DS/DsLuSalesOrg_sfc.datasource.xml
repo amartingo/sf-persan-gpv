@@ -1,0 +1,29 @@
+<!-- MIGRATION: Datasource migrated from managed package entity (Sales_Organization__c) to core Salesforce entity (InternalOrganizationUnit) -->
+<DataSource name="DsLuSalesOrg" backendSystem="sfc" businessObjectClass="LuSalesOrg" external="false" readOnly="true" editableEntity="InternalOrganizationUnit" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="InternalOrganizationUnit" column="Id" />
+    <Attribute name="zipCode" table="InternalOrganizationUnit" column="PostalCode" />
+    <Attribute name="city" table="InternalOrganizationUnit" column="City" />
+    <Attribute name="phone1" table="InternalOrganizationUnit" column="Phone" />
+    <Attribute name="fax1" table="InternalOrganizationUnit" column="Fax" />
+    <!-- MIGRATION: mapped from Description_#Language#__c - language concept deprecated -->
+    <Attribute name="text" table="InternalOrganizationUnit" column="Description" />
+    <!-- MIGRATION: street, houseNumber deprecated in core model -->
+    <DerivedAttribute name="street" value="''" />
+    <DerivedAttribute name="houseNumber" value="''" />
+    <!-- MIGRATION: taxJurisdictionCode not in MVP -->
+    <DerivedAttribute name="taxJurisdictionCode" value="''" />
+    <!-- MIGRATION: accountNumber, legalInformation, currency deprecated in core model -->
+    <DerivedAttribute name="accountNumber" value="''" />
+    <DerivedAttribute name="legalInformation" value="''" />
+    <DerivedAttribute name="currency" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="InternalOrganizationUnit" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+  InternalOrganizationUnit.Id = '#INTERNALORGUNITID#'
+    ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters />
+</DataSource>

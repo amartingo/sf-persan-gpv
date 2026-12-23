@@ -1,0 +1,97 @@
+<DataSource name="DsLoCallAttachments" backendSystem="sfc" editableEntity="SF_File" businessObjectClass="LoCallAttachments" external="false" distinct="false" readOnly="false" schemaVersion="2.0" linkedEntityAttributeName="clbMainPKey">
+  <Attributes>
+    <!-- M2C_TODO_PICTURE_TAGGING: the fieldset for this object needs to be updated to include the
+         attributes added by the Core migration (typeTag, areaTag, competitorTag, latitude, longitude,
+         assessmentTaskContentDocPKey, contentDocumentId) so they sync for offline use — create a work
+         item in the next sprint. -->
+    <Attribute name="pKey" table="SF_FileLink" column="Id" />
+    <Attribute name="clbMainPKey" table="SF_FileLink" column="ParentId" />
+    <DateTimeAttribute dateName="creationDate" timeName="creationTime" table="SF_File" column="CreatedDate" />
+    <Attribute name="fileName" table="SF_File" column="PathOnClient" />
+    <DerivedAttribute name="fileType" value="replace(SF_File.PathOnClient, rtrim(SF_File.PathOnClient, replace(SF_File.PathOnClient, '.', '')), '')" />
+    <Attribute name="fileSize" table="SF_File" column="ContentSize" />
+    <!-- MIGRATION: latitude migrated from SF_File.Geolocation__Latitude__s to AssessmentTaskContentDocument.GeolocationLatitude -->
+    <Attribute name="latitude" table="AssessmentTaskContentDocument" column="GeolocationLatitude" />
+    <!-- MIGRATION: longitude migrated from SF_File.Geolocation__Longitude__s to AssessmentTaskContentDocument.GeolocationLongitude -->
+    <Attribute name="longitude" table="AssessmentTaskContentDocument" column="GeolocationLongitude" />
+    <Attribute name="subjectTag" table="SF_File" column="Description" />
+    <!-- M2C_TODO_PICTURE_TAGGING: typeTag (AssessmentTaskContentDocument.MerchandisingSectCategory) ships in the 266 sync package version. 
+         Restore this attribute once that version is available. -->
+    <DerivedAttribute name="typeTag" value="' '" />
+    <!-- MIGRATION: areaTag migrated from SF_File.Area_Tag__c to AssessmentTaskContentDocument.ContentArea -->
+    <Attribute name="areaTag" table="AssessmentTaskContentDocument" column="ContentArea" />
+    <!-- MIGRATION: competitorTag migrated from SF_File.Competitor_Tag__c to AssessmentTaskContentDocument.IsCompetitorContent -->
+    <Attribute name="competitorTag" table="AssessmentTaskContentDocument" column="IsCompetitorContent" />
+    <Attribute name="assessmentTaskContentDocPKey" table="AssessmentTaskContentDocument" column="Id" />
+    <Attribute name="contentDocumentId" table="SF_File" column="ContentDocumentId" />
+    <Attribute name="attachmentBlobPKey" table="SF_File" column="Id" />
+    <DerivedAttribute name="attachmentText" value="''" />
+    <Attribute name="attachmentBlob" table="SF_File" column="VersionData" />
+    <!-- M2C_TODO_PICTURE_TAGGING: typeTag (AssessmentTaskContentDocument.MerchandisingSectCategory) ships in the 266 sync package version. 
+         Restore this attribute once that version is available. -->
+    <DerivedAttribute name="isTagged" value="CASE WHEN (TRIM(SF_File.Description) &lt;&gt; '' OR AssessmentTaskContentDocument.ContentArea &lt;&gt; ' ' OR AssessmentTaskContentDocument.IsCompetitorContent &lt;&gt; 0) THEN 1 ELSE 0 END" />
+    <DerivedAttribute name="locationDeviation" value="' '" />
+    <DerivedAttribute name="attachmentTextPKey" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="SF_File" alias="" idAttribute="Id" />
+    <Entity name="SF_FileLink" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="SF_File.Id" comparator="eq" rightSideType="Attribute" rightSideValue="SF_FileLink.FileId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: AssessmentTaskContentDocument added as new entity — LEFT OUTER join matching on
+         ContentDocumentId, or on the local file pKey when the picture hasn't yet synced and received
+         its real ContentDocumentId (see BeforeSaveAsync.bl.js, which seeds ContentDocumentId with the
+         local attachmentBlobPKey on insert). Neither match is scoped to the current call, so the join
+         additionally requires, via EXISTS, that the ATCD's own AssessmentTask belong to this call/visit
+         and org unit — without that guard, an ATCD whose match key happens to coincide with another
+         visit/store-check/org's record would match, and its pKey/tags could be read or mutated by this
+         call's save. A picture's AssessmentTask is parented two different ways depending on where it was
+         taken: visit-level pictures get a "PictureAudit" task whose own ParentId is the visit/call pKey
+         (SF_FileLink.ParentId); store-check (RVKPI) pictures use the RVKPI's own AssessmentTaskId instead,
+         since their SF_FileLink.ParentId is the RetailVisitKpi's Id, not the task's parent. -->
+    <Entity name="AssessmentTaskContentDocument" alias="">
+      <Join Type="left outer">
+        <ComplexJoin><![CDATA[
+          (SF_File.ContentDocumentId = AssessmentTaskContentDocument.ContentDocumentId
+          OR SF_File.Id = AssessmentTaskContentDocument.ContentDocumentId)
+          AND EXISTS (
+            SELECT 1 FROM AssessmentTask
+            WHERE AssessmentTask.Id = AssessmentTaskContentDocument.AssessmentTaskId
+            AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+            AND (
+              (AssessmentTask.ParentId = SF_FileLink.ParentId AND AssessmentTask.TaskType = 'PictureAudit')
+              OR EXISTS (
+                SELECT 1 FROM RetailVisitKpi rvk
+                WHERE rvk.Id = SF_FileLink.ParentId
+                AND rvk.AssessmentTaskId = AssessmentTask.Id
+              )
+            )
+          )
+        ]]></ComplexJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Visit_Job__c migrated to RetailVisitKpi; Visit_Job__c.Id stays Id, join key SF_FileLink.ParentId unchanged -->
+    <Entity name="RetailVisitKpi" alias="">
+      <Join Type="left outer">
+        <SimpleJoin>
+          <Condition leftSideValue="RetailVisitKpi.Id" comparator="eq" rightSideType="Attribute" rightSideValue="SF_FileLink.ParentId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+        (SF_FileLink.ParentId = #callPKey#
+        /* MIGRATION: Visit_Job__c.Visit__c migrated to RetailVisitKpi.VisitId */
+        OR (RetailVisitKpi.VisitId = #callPKey#
+        #callJobRestriction#))
+      ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="callPKey" type="TEXT" />
+    <Parameter name="callJobRestriction" treatAs="sqlSnippet" />
+  </Parameters>
+</DataSource>

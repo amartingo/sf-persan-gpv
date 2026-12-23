@@ -1,0 +1,35 @@
+<DataSource name="DsLoUsrNotification" backendSystem="sfc" businessObjectClass="LoUsrNotification" external="false" editableEntity="Task" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Task" column="Id" />
+    <DerivedAttribute name="priority" value="' '" />
+    <Attribute name="priorityCore" table="Task" column="Priority" />
+    <DerivedAttribute name="priorityImage" value="CASE Task.Priority WHEN 'High' THEN 'HighPriority' WHEN 'Low' THEN 'LowPriority' ELSE 'EmptyImage' END" />
+    <DerivedAttribute name="isReadImage" value="CASE Task.Status WHEN 'Completed' THEN 'EmptyImage' ELSE 'CheckMarkFalse' END" />
+    <DerivedAttribute name="isRead" value="CASE Task.Status WHEN 'Completed' THEN '1' ELSE '0' END" />
+    <Attribute name="subject" table="Task" column="Description" />
+    <Attribute name="category" table="Task" column="Subject" />
+    <Attribute name="dueDate" table="Task" column="ActivityDate" />
+    <DerivedAttribute name="priorityCardImage" value="'TaskPriority_' || CASE WHEN Task.Priority = 'High' THEN 'A' WHEN Task.Priority = 'Normal' THEN 'B' WHEN Task.Priority = 'Low' THEN 'Low' ELSE 'A' END" />
+  </Attributes>
+  <Entities>
+    <Entity name="Task" alias="" idAttribute="Id" />
+    <!-- MIGRATION: RecordType join removed — replaced by Task.Type = 'UserNotification' filter (Pattern 12) -->
+  </Entities>
+  <QueryCondition><![CDATA[
+  Task.Type = 'UserNotification'
+  AND Task.OwnerId = '#UserSfId#'
+  #cond#
+  ]]></QueryCondition>
+  <OrderCriteria>
+    <OrderCriterion entity="Task" attribute="ActivityDate" direction="DESC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="cond" treatAs="sqlSnippet" />
+    <Parameter name="status" type="TEXT" />
+  </Parameters>
+  <QuickSearchParameters>
+    <QuickSearchParameter name="Task.Subject" />
+    <QuickSearchParameter name="Task.ActivityDate" />
+  </QuickSearchParameters>
+  <ConditionalParameters />
+</DataSource>

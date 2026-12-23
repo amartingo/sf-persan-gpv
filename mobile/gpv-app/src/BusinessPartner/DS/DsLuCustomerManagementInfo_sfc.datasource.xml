@@ -1,0 +1,147 @@
+<DataSource name="DsLuCustomerManagementInfo" backendSystem="sfc" businessObjectClass="LuCustomerManagementInfo" external="true" distinct="true" readOnly="true" editableEntity="Account" schemaVersion="2.0">
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+       var referenceDate ="";
+       var referenceUserPKey ="";
+       var customerPKey ="";
+
+       if (Utils.isDefined(jsonQuery)){
+            var newParams = jsonQuery;
+            if (Utils.isOldParamsFormat(newParams)){
+                newParams = Utils.convertDsParamsOldToNew(newParams);
+            }
+        }
+        if (Utils.isDefined(newParams.referenceDate)){
+		   referenceDate = Utils.convertForDBParam(newParams.referenceDate,'DomDate');
+        }
+        if (Utils.isDefined(newParams.referenceUserPKey)){
+		   referenceUserPKey = Utils.convertForDBParam(newParams.referenceUserPKey,"DomPKey");
+        }
+        if (Utils.isDefined(newParams.customerPKey)){
+		   customerPKey = Utils.convertForDBParam(newParams.customerPKey,"DomPKey");
+        }
+
+        var sqlParams = {referenceDate,referenceUserPKey,customerPKey};
+
+        var sqlStmt = "SELECT DISTINCT Account.Id AS pKey,";
+        sqlStmt += "#referenceUserPKey# AS referenceUsrMainPKey, ";
+        // MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+        sqlStmt += "CASE WHEN AccountTeamMemberPeriod.Id IS NULL THEN '0' ELSE '1' END AS isManaged, ";
+
+        sqlStmt += "CASE WHEN Substituted.PKey IS NULL THEN '0' ELSE '1' END AS isSubstituted, ";
+        sqlStmt += "Substituted.subMainUsrMainPKey AS substitutedUsrMainPKey, Substituted.subMainUsrName AS substitutedUsrName, ";
+        sqlStmt += "CASE WHEN Substituted.PKey IS NOT NULL THEN Substituted.subBpaRelValidFrom ELSE #dateAsStringLocaltime('#MinDate#')# END AS substitutedFrom, ";
+        sqlStmt += "CASE WHEN Substituted.PKey IS NOT NULL THEN Substituted.subBpaRelValidThru ELSE #dateAsStringLocaltime('#MaxDate#')# END AS substitutedThru, ";
+        sqlStmt += "CASE WHEN Substituted.PKey IS NOT NULL THEN Substituted.PKey ELSE ' ' END AS substitutedSubMainPKey, ";
+        sqlStmt += "CASE WHEN (Substituted.subBpaRelValidFrom > #TodayAsDate# OR Substituted.subBpaRelValidThru < #TodayAsDate#) THEN '1' ELSE '0' END AS substitutedInLeadFollowUpTime, ";
+
+        sqlStmt += "CASE WHEN HasSubstitute.PKey IS NULL THEN '0' ELSE '1' END AS hasSubstitute, ";
+        sqlStmt += "HasSubstitute.subBpaRelUsrMainPKey AS hasSubstituteUsrMainPKey, HasSubstitute.subMainUsrName AS hasSubstituteUsrName, ";
+        sqlStmt += "CASE WHEN HasSubstitute.PKey IS NOT NULL THEN HasSubstitute.subBpaRelValidFrom ELSE #dateAsStringLocaltime('#MinDate#')# END AS hasSubstituteFrom, ";
+        sqlStmt += "CASE WHEN HasSubstitute.PKey IS NOT NULL THEN HasSubstitute.subBpaRelValidThru ELSE #dateAsStringLocaltime('#MaxDate#')# END AS hasSubstituteThru, ";
+        sqlStmt += "CASE WHEN HasSubstitute.PKey IS NOT NULL THEN HasSubstitute.PKey ELSE ' ' END AS hasSubstituteSubMainPKey, ";
+        sqlStmt += "CASE WHEN (HasSubstitute.subBpaRelValidFrom > #TodayAsDate# OR HasSubstitute.subBpaRelValidThru < #TodayAsDate#) THEN '1' ELSE '0' END AS hasSubstituteInLeadFollowUpTime, ";
+
+        sqlStmt += "CASE WHEN Substituted.subMainUsrName IS NOT NULL THEN Substituted.subMainUsrName ELSE HasSubstitute.subMainUsrName END AS combinedSubstitutedName, ";
+        sqlStmt += "CASE WHEN Substituted.subBpaRelUsrName IS NOT NULL THEN Substituted.subBpaRelUsrName ELSE HasSubstitute.subBpaRelUsrName END AS combinedSubstituteName, ";
+        // MIGRATION: Account_Manager__c.Valid_From__c → AccountTeamMemberPeriod.StartDate
+        // MIGRATION: Account_Manager__c.Valid_Thru__c → AccountTeamMemberPeriod.EndDate
+        // For an unmanaged customer the LEFT OUTER JOIN yields no AccountTeamMemberPeriod row, so the
+        // dates are NULL. Coalesce both to MinDate (mirrors the substitutedFrom/Thru pattern above) so
+        // the management relation reads as invalid downstream rather than as an unconstrained range.
+        sqlStmt += "CASE WHEN AccountTeamMemberPeriod.Id IS NOT NULL THEN AccountTeamMemberPeriod.StartDate ELSE #dateAsStringLocaltime('#MinDate#')# END AS managementRelationValidFrom, ";
+        sqlStmt += "CASE WHEN AccountTeamMemberPeriod.Id IS NOT NULL THEN AccountTeamMemberPeriod.EndDate ELSE #dateAsStringLocaltime('#MinDate#')# END AS managementRelationValidThru ";
+
+        sqlStmt += "FROM Account ";
+        // MIGRATION: Account_Manager__c → AccountTeamMemberPeriod; Account__c→AccountId, User__c→UserId, Valid_From__c→StartDate, Valid_Thru__c→EndDate
+        sqlStmt += "LEFT OUTER JOIN AccountTeamMemberPeriod ON AccountTeamMemberPeriod.AccountId = Account.Id ";
+        sqlStmt += "AND AccountTeamMemberPeriod.UserId = '#referenceUserPKey#' ";
+        sqlStmt += "AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=', #referenceDate#, 'Date')# ";
+        sqlStmt += "AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=', #referenceDate#, 'Date')# ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+        // Soft-delete guard in ON clause (preserves LEFT JOIN semantics; legacy _sf had no equivalent)
+        sqlStmt += "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+
+        sqlStmt += "LEFT OUTER JOIN ";
+
+                // MIGRATION: Substitution__c (SubMain/SubBpaRel) → AccountTeamMemberPeriod self-referential via SubstitutionId
+                // Substituted subquery: referenceUserPKey is the SUBSTITUTE (child SubBpaRel.UserId)
+                // SubMain = parent record (the substituted user); SubBpaRel = child record (the substitute user)
+                sqlStmt += "(SELECT SubMain.Id AS PKey, SubBpaRel.AccountId AS BpaMainPKey, SubMain.UserId AS subMainUsrMainPKey, ";
+                sqlStmt += "SubMainUser.Name AS subMainUsrName, ";
+                sqlStmt += "SubBpaRel.StartDate AS subBpaRelValidFrom, SubBpaRel.EndDate AS subBpaRelValidThru, ";
+                sqlStmt += "SubBpaRelUser.Name AS subBpaRelUsrName ";
+                sqlStmt += "FROM AccountTeamMemberPeriod AS SubBpaRel ";
+                sqlStmt += "INNER JOIN AccountTeamMemberPeriod AS SubMain ON SubBpaRel.SubstitutionId = SubMain.Id ";
+                sqlStmt += "INNER JOIN User AS SubMainUser ON SubMainUser.Id = SubMain.UserId ";
+                sqlStmt += "INNER JOIN User AS SubBpaRelUser ON SubBpaRel.UserId = SubBpaRelUser.Id ";
+                sqlStmt += "WHERE ";
+                // MIGRATION: Active__c = '1' removed (deprecated, no core equivalent)
+                // MIGRATION: Sales_Org__c = '#SalesOrg#' → InternalOrganizationUnitId = '#INTERNALORGUNITID#' (FW macro)
+                sqlStmt += "SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+                // MIGRATION: Lead_Time__c/Follow_Up_Time__c buffer arithmetic removed; direct date comparison
+                sqlStmt += "AND SubBpaRel.StartDate <= #referenceDate# ";
+                sqlStmt += "AND SubBpaRel.EndDate >= #referenceDate# ";
+                sqlStmt += "AND SubMain.StartDate <= #referenceDate# ";
+                sqlStmt += "AND SubMain.EndDate >= #referenceDate# ";
+                // MIGRATION: Added usage type filter
+                sqlStmt += "AND SubMain.UsageType = 'Trade' ";
+                sqlStmt += "AND SubBpaRel.UsageType = 'Trade' ";
+                // Soft-delete guards (legacy _sf relied on Active__c = '1', which was removed with no core equivalent)
+                sqlStmt += "AND SubMain.IsDeleted <> '1' ";
+                sqlStmt += "AND SubBpaRel.IsDeleted <> '1' ";
+                sqlStmt += "AND SubMainUser.IsDeleted <> '1' ";
+                sqlStmt += "AND SubBpaRelUser.IsDeleted <> '1' ";
+                if (!Utils.isEmptyString(newParams.referenceUserPKey)) {
+                    sqlStmt += "AND SubBpaRel.UserId = '#referenceUserPKey#' ";
+                }
+                sqlStmt += ") Substituted ";
+                sqlStmt += "ON Substituted.BpaMainPKey = Account.Id ";
+
+                sqlStmt += "LEFT OUTER JOIN ";
+
+                // HasSubstitute subquery: referenceUserPKey is the SUBSTITUTED USER (parent SubMain.UserId)
+                sqlStmt += "(SELECT SubMain.Id AS PKey, SubBpaRel.AccountId AS BpaMainPKey, SubBpaRel.UserId AS subBpaRelUsrMainPKey, ";
+                sqlStmt += "SubMainUser.Name AS subMainUsrName, ";
+                sqlStmt += "SubBpaRel.StartDate AS subBpaRelValidFrom, SubBpaRel.EndDate AS subBpaRelValidThru, ";
+                sqlStmt += "SubBpaRelUser.Name AS subBpaRelUsrName ";
+                sqlStmt += "FROM AccountTeamMemberPeriod AS SubBpaRel ";
+                sqlStmt += "INNER JOIN AccountTeamMemberPeriod AS SubMain ON SubBpaRel.SubstitutionId = SubMain.Id ";
+                sqlStmt += "INNER JOIN User AS SubMainUser ON SubMainUser.Id = SubMain.UserId ";
+                sqlStmt += "INNER JOIN User AS SubBpaRelUser ON SubBpaRelUser.Id = SubBpaRel.UserId ";
+                sqlStmt += "WHERE ";
+                sqlStmt += "SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+                sqlStmt += "AND SubBpaRel.StartDate <= #referenceDate# ";
+                sqlStmt += "AND SubBpaRel.EndDate >= #referenceDate# ";
+                sqlStmt += "AND SubMain.StartDate <= #referenceDate# ";
+                sqlStmt += "AND SubMain.EndDate >= #referenceDate# ";
+                // MIGRATION: Added usage type filter
+                sqlStmt += "AND SubMain.UsageType = 'Trade' ";
+                sqlStmt += "AND SubBpaRel.UsageType = 'Trade' ";
+                // Soft-delete guards (legacy _sf relied on Active__c = '1', which was removed with no core equivalent)
+                sqlStmt += "AND SubMain.IsDeleted <> '1' ";
+                sqlStmt += "AND SubBpaRel.IsDeleted <> '1' ";
+                sqlStmt += "AND SubMainUser.IsDeleted <> '1' ";
+                sqlStmt += "AND SubBpaRelUser.IsDeleted <> '1' ";
+                if (!Utils.isEmptyString(newParams.referenceUserPKey)) {
+                    sqlStmt += "AND SubMain.UserId = '#referenceUserPKey#' ";
+                }
+                sqlStmt += ") HasSubstitute ";
+                sqlStmt += "ON HasSubstitute.BpaMainPKey = Account.Id ";
+
+        sqlStmt += "WHERE Account.Id = '#customerPKey#' ";
+        // Soft-delete guard on the base Account (legacy _sf had no equivalent)
+        sqlStmt += "AND Account.IsDeleted <> '1' ";
+        sqlStmt += "AND ( (IsManaged='0' AND HasSubstitute = '0' AND IsSubstituted='0') OR ";
+        sqlStmt += "IsManaged = '1' OR (HasSubstitute='1' AND HasSubstituteFrom <= #referenceDate# AND HasSubstituteThru >= #referenceDate#) ";
+        sqlStmt += "OR (IsSubstituted='1' AND SubstitutedFrom <= #referenceDate# AND SubstitutedThru >= #referenceDate#)) ";
+
+	    return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+		]]></Load>
+  </Database>
+</DataSource>

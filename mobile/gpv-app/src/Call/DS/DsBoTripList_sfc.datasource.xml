@@ -1,0 +1,45 @@
+<DataSource name="DsBoTripList" backendSystem="sfc" businessObjectClass="BoTripList" external="false" editableEntity="Route" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Trip_List__c → Route -->
+    <Attribute name="pKey" table="Route" column="Id" />
+    <Attribute name="tripListName" table="Route" column="Name" />
+    <!-- MIGRATION: Type__c → Frequency -->
+    <Attribute name="metaType" table="Route" column="Frequency" />
+    <!-- MIGRATION: Valid_From__c → ValidFrom -->
+    <Attribute name="validFrom" table="Route" column="ValidFrom" />
+    <!-- MIGRATION: Valid_Thru__c → ValidTo -->
+    <Attribute name="validThru" table="Route" column="ValidTo" />
+    <!-- MIGRATION: Responsible__c → AssigneeId -->
+    <Attribute name="responsiblePKey" table="Route" column="AssigneeId" />
+    <!-- MIGRATION: Description_#Language#__c → Description (Pattern 13 — language variant collapsed) -->
+    <Attribute name="description" table="Route" column="Description" />
+    <!-- MIGRATION: Sales_Org__c → InternalOrganizationUnitId -->
+    <Attribute name="salesOrg" table="InternalOrganizationUnit" column="OrganizationCode" />
+    <Attribute name="internalOrgUnitId" table="Route" column="InternalOrganizationUnitId" />
+    <Attribute name="ownerPKey" table="Route" column="OwnerId" />
+    <Attribute name="usageType" table="Route" column="UsageType" />
+    <Attribute name="isTripList" table="Route" column="IsTripList" />
+  </Attributes>
+  <Entities>
+    <Entity name="Route" alias="" idAttribute="Id" />
+    <Entity name="InternalOrganizationUnit" alias="" idAttribute="Id" >
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="Route.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+       Route.Id = #pKey#
+       AND Route.IsDeleted <> '1'
+       AND Route.IsTripList = '1'
+       AND Route.UsageType = 'Retail'
+       AND Route.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+    ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

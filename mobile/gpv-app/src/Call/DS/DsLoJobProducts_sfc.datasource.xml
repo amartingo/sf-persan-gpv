@@ -1,0 +1,675 @@
+<Datasource name="DsLoJobProducts" objectClass="LoJobProducts" backendSystem="sfc" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+  jsonQuery = Utils.convertDsParamsOldToNew(jsonQuery);
+
+  var posId = "";
+  var clbMetaPKey = "";
+  var bpaMainPKey = "";
+  var validFrom = "";
+  var validThru = "";
+  var responsiblePKey = "";
+  var clbMainPKey = "";
+  var historicalProducts = "";
+  var posPKey = "";
+  var prdPOSContentPKey = "";
+  var isKubsch = "";
+  var considerModule = "";
+
+  if(Utils.isDefined(jsonQuery.posId)) {
+  posId = Utils.convertForDBParam(jsonQuery.posId);
+  }
+  if(Utils.isDefined(jsonQuery.bpaMainPKey)) {
+  bpaMainPKey = Utils.convertForDBParam(jsonQuery.bpaMainPKey, "DomPKey");
+  }
+  if(Utils.isDefined(jsonQuery.clbMetaPKey)) {
+  clbMetaPKey = Utils.convertForDBParam(jsonQuery.clbMetaPKey, "DomPKey");
+  }
+  if(Utils.isDefined(jsonQuery.validFrom)) {
+  validFrom = Utils.convertForDBParam(jsonQuery.validFrom, 'DomDate');
+  }
+  if(Utils.isDefined(jsonQuery.validThru)) {
+  validThru = Utils.convertForDBParam(jsonQuery.validThru, 'DomDate');
+  }
+  if(Utils.isDefined(jsonQuery.responsiblePKey)) {
+  responsiblePKey = Utils.convertForDBParam(jsonQuery.responsiblePKey, "DomPKey");
+  }
+  if(Utils.isDefined(jsonQuery.clbMainPKey)) {
+  clbMainPKey = Utils.convertForDBParam(jsonQuery.clbMainPKey, "DomPKey");
+  }
+  if(Utils.isDefined(jsonQuery.historicalProducts)) {
+  historicalProducts = Utils.convertForDBParam(jsonQuery.historicalProducts);
+  }
+  if(Utils.isDefined(jsonQuery.posPKey)) {
+  posPKey = Utils.convertForDBParam(jsonQuery.posPKey, "DomPKey");
+  }
+  if(Utils.isDefined(jsonQuery.isKubsch)) {
+  isKubsch = Utils.convertForDBParam(jsonQuery.isKubsch);
+  }
+  if(Utils.isDefined(jsonQuery.considerModule)) {
+  considerModule = jsonQuery.considerModule;
+  }
+
+  // Localized "Misc" label for products with no Brand (reuses existing ClbManualQuestionGroupName label, "Misc.")
+  var miscBrandText = Utils.convertForDBParam(Localization.resolve("ClbManualQuestionGroupName", "DomText"));
+
+  var sqlParams = {posId, bpaMainPKey, clbMetaPKey, validFrom, validThru, responsiblePKey, clbMainPKey, historicalProducts, posPKey, isKubsch, miscBrandText};
+
+  var sqlStmt = "";
+
+  // MIGRATION: PrdGroupText now derived from ProductCategory hierarchy (Brand = 2nd level from top, OR the leaf itself if it is already a root-level category)
+  // Recursive CTE walks ProductCategory.ParentCategoryId upward
+  sqlStmt += "WITH RECURSIVE ProductBrandHierarchy AS ( ";
+  sqlStmt += "  SELECT ";
+  sqlStmt += "    Product2.Id AS ProductId, ";
+  sqlStmt += "    ProductCategory.Id AS CategoryId, ";
+  sqlStmt += "    ProductCategory.ParentCategoryId, ";
+  sqlStmt += "    ProductCategory.Name AS CategoryName, ";
+  sqlStmt += "    0 AS Level ";
+  sqlStmt += "  FROM Product2 ";
+  sqlStmt += "  INNER JOIN ProductCategoryProduct ON ProductCategoryProduct.ProductId = Product2.Id ";
+  sqlStmt += "  INNER JOIN ProductCategory ON ProductCategory.Id = ProductCategoryProduct.ProductCategoryId ";
+  sqlStmt += "  INNER JOIN ProductCatalogQual ON ProductCatalogQual.ProductCatalogId = ProductCategory.CatalogId ";
+  sqlStmt += "    AND ProductCatalogQual.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "    AND #compareAsDate('ProductCatalogQual.EffectiveFromDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "    AND #compareAsDate('ProductCatalogQual.EffectiveToDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+  // Soft-deleted products/category links/categories/catalog qualifiers must not seed the hierarchy (mirrors DsLuProduct_sfc).
+  sqlStmt += "  WHERE Product2.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCategoryProduct.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCategory.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCatalogQual.IsDeleted <> '1' ";
+  sqlStmt += "  UNION ALL ";
+  sqlStmt += "  SELECT pbh.ProductId, parent.Id, parent.ParentCategoryId, parent.Name, pbh.Level + 1 ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  INNER JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+  // Soft-deleted ancestors must not be traversed.
+  sqlStmt += "    AND parent.IsDeleted <> '1' ";
+  // Depth guard: prevents runaway recursion if the catalog ever contains a self-referential or cyclic ParentCategoryId.
+  sqlStmt += "  WHERE pbh.Level < 20 ";
+  sqlStmt += "), ";
+  // Brand = the category whose parent is the catalog root (3+ level hierarchies),
+  // with a Level=0 fallback for the leaf-as-root case (product attached directly to a root-level category).
+  // The two branches are evaluated in order via COALESCE so root rows of deeper hierarchies cannot win over the brand row.
+  sqlStmt += "ProductBrand AS ( ";
+  sqlStmt += "  SELECT pbh.ProductId, ";
+  sqlStmt += "    COALESCE( ";
+  sqlStmt += "      MIN(CASE WHEN parent.Id IS NOT NULL ";
+  sqlStmt += "                AND (parent.ParentCategoryId IS NULL OR parent.ParentCategoryId = ' ' OR parent.ParentCategoryId = '') ";
+  sqlStmt += "               THEN pbh.CategoryName END), ";
+  sqlStmt += "      MIN(CASE WHEN pbh.Level = 0 ";
+  sqlStmt += "                AND (pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '') ";
+  sqlStmt += "               THEN pbh.CategoryName END) ";
+  sqlStmt += "    ) AS BrandName ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  LEFT JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+  sqlStmt += "  GROUP BY pbh.ProductId ";
+  sqlStmt += "), ";
+  // MIGRATION: Product2.Category__c deprecated; Core derives Category from the root ProductCategory (parent of Brand).
+  sqlStmt += "ProductRootCategory AS ( ";
+  sqlStmt += "  SELECT pbh.ProductId, MIN(pbh.CategoryName) AS RootName ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  WHERE pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '' ";
+  sqlStmt += "  GROUP BY pbh.ProductId ";
+  sqlStmt += ") ";
+
+  sqlStmt += "SELECT ";
+  sqlStmt += "products.ProductId AS prdMainPKey, ";
+  // MIGRATION: Pattern 13 — Short_Description_#Language#__c → Product2.ShortDescription
+  sqlStmt += "Product2.ShortDescription AS shortText, ";
+  // MIGRATION: Pattern 13 — Description_1_#Language#__c → Product2.Description
+  sqlStmt += "Product2.Description AS text1, ";
+  // MIGRATION: PrdGroupText now derived from ProductCategory hierarchy (Brand = 2nd level from top)
+  // Products with no Brand fall into a localized 'Misc' group. Sort sentinel uses CHAR(255) (byte 0xFF), which
+  // is not a legal UTF-8 lead byte — so no brand name in any language (English, Chinese, Japanese, Korean,
+  // Arabic, Hebrew, etc.) can outsort it under SQLite's default BINARY collation. This keeps the Misc bucket
+  // last on every locale. Plain 'zzz_misc' would fail for non-Latin scripts: Chinese/Japanese/Korean characters
+  // start at byte 0xE3+ in UTF-8, so they sort AFTER 'z' (0x7A) and would push the Misc bucket above real brands.
+  sqlStmt += "IFNULL(ProductBrand.BrandName, #miscBrandText#) AS prdGroupText, ";
+  sqlStmt += "IFNULL(ProductBrand.BrandName, CHAR(255) || '_misc') AS prdGroupId, ";
+  sqlStmt += "GROUP_CONCAT(products.jobdefinitionlistpkey, ',') AS jDLPKeys, ";
+  sqlStmt += "#posId# AS posId, ";
+  sqlStmt += "max(planned) AS planned, ";
+  sqlStmt += "'0' AS hasDiscrepance, ";
+  sqlStmt += "max(fromJobPrdRel) || max(fromListing) AS listedPlanned, ";
+  sqlStmt += "max(fromHistory) AS historical, ";
+  sqlStmt += "max(Presetting1) AS presetting1, ";
+  sqlStmt += "max(Presetting2) AS presetting2, ";
+  sqlStmt += "max(Presetting3) AS presetting3, ";
+  sqlStmt += "max(Presetting4) AS presetting4, ";
+  sqlStmt += "max(Presetting5) AS presetting5, ";
+  sqlStmt += "max(Presetting6) AS presetting6, ";
+  sqlStmt += "max(Presetting7) AS presetting7, ";
+  sqlStmt += "max(Presetting8) AS presetting8, ";
+  sqlStmt += "max(lastValue)  AS lastValue, ";
+  sqlStmt += "cast(max(dataWareHouseKey) as TEXT) AS dataWareHouseKey, ";
+  sqlStmt += "cast(max(manualProduct) as TEXT) AS manualProduct, ";
+  sqlStmt += "cast(max(surveysExist) as TEXT) AS surveysExist, ";
+  // MIGRATION: Product2.Competitive_Product__c -> Product2.IsCompetitiveProduct
+  sqlStmt += "cast(Product2.IsCompetitiveProduct as TEXT) AS foreignProduct, ";
+  // MIGRATION: Product2.Consumer_Goods_Product_Code__c -> Product2.ProductCode
+  sqlStmt += "Product2.ProductCode AS prdId, ";
+  // MIGRATION: Product2.GTIN__c -> Product2.GlobalTradeItemNumber
+  sqlStmt += "Product2.GlobalTradeItemNumber AS eAN, ";
+  // MIGRATION: Product2.Category__c deprecated; derived empty
+  sqlStmt += "'' AS category, ";
+  // MIGRATION: Core-only category text from root ProductCategory (parent of Brand); legacy ignores this column
+  sqlStmt += "IFNULL(ProductRootCategory.RootName, '') AS categoryText, ";
+  sqlStmt += "'0' AS svyFacings, ";
+  sqlStmt += "'0' AS svyPrice, ";
+  sqlStmt += "'Distributed' AS svyDistributed, ";
+  sqlStmt += "'0' AS svyPosFacings, ";
+  sqlStmt += "'Distributed' AS svyPosDistributed, ";
+  sqlStmt += "'0' AS svyPosPrice, ";
+  sqlStmt += "'0' AS surveysInitialized, ";
+  // MIGRATION: SF_File.Usage__c -> SF_File.Purpose
+  sqlStmt += "IFNULL(CASE SF_File.Purpose WHEN 'Icon' THEN SF_File.VersionData ELSE ' ' END, ' ') as mediaPath, ";
+  sqlStmt += "IFNULL(replace( SF_File.PathOnClient, rtrim(SF_File.PathOnClient,replace(SF_File.PathOnClient, '.', '')),''), ' ') as fileType ";
+  sqlStmt += "FROM ";
+  sqlStmt += "	( ";
+
+  /*#################
+    ###  BRANCH 1: PLANNED PRODUCTS (from AsmtTskDefProdt)  ###
+   #################*/
+
+  sqlStmt += "			SELECT ";
+  sqlStmt += "				ProductId, ";
+  sqlStmt += "				'1' as storeProduct, '0' as posProduct, ";
+  // MIGRATION: Job_Definition_List__c.Id -> AssessmentTaskDefinition.Id
+  sqlStmt += "				AsmtTskDefProdt.AssessmentTaskDefinitionId AS jobdefinitionlistpkey, ";
+  sqlStmt += "				'' AS fromListing, 'P' AS fromJobPrdRel,'1' AS planned, '0' AS fromHistory, ";
+  sqlStmt += "				0 AS presetting1, ";
+  sqlStmt += "				0 AS presetting2, ";
+  sqlStmt += "				0 AS presetting3, ";
+  sqlStmt += "				0 AS presetting4, ";
+  sqlStmt += "				0 AS presetting5, ";
+  sqlStmt += "				0 AS presetting6, ";
+  sqlStmt += "				0 AS presetting7, ";
+  sqlStmt += "				0 AS presetting8, ";
+  sqlStmt += "				' ' AS lastValue, ";
+  sqlStmt += "				' ' As dataWareHouseKey, ";
+  sqlStmt += "				'0' AS manualProduct, ";
+  sqlStmt += "				'0' AS surveysExist ";
+  // MIGRATION: Job_Definition_List_Product__c -> AsmtTskDefProdt
+  // MIGRATION: .Product__c -> .ProductId, .Job_Definition_List__c -> .AssessmentTaskDefinitionId, .Excluded__c -> .IsExcluded
+  sqlStmt += "				FROM AsmtTskDefProdt ";
+  sqlStmt += "				WHERE AsmtTskDefProdt.IsExcluded='0' ";
+  sqlStmt += "				AND AsmtTskDefProdt.AssessmentTaskDefinitionId  ";
+  sqlStmt += "				IN ( /* sub query AssessmentTaskDefinition pKeys (IOU-scoped) */ ";
+  // MIGRATION: Job_Definition_List__c -> AssessmentTaskDefinition
+  // MIGRATION: Job_Definition_List_Account__c -> AsmtTskDefAcct
+  // MIGRATION: Job_Definition_List_Account_Set__c -> AsmtTskDefActionableList
+  // MIGRATION: Account_Set_Account__c -> ActionableListMember
+  sqlStmt += "						SELECT AssessmentTaskDefinition.Id  ";
+  sqlStmt += "					    FROM AssessmentTaskDefinition  ";
+  sqlStmt += "					    LEFT OUTER JOIN AsmtTskDefAcct ON AssessmentTaskDefinition.Id = AsmtTskDefAcct.AssessmentTaskDefinitionId ";
+  sqlStmt += "                      LEFT OUTER JOIN AsmtTskDefActionableList ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId ";
+  sqlStmt += "                      LEFT OUTER JOIN ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = #bpaMainPKey# ";
+  // MIGRATION: Visit_Template__c -> VisitSpecId
+  // MIGRATION: Pattern 9 — Approval_State__c <> 'Canceled' replaced by ATD date window (today check)
+  // MIGRATION: Consider_Products__c -> ShouldIncludePlnPrdct, Active__c -> IsActive, Standard_Jobs__c -> IsStandardTask
+  sqlStmt += "						WHERE 1=1 AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+  sqlStmt += "						AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "						AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "						AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "						AND AssessmentTaskDefinition.ShouldIncludePlnPrdct='1' ";
+  sqlStmt += "						AND ((AssessmentTaskDefinition.IsStandardTask='1'  ";
+  sqlStmt += "						AND AssessmentTaskDefinition.IsActive = '1'   ";
+  // MIGRATION: Valid_From__c -> ValidFrom, Valid_Thru__c -> ValidTo (date range checks vs visit dates)
+  sqlStmt += "						AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "		          		AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' ,#validThru#, 'Date')# ";
+  sqlStmt += "						AND ( ";
+  // MIGRATION: AsmtTskDefAcct.Account__c -> .AccountId, .Excluded__c -> .IsExcluded
+  sqlStmt += "                            AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '0' AND AsmtTskDefAcct.IsDeleted = '0' ";
+  sqlStmt += "                            OR AsmtTskDefAcct.AccountId IS NULL AND AsmtTskDefActionableList.ActionableListId IS NULL ";
+  sqlStmt += "                            OR ActionableListMember.ReferenceRecordId = #bpaMainPKey# AND NOT IFNULL(AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '1' AND AsmtTskDefAcct.IsDeleted = '0', 0) ";
+  sqlStmt += "                           ) ";
+  sqlStmt += "						OR (AssessmentTaskDefinition.IsStandardTask='0' ";
+  sqlStmt += "						AND AssessmentTaskDefinition.IsActive = '1'   ";
+  // MIGRATION: Job_List__c -> AssessmentTask, .Manager__c -> .AssignedToId, .Visit__c -> .ParentId
+  // MIGRATION: .Job_Definition_List__c -> .AssessmentTaskDefinitionId, .Account__c -> .PartyReferenceRecordId
+  // MIGRATION: .Valid_From__c -> .StartTime, .Valid_Thru__c -> .EndTime
+  sqlStmt += "						AND EXISTS (SELECT Id  ";
+  sqlStmt += "							FROM AssessmentTask  ";
+  sqlStmt += "							WHERE AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id  ";
+  sqlStmt += "							AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "							AND AssessmentTask.AssignedToId = #responsiblePKey#  ";
+  sqlStmt += "						    AND #compareAsDate('AssessmentTask.StartTime', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "							AND #compareAsDate('AssessmentTask.EndTime', 'Date','>=' ,#validThru#, 'Date')# ";
+  sqlStmt += "							AND (AssessmentTask.ParentId = #clbMainPKey# OR AssessmentTask.ParentId = ' ')  ";
+  sqlStmt += "							AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey#))))) ";
+
+  /*#################
+    ###  BRANCH 2: LISTING PRODUCTS  ###
+   #################*/
+
+  sqlStmt += "		UNION ALL ";
+
+  sqlStmt += "			Select ";
+  sqlStmt += "				listingProducts.prdmainpkey, ";
+  sqlStmt += "				'1' as storeProduct, ";
+  sqlStmt += "				'0' as posProduct, ";
+  sqlStmt += "				relevantJobDefList.pKey AS jobdefinitionlistpkey, ";
+  sqlStmt += "				'L' AS fromListing, ";
+  sqlStmt += "				'' AS fromJobPrdRel, ";
+  sqlStmt += "				'0' AS planned, ";
+  sqlStmt += "				'0' AS fromHistory, ";
+  sqlStmt += "				listingProducts.presetting1 AS presetting1, ";
+  sqlStmt += "				listingProducts.presetting2 AS presetting2, ";
+  sqlStmt += "				listingProducts.presetting3 AS presetting3, ";
+  sqlStmt += "				listingProducts.presetting4 AS presetting4, ";
+  sqlStmt += "				listingProducts.presetting5 AS presetting5, ";
+  sqlStmt += "				listingProducts.presetting6 AS presetting6, ";
+  sqlStmt += "				listingProducts.presetting7 AS presetting7, ";
+  sqlStmt += "				listingProducts.presetting8 AS presetting8, ";
+  sqlStmt += "				' ' AS lastValue, ";
+  sqlStmt += "				' ' As dataWareHouseKey, ";
+  sqlStmt += "				'0' AS manualProduct, ";
+  sqlStmt += "				'0' AS surveysExist ";
+  sqlStmt += "		      FROM /* sub query AssessmentTaskDefinition pKeys */  ";
+  // MIGRATION: Job_Definition_List__c -> AssessmentTaskDefinition (same entity renames as Branch 1)
+  // MIGRATION: Pattern 9 — Approval_State__c removed; ValidFrom/ValidTo today check added
+  // MIGRATION: Consider_Listing__c -> ShouldIncludeAssortments
+  sqlStmt += "		        (SELECT ";
+  sqlStmt += "		           AssessmentTaskDefinition.Id as PKey, ";
+  sqlStmt += "		           AssessmentTaskDefinition.ShouldIncludePlnPrdct as ConsiderProducts, ";
+  sqlStmt += "		           AssessmentTaskDefinition.ShouldIncludeAssortments as ConsiderListing, ";
+
+  if(considerModule == "1"){
+    sqlStmt += "		           'None' as Listing, ";
+    sqlStmt += "		           'Hit' as ListingWithModules, ";
+  }
+  else {
+    sqlStmt += "		           'Hit' as Listing, ";
+    sqlStmt += "		           'None' as ListingWithModules, ";
+  }
+
+  sqlStmt += "		           AssessmentTaskDefinition.ShouldIncludeHistPrdct as ConsiderHistory, ";
+  sqlStmt += "		           AssessmentTaskDefinition.IsStandardTask AS standardJobs, ";
+  sqlStmt += "		           AssessmentTaskDefinition.AsmtTskDefTmplId ";
+  sqlStmt += "		         FROM ";
+  sqlStmt += "		           AssessmentTaskDefinition ";
+  sqlStmt += "		           LEFT OUTER JOIN AsmtTskDefAcct ON AssessmentTaskDefinition.Id = AsmtTskDefAcct.AssessmentTaskDefinitionId ";
+  sqlStmt += "                 LEFT OUTER JOIN AsmtTskDefActionableList ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId ";
+  sqlStmt += "                 LEFT OUTER JOIN ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = #bpaMainPKey# ";
+  sqlStmt += "		         WHERE 1 = 1 ";
+  sqlStmt += "		           AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+  sqlStmt += "		           AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "		           AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "		           AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "				   AND ( ";
+  sqlStmt += "                     (AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '0' AND AsmtTskDefAcct.IsDeleted = '0') ";
+  sqlStmt += "                     OR (AsmtTskDefAcct.AccountId IS NULL AND AsmtTskDefActionableList.ActionableListId IS NULL AND AssessmentTaskDefinition.ShouldIncludeSpecAcct = '0') ";
+  sqlStmt += "                     OR (ActionableListMember.ReferenceRecordId = #bpaMainPKey# AND NOT IFNULL(AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '1' AND AsmtTskDefAcct.IsDeleted = '0', 0)) ";
+  sqlStmt += "                     ) ";
+  sqlStmt += "		           AND (( AssessmentTaskDefinition.IsStandardTask = '1' ";
+  sqlStmt += "		           AND AssessmentTaskDefinition.IsActive = '1' ";
+  sqlStmt += "		           AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "				   AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' ,#validThru#, 'Date')# ";
+  sqlStmt += "				   OR ";
+  sqlStmt += "				   (AssessmentTaskDefinition.IsStandardTask ='0'  ";
+  sqlStmt += "				   AND AssessmentTaskDefinition.IsActive = '1'   ";
+  sqlStmt += "				   AND EXISTS (SELECT Id from AssessmentTask where (1=1) ";
+  sqlStmt += "				                 AND AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id  ";
+  sqlStmt += "				                 AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "				                 AND AssessmentTask.AssignedToId = #responsiblePKey# ";
+  sqlStmt += "						         AND #compareAsDate('AssessmentTask.StartTime', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "						         AND #compareAsDate('AssessmentTask.EndTime', 'Date','>=' ,#validThru#, 'Date')# ";
+  sqlStmt += "						         AND (AssessmentTask.ParentId = #clbMainPKey# OR AssessmentTask.ParentId = ' ') ";
+  sqlStmt += "						         AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# )";
+  sqlStmt += "				  )";
+  sqlStmt += "				)";
+  sqlStmt += "		    ))relevantJobDefList, ";
+
+  /*####################################
+   ###  Handling Duplicate Products  ###
+   #####################################*/
+
+  sqlStmt += "		        (SELECT  prdmainpkey, presetting1, presetting2, presetting3, ";
+  sqlStmt += "		           ' ' AS presetting4, ";
+  sqlStmt += "		           ' ' AS presetting5, ";
+  sqlStmt += "		           ' ' AS presetting6, ";
+  sqlStmt += "		           ' ' AS presetting7, ";
+  sqlStmt += "		           ' ' AS presetting8, ";
+  sqlStmt += "		           Listing, ListingWithModules ";
+  sqlStmt += "		        FROM ";
+
+    sqlStmt += "		        (SELECT ";
+    sqlStmt += "		           AssortmentProduct.ProductId as prdmainpkey, ";
+    // MIGRATION: AssortmentProduct.Distribution__c deprecated; derived 0
+    sqlStmt += "		           0 AS presetting3, ";
+    // MIGRATION: AssortmentProduct.Valid_From__c -> AssortmentProduct.StartDate
+    sqlStmt += "		           AssortmentProduct.StartDate AS validFrom, ";
+    // MIGRATION: AssortmentProduct.Valid_Thru__c -> AssortmentProduct.EndDate
+    sqlStmt += "		           AssortmentProduct.EndDate AS validThru, ";
+
+   if(considerModule == "1"){
+       // MIGRATION: Product_Listing_Module__c -> AssortmentProdtListMdl
+       // MIGRATION: .Facing__c -> .TargetFacing, .Price__c -> .TargetPrice
+       // MIGRATION: .Product_Assortment_Product__c (JOIN) -> .AssortmentProductId
+       // MIGRATION: Listing_Module__c dropped; replaced by AssortmentProdtListMdl.RetailListingModuleId
+       // MIGRATION: Listing_Classification__c -> AccountProductCategoryClsfn
+       // MIGRATION: LC.Account__c = pos.Account -> AccountProductCategoryClsfn.AccountId = #bpaMainPKey#, migrated on the AccountProductCategoryClsfn INNER JOIN ON clause below.
+       // MIGRATION: LC.Product_Category__c = P2.Category__c category gate RESTORED, migrated on the same ON clause as the "AND EXISTS ( ... ProductBrandHierarchy pbhGate ... )" ancestor-match sub-select below (Core has no Product2.Category__c; see the EXISTS comment for the root-vs-leaf hierarchy rationale).
+       // MIGRATION: LC.Listing_Module_Name__c join -> AccountProductCategoryClsfn.ClassificationId = AssortmentProdtListMdl.RetailListingModuleId
+       sqlStmt += "		           AssortmentProdtListMdl.TargetFacing AS presetting1, ";
+       sqlStmt += "		           AssortmentProdtListMdl.TargetPrice AS presetting2, ";
+       sqlStmt += "		           'None' as Listing, ";
+       sqlStmt += "		           'Hit' as ListingWithModules ";
+       // MIGRATION: Product_Assortment_Store__c -> StoreAssortment, .Assortment__c -> .AssortmentId
+       sqlStmt += "		        FROM ";
+       sqlStmt += "		           AssortmentProduct ";
+       sqlStmt += "		           INNER JOIN Assortment ON Assortment.Id = AssortmentProduct.AssortmentId ";
+       sqlStmt += "		           INNER JOIN StoreAssortment ON StoreAssortment.AssortmentId = Assortment.Id ";
+       sqlStmt += "		           INNER JOIN AssortmentProdtListMdl ON AssortmentProduct.Id = AssortmentProdtListMdl.AssortmentProductId ";
+       sqlStmt += "		           INNER JOIN AccountProductCategoryClsfn ON AccountProductCategoryClsfn.AccountId = #bpaMainPKey# AND AccountProductCategoryClsfn.ClassificationId = AssortmentProdtListMdl.RetailListingModuleId AND AccountProductCategoryClsfn.IsDeleted <> '1' AND AccountProductCategoryClsfn.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND AccountProductCategoryClsfn.UsageType = 'Retail' ";
+       // MIGRATION: restores MP category gate LC.Product_Category__c = P2.Category__c. Core has no Product2.Category__c; a product's "category" is the ROOT of its ProductCategory hierarchy (see ProductRootCategory CTE, line ~63), while AccountProductCategoryClsfn.ProductCategoryId is always that root. A product's leaf category (from ProductCategoryProduct) never equals the root directly, so we test hierarchy ancestry: the product passes the gate iff the account's classified (root) category appears anywhere in the product's category chain. The ProductBrandHierarchy CTE already materializes that full leaf->root chain per product, so reuse it. EXISTS (not a JOIN) keeps this from multiplying result rows when a product has multiple leaf chains. This continues the AccountProductCategoryClsfn ON clause above (module branch only; the shared WHERE cannot reference APCC).
+       sqlStmt += "		           AND EXISTS ( SELECT 1 FROM ProductBrandHierarchy pbhGate WHERE pbhGate.ProductId = AssortmentProduct.ProductId AND pbhGate.CategoryId = AccountProductCategoryClsfn.ProductCategoryId ) ";
+       // MIGRATION: Product2.Sales_Org__c inner filter dropped — org scoping done via outer ProductInternalOrgUnit JOIN
+    }
+    else{
+       // MIGRATION: Product_Assortment_Store__c -> StoreAssortment, .Assortment__c -> .AssortmentId
+       // MIGRATION: AssortmentProduct.Facings__c -> .TargetFacing, .Price_Survey__c -> .TargetPrice
+       sqlStmt += "		           AssortmentProduct.TargetFacing AS presetting1, ";
+       sqlStmt += "		           AssortmentProduct.TargetPrice AS presetting2, ";
+       sqlStmt += "		           'Hit' as Listing, ";
+       sqlStmt += "		           'None' as ListingWithModules ";
+       sqlStmt += "		        FROM ";
+       sqlStmt += "		           AssortmentProduct ";
+       sqlStmt += "		           INNER JOIN Assortment ON Assortment.Id = AssortmentProduct.AssortmentId ";
+       sqlStmt += "		           INNER JOIN StoreAssortment ON StoreAssortment.AssortmentId = Assortment.Id ";
+    }
+
+  sqlStmt += "		            WHERE ";
+  sqlStmt += "		           		StoreAssortment.AccountId = #bpaMainPKey# ";
+  // MIGRATION: Call listing supports only authorization lists, not Customer Selling Assortments or Order Specs.
+  // Store assignment validity must include the visit reference date.
+  sqlStmt += "                    AND #compareAsDate('StoreAssortment.StartDate', 'Date', '<=', #validFrom#, 'Date')# ";
+  sqlStmt += "                    AND #compareAsDate('StoreAssortment.EndDate', 'Date', '>=', #validThru#, 'Date')# ";
+  // MIGRATION: Assortment.Type = 'AuthorizationList' filter disambiguates from history chain (Type = 'VisitSpecification')
+  sqlStmt += "		           		AND Assortment.Type = 'AuthorizationList' ";
+  // MIGRATION: AssortmentProduct.Active__c deprecated — dropped
+  // Soft-deleted leaves/parents must not surface on the next read (mirrors DsLoBpaHistSurveyProduct).
+  sqlStmt += "		           		AND AssortmentProduct.IsDeleted <> '1' ";
+  sqlStmt += "		           		AND Assortment.IsDeleted        <> '1' ";
+  sqlStmt += "		           		AND StoreAssortment.IsDeleted   <> '1' ";
+
+  sqlStmt += "		        	ORDER BY AssortmentProduct.Id ASC ) ";
+  sqlStmt += "		            GROUP BY prdmainpkey ";
+  sqlStmt += "		           	HAVING MAX (validThru || 9999999999 - validFrom) ";
+
+  sqlStmt += "		    )listingProducts ";
+  sqlStmt += "		    WHERE (1=1) ";
+  sqlStmt += "		      AND relevantJobDefList.ConsiderListing = '1' ";
+
+  /*#############################
+    ###  BRANCH 3: HISTORICAL PRODUCTS  ###
+    ### Historic_Product__c -> AssortmentProduct + Assortment + StoreAssortment chain
+    ### Note: Assortment.Type = 'VisitSpecification' filter applied to disambiguate from listing chain (BRANCH 2 uses 'AuthorizationList')
+    ### Note: StoreAssortment.AccountId used (not RetailStoreId) per SSOT mapping for Historic_Product__c.Account__c
+    ### Note: No date filter on AssortmentProduct — historical = ever listed, not currently valid
+   #############################*/
+
+  sqlStmt += "		UNION ALL  ";
+
+  sqlStmt += "			SELECT DISTINCT ";
+  sqlStmt += "				AssortmentProduct.ProductId, ";
+  sqlStmt += "				'1' as storeProduct, '1' as posProduct, ";
+  sqlStmt += "				relevantJobDefList.Id AS jobdefinitionlistpkey, ";
+  sqlStmt += "				'' AS fromListing,'' AS fromJobPrdRel, '0' AS planned, '1' AS fromHistory, ";
+  sqlStmt += "				0 AS presetting1,0 AS presetting2, ";
+  sqlStmt += "				0 AS presetting3,0 AS presetting4, ";
+  sqlStmt += "				0 AS presetting5,0 AS presetting6, ";
+  sqlStmt += "				0 AS presetting7,0 AS presetting8, ";
+  sqlStmt += "				' ' AS lastValue, ";
+  sqlStmt += "				' ' As dataWareHouseKey, ";
+  sqlStmt += "				'0' AS manualProduct, ";
+  sqlStmt += "				'0' AS surveysExist ";
+  sqlStmt += "			FROM AssortmentProduct ";
+  sqlStmt += "				INNER JOIN Assortment ON Assortment.Id = AssortmentProduct.AssortmentId ";
+  sqlStmt += "				INNER JOIN StoreAssortment ON StoreAssortment.AssortmentId = Assortment.Id, ";
+  sqlStmt += "				( ";
+  // MIGRATION: Job_Definition_List__c -> AssessmentTaskDefinition (same entity renames as Branch 1)
+  // MIGRATION: ShouldIncludeHistPrdct replaces Consider_History__c
+  sqlStmt += "					SELECT ";
+  sqlStmt += "					AssessmentTaskDefinition.Id ";
+  sqlStmt += "					FROM AssessmentTaskDefinition  ";
+  sqlStmt += "					LEFT OUTER JOIN AsmtTskDefAcct ON AssessmentTaskDefinition.Id = AsmtTskDefAcct.AssessmentTaskDefinitionId ";
+  sqlStmt += "					LEFT OUTER JOIN AsmtTskDefActionableList ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId ";
+  sqlStmt += "					LEFT OUTER JOIN ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = #bpaMainPKey# ";
+  sqlStmt += "					WHERE (1=1) ";
+  sqlStmt += "					AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+  sqlStmt += "					AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "					AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "					AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+  // AssessmentTaskDefinition.ShouldIncludeHistPrdct is stored as '0'/'1' boolean (unlike VisitSpec.ShouldIncludeHistPrdct, which is the 'No'|'SameVisitSpec'|'All' picklist).
+  sqlStmt += "					AND AssessmentTaskDefinition.ShouldIncludeHistPrdct = '1' ";
+  // Account scope: legacy MP historic branch never gated by ShouldIncludeSpecAcct — an ATD with no account/list link applied to all accounts. Core preserves that semantic by omitting the SpecAcct gate here.
+  sqlStmt += "					AND ( ";
+  sqlStmt += "					      (AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '0' AND AsmtTskDefAcct.IsDeleted = '0') ";
+  sqlStmt += "					      OR (AsmtTskDefAcct.AccountId IS NULL AND AsmtTskDefActionableList.ActionableListId IS NULL) ";
+  sqlStmt += "					      OR (ActionableListMember.ReferenceRecordId = #bpaMainPKey# AND NOT IFNULL(AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '1' AND AsmtTskDefAcct.IsDeleted = '0', 0)) ";
+  sqlStmt += "					    ) ";
+  sqlStmt += "					AND  (( AssessmentTaskDefinition.IsStandardTask='1' AND AssessmentTaskDefinition.IsActive = '1'  ";
+  sqlStmt += "					AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "					AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' ,#validThru#, 'Date')#) OR (AssessmentTaskDefinition.IsStandardTask='0'  ";
+  sqlStmt += "					AND AssessmentTaskDefinition.IsActive = '1'   ";
+  sqlStmt += "					AND EXISTS ( ";
+  sqlStmt += "						SELECT Id from AssessmentTask ";
+  sqlStmt += "						WHERE AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id  ";
+  sqlStmt += "						AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "						AND AssessmentTask.AssignedToId = #responsiblePKey#  ";
+  sqlStmt += "						AND #compareAsDate('AssessmentTask.StartTime', 'Date','<=' ,#validFrom#, 'Date')# ";
+  sqlStmt += "						AND #compareAsDate('AssessmentTask.EndTime', 'Date','>=' ,#validThru#, 'Date')# ";
+  sqlStmt += "						AND (AssessmentTask.ParentId = #clbMainPKey# OR AssessmentTask.ParentId = ' ')  ";
+  sqlStmt += "						AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# )";
+  sqlStmt += "					)) ";
+  sqlStmt += "				) relevantJobDefList ";
+  // MIGRATION: Historic_Product__c.Account__c -> StoreAssortment.AccountId (per SSOT mapping)
+  // MIGRATION: Historic_Product__c.Visit_Template__c -> Assortment.VisitSpecId (per SSOT mapping)
+  sqlStmt += "			WHERE ";
+  sqlStmt += "				StoreAssortment.AccountId = #bpaMainPKey# ";
+  // MIGRATION: Assortment.Type = 'VisitSpecification' filter disambiguates from listing chain (Type = 'AuthorizationList')
+  sqlStmt += "				AND Assortment.Type = 'VisitSpecification' ";
+  // Soft-deleted leaves/parents must not surface on the next read (mirrors DsLoBpaHistSurveyProduct).
+  sqlStmt += "				AND AssortmentProduct.IsDeleted <> '1' ";
+  sqlStmt += "				AND Assortment.IsDeleted        <> '1' ";
+  sqlStmt += "				AND StoreAssortment.IsDeleted   <> '1' ";
+  sqlStmt += "				AND #historicalProducts# <> 'No'  ";
+  sqlStmt += "				AND (#historicalProducts# <> 'SameMeta' OR Assortment.VisitSpecId = #clbMetaPKey#)  ";
+
+  /*##########################################################
+    ###  BRANCH 4: MANUALLY ADDED PRODUCTS (from existing RetailVisitKpi)  ###
+   ##########################################################*/
+
+  sqlStmt += "		UNION ALL ";
+
+  sqlStmt += "			SELECT DISTINCT ";
+  // MIGRATION: Visit_Job__c.Product__c -> RetailVisitKpi.ProductId
+  sqlStmt += "		 	RetailVisitKpi.ProductId, ";
+  sqlStmt += "			'1' as storeProduct, '1' as posProduct, ";
+  sqlStmt += "			' ' AS jobdefinitionlistpkey, ";
+  sqlStmt += "			'' AS fromListing,'' AS fromJobPrdRel, '0' AS planned,'0' AS fromHistory, ";
+  sqlStmt += "			0 AS presetting1,0 AS presetting2, ";
+  sqlStmt += "			0 AS presetting3,0 AS presetting4, ";
+  sqlStmt += "			0 AS presetting5,0 AS presetting6, ";
+  sqlStmt += "			0 AS presetting7,0 AS presetting8, ";
+  // MIGRATION: Visit_Job__c.Last_Value__c deprecated; derived empty
+  sqlStmt += "			' ' As lastValue , ";
+  sqlStmt += "			' ' As dataWareHouseKey , ";
+  // MIGRATION: Visit_Job__c.Manually__c -> ResponseType CASE
+  sqlStmt += "			CASE WHEN RetailVisitKpi.ResponseType = 'Manual' THEN '1' ELSE '0' END AS manualProduct, ";
+  sqlStmt += "			'1' AS surveysExist ";
+  // MIGRATION: Visit_Job__c -> RetailVisitKpi, .Visit__c -> .VisitId, .Product__c -> .ProductId
+  // MIGRATION: Job_Definition_Template__c join dropped (not used in this branch's SELECT)
+  sqlStmt += "			FROM RetailVisitKpi  ";
+  sqlStmt += "			WHERE ";
+  sqlStmt += "			RetailVisitKpi.VisitId = #clbMainPKey# ";
+  sqlStmt += "			AND RetailVisitKpi.ProductId <> ' ' ";
+  sqlStmt += "			AND RetailVisitKpi.IsDeleted <> '1' ";
+
+  // MIGRATION: Outer join: products.Product__c -> products.ProductId; Product2.Sales_Org__c = '#SalesOrg#' -> Pattern 2 via ProductInternalOrgUnit
+  // MIGRATION: PrdGroupText now derived from ProductCategory hierarchy (Brand = 2nd level from top)
+  sqlStmt += "	) products ";
+  sqlStmt += "	LEFT JOIN Product2 ON products.ProductId = Product2.Id ";
+  sqlStmt += "	INNER JOIN ProductInternalOrgUnit ON ProductInternalOrgUnit.ProductId = Product2.Id AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "	LEFT JOIN ProductBrand ON ProductBrand.ProductId = products.ProductId ";
+  sqlStmt += "	LEFT JOIN ProductRootCategory ON ProductRootCategory.ProductId = products.ProductId ";
+  sqlStmt += "	LEFT OUTER JOIN (SF_FileLink ";
+  sqlStmt += "	INNER JOIN SF_File ON SF_FileLink.FileId = SF_File.Id  ";
+  // MIGRATION: SF_File.Usage__c -> SF_File.Purpose
+  sqlStmt += "  AND SF_File.Purpose = 'Icon' ";
+  sqlStmt += "  AND SF_File.IsDeleted <> '1' ";
+  sqlStmt += "  AND SF_FileLink.IsDeleted <> '1') ON SF_FileLink.ParentId = products.ProductId ";
+  sqlStmt += "WHERE (1=1) ";
+
+  // MIGRATION: Product2.Field_Valid_From__c -> ProductInternalOrgUnit.FieldSalesStartDate
+  // MIGRATION: Product2.Field_Valid_Thru__c -> ProductInternalOrgUnit.FieldSalesEndDate
+  sqlStmt += "	AND #compareAsDate('ProductInternalOrgUnit.FieldSalesStartDate', 'Date','<=' ,#validFrom#, 'Date')#";
+  sqlStmt += "	AND #compareAsDate('ProductInternalOrgUnit.FieldSalesEndDate', 'Date','>=' ,#validThru#, 'Date')# ";
+
+  // MIGRATION: Product2.State__c = '4' -> ProductInternalOrgUnit.LifecyclePhase = 'Active'
+  sqlStmt += "	AND ProductInternalOrgUnit.LifecyclePhase = 'Active' ";
+
+  sqlStmt += "GROUP BY products.ProductId ";
+  sqlStmt += "HAVING #posPKey# = #bpaMainPKey# OR #isKubsch# ='1' OR (MAX(products.storeProduct)='1') ";
+
+   return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+            ]]></Load>
+    <Update><![CDATA[
+            ]]></Update>
+    <Custom>
+      <JobProductsExisting><![CDATA[
+
+ var clbMainPKey = "";
+
+ if(Utils.isDefined(jsonParams.clbMainPKey)) {
+     clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, "DomPKey");
+ }
+
+ // Localized "Misc" label for products with no Brand (reuses existing ClbManualQuestionGroupName label, "Misc.")
+ var miscBrandText = Utils.convertForDBParam(Localization.resolve("ClbManualQuestionGroupName", "DomText"));
+
+ var sqlParams = {clbMainPKey, miscBrandText};
+
+ var sqlStmt ="";
+
+ // MIGRATION: PrdGroupText now derived from ProductCategory hierarchy (Brand = 2nd level from top, OR the leaf itself if it is already a root-level category)
+ sqlStmt+= "WITH RECURSIVE ProductBrandHierarchy AS ( ";
+ sqlStmt+= "  SELECT ";
+ sqlStmt+= "    Product2.Id AS ProductId, ";
+ sqlStmt+= "    ProductCategory.Id AS CategoryId, ";
+ sqlStmt+= "    ProductCategory.ParentCategoryId, ";
+ sqlStmt+= "    ProductCategory.Name AS CategoryName, ";
+ sqlStmt+= "    0 AS Level ";
+ sqlStmt+= "  FROM Product2 ";
+ sqlStmt+= "  INNER JOIN ProductCategoryProduct ON ProductCategoryProduct.ProductId = Product2.Id ";
+ sqlStmt+= "  INNER JOIN ProductCategory ON ProductCategory.Id = ProductCategoryProduct.ProductCategoryId ";
+ sqlStmt+= "  INNER JOIN ProductCatalogQual ON ProductCatalogQual.ProductCatalogId = ProductCategory.CatalogId ";
+ sqlStmt+= "    AND ProductCatalogQual.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+ sqlStmt+= "    AND #compareAsDate('ProductCatalogQual.EffectiveFromDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+ sqlStmt+= "    AND #compareAsDate('ProductCatalogQual.EffectiveToDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+ // Soft-deleted products/category links/categories/catalog qualifiers must not seed the hierarchy (mirrors DsLuProduct_sfc).
+ sqlStmt+= "  WHERE Product2.IsDeleted <> '1' ";
+ sqlStmt+= "    AND ProductCategoryProduct.IsDeleted <> '1' ";
+ sqlStmt+= "    AND ProductCategory.IsDeleted <> '1' ";
+ sqlStmt+= "    AND ProductCatalogQual.IsDeleted <> '1' ";
+ sqlStmt+= "  UNION ALL ";
+ sqlStmt+= "  SELECT pbh.ProductId, parent.Id, parent.ParentCategoryId, parent.Name, pbh.Level + 1 ";
+ sqlStmt+= "  FROM ProductBrandHierarchy pbh ";
+ sqlStmt+= "  INNER JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+ // Soft-deleted ancestors must not be traversed.
+ sqlStmt+= "    AND parent.IsDeleted <> '1' ";
+ // Depth guard: prevents runaway recursion if the catalog ever contains a self-referential or cyclic ParentCategoryId.
+ sqlStmt+= "  WHERE pbh.Level < 20 ";
+ sqlStmt+= "), ";
+ // Brand = the category whose parent is the catalog root (3+ level hierarchies),
+ // with a Level=0 fallback for the leaf-as-root case (product attached directly to a root-level category).
+ // The two branches are evaluated in order via COALESCE so root rows of deeper hierarchies cannot win over the brand row.
+ sqlStmt+= "ProductBrand AS ( ";
+ sqlStmt+= "  SELECT pbh.ProductId, ";
+ sqlStmt+= "    COALESCE( ";
+ sqlStmt+= "      MIN(CASE WHEN parent.Id IS NOT NULL ";
+ sqlStmt+= "                AND (parent.ParentCategoryId IS NULL OR parent.ParentCategoryId = ' ' OR parent.ParentCategoryId = '') ";
+ sqlStmt+= "               THEN pbh.CategoryName END), ";
+ sqlStmt+= "      MIN(CASE WHEN pbh.Level = 0 ";
+ sqlStmt+= "                AND (pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '') ";
+ sqlStmt+= "               THEN pbh.CategoryName END) ";
+ sqlStmt+= "    ) AS BrandName ";
+ sqlStmt+= "  FROM ProductBrandHierarchy pbh ";
+ sqlStmt+= "  LEFT JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+ sqlStmt+= "  GROUP BY pbh.ProductId ";
+ sqlStmt+= "), ";
+ // MIGRATION: Product2.Category__c deprecated; Core derives Category from the root ProductCategory (parent of Brand).
+ sqlStmt+= "ProductRootCategory AS ( ";
+ sqlStmt+= "  SELECT pbh.ProductId, MIN(pbh.CategoryName) AS RootName ";
+ sqlStmt+= "  FROM ProductBrandHierarchy pbh ";
+ sqlStmt+= "  WHERE pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '' ";
+ sqlStmt+= "  GROUP BY pbh.ProductId ";
+ sqlStmt+= ") ";
+
+ // MIGRATION: Visit_Job__c -> RetailVisitKpi
+ // MIGRATION: .Product__c = Product2.Id -> .ProductId = Product2.Id
+ sqlStmt+= "SELECT Product2.Id AS prdMainPKey ";
+ // MIGRATION: Pattern 13 — Short_Description_#Language#__c → Product2.ShortDescription
+ sqlStmt+= "	,Product2.ShortDescription AS shortText ";
+ // MIGRATION: Pattern 13 — Description_1_#Language#__c → Product2.Description
+ sqlStmt+= "	,Product2.Description AS text1 ";
+ // MIGRATION: PrdGroupText now derived from ProductCategory hierarchy (Brand = 2nd level from top).
+ // Products with no Brand fall into a localized 'Misc' group. Sort sentinel uses CHAR(255) (byte 0xFF), which
+ // is not a legal UTF-8 lead byte — so no brand name in any language (English, Chinese, Japanese, Korean,
+ // Arabic, Hebrew, etc.) can outsort it under SQLite's default BINARY collation. This keeps the Misc bucket
+ // last on every locale. Plain 'zzz_misc' would fail for non-Latin scripts: Chinese/Japanese/Korean characters
+ // start at byte 0xE3+ in UTF-8, so they sort AFTER 'z' (0x7A) and would push the Misc bucket above real brands.
+ sqlStmt+= "    ,IFNULL(ProductBrand.BrandName, #miscBrandText#) AS prdGroupText ";
+ sqlStmt+= "	,IFNULL(ProductBrand.BrandName, CHAR(255) || '_misc') AS prdGroupId ";
+ // MIGRATION: Product2.GTIN__c -> Product2.GlobalTradeItemNumber
+ sqlStmt+= "	,Product2.GlobalTradeItemNumber AS eAN ";
+ // MIGRATION: Product2.Category__c deprecated; derived empty
+ sqlStmt+= "	,'' AS category ";
+ // MIGRATION: Core-only category text from root ProductCategory (parent of Brand); legacy ignores this column
+ sqlStmt+= "	,IFNULL(ProductRootCategory.RootName, '') AS categoryText ";
+ // MIGRATION: Product2.Consumer_Goods_Product_Code__c -> Product2.ProductCode
+ sqlStmt+= "	,Product2.ProductCode AS prdId ";
+ sqlStmt+= " 	,'1' AS planned ";
+ sqlStmt+= "	,max('P') || max(' ') AS listedPlanned ";
+ // MIGRATION: Visit_Job__c.Last_Value__c deprecated; derived empty
+ sqlStmt+= "	,' ' AS lastValue ";
+ // MIGRATION: Job_Definition_Template__c.Primary_Survey_Policy__c -> AssessmentIndicatorDefinition.AssessmentKpi (Pattern 8)
+ sqlStmt+= "	,AssessmentIndicatorDefinition.AssessmentKpi As dataWareHouseKey ";
+ sqlStmt+= "	,'0' AS historical ";
+ sqlStmt+= "	,'0' AS manualProduct ";
+ // MIGRATION: Visit_Job__c.POS__c -> RetailVisitKpi.InStoreLocationId
+ // M2C_TODO_INSTORELOCATION_REPLACE --> (Revisit in R266 when new POS table is available)
+ sqlStmt+= "	,' ' AS posId ";
+ sqlStmt+= "	,'0' AS surveysInitialized ";
+ sqlStmt+= "	,IFNULL(MAX(CASE SF_File.Purpose WHEN 'Icon' THEN SF_File.VersionData ELSE ' ' END), ' ') AS mediaPath ";
+ sqlStmt+= "	,IFNULL(MAX(replace(SF_File.PathOnClient, rtrim(SF_File.PathOnClient, replace(SF_File.PathOnClient, '.', '')), '')), ' ') AS fileType ";
+ // MIGRATION: FROM Visit_Job__c -> RetailVisitKpi
+ // MIGRATION: JOIN Job_Definition_Template__c -> LEFT JOIN AssessmentIndicatorDefinition via AssessmentIndDefinitionId
+ // MIGRATION: PrdGroupText alias join dropped
+ // MIGRATION: Product2.Sales_Org__c = '#SalesOrg#' -> INNER JOIN ProductInternalOrgUnit (Pattern 2)
+ sqlStmt+= "FROM Product2 ";
+ sqlStmt+= "	LEFT JOIN ProductBrand ON ProductBrand.ProductId = Product2.Id ";
+ sqlStmt+= "	LEFT JOIN ProductRootCategory ON ProductRootCategory.ProductId = Product2.Id ";
+ sqlStmt+= "	,RetailVisitKpi ";
+ // Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+ sqlStmt+= "	LEFT JOIN AssessmentIndicatorDefinition ON AssessmentIndicatorDefinition.Id = RetailVisitKpi.AssessmentIndDefinitionId AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+ sqlStmt+= "	LEFT OUTER JOIN (SF_FileLink ";
+ sqlStmt+= "		INNER JOIN SF_File ON SF_FileLink.FileId = SF_File.Id ";
+ sqlStmt+= "			AND SF_File.Purpose = 'Icon' ";
+ sqlStmt+= "			AND SF_File.IsDeleted <> '1' ";
+ sqlStmt+= "		AND SF_FileLink.IsDeleted <> '1') ON SF_FileLink.ParentId = Product2.Id ";
+ sqlStmt+= "WHERE RetailVisitKpi.ProductId = Product2.Id ";
+ sqlStmt+= "AND RetailVisitKpi.VisitId = #clbMainPKey# ";
+ sqlStmt+= "AND RetailVisitKpi.IsDeleted <> '1' ";
+ // MIGRATION: Pattern 2 — ProductInternalOrgUnit scoping replaces Product2.Sales_Org__c = '#SalesOrg#'
+ sqlStmt+= "AND EXISTS (SELECT 1 FROM ProductInternalOrgUnit WHERE ProductInternalOrgUnit.ProductId = Product2.Id AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#') ";
+ // MIGRATION: GROUP BY Visit_Job__c.Product__c -> RetailVisitKpi.ProductId
+ sqlStmt+=" GROUP BY RetailVisitKpi.ProductId ";
+
+ return Utils.replaceMacrosParam(sqlStmt, sqlParams);  // <!-- CW-REQUIRED: custom statement parameter format -->
+    ]]></JobProductsExisting>
+    </Custom>
+  </Database>
+</Datasource>

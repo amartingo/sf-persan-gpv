@@ -1,0 +1,219 @@
+<DataSource name="DsLoAutomaticPlanning" backendSystem="sfc" objectClass="LoAutomaticPlanning" businessObjectClass="LoAutomaticPlanning" external="true" editableEntity="Account" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Standard Account.Id - no change -->
+    <Attribute name="pKey" table="Account" column="Id" />
+    <!-- MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan -->
+    <Attribute name="clbMetaPKey" table="AccountVisitSchedulePlan" column="VisitSpecId" />
+    <Attribute name="validFrom" table="AccountVisitSchedulePlan" column="ScheduleStartDate" />
+    <Attribute name="frequency" table="AccountVisitSchedulePlan" column="VisitInterval" />
+    <Attribute name="startWeek" table="AccountVisitSchedulePlan" column="ScheduleStartWeek" />
+    <Attribute name="timeOfDay" table="AccountVisitSchedulePlan" column="PlannedVisitStartTime" />
+    <Attribute name="dayOfWeek" table="AccountVisitSchedulePlan" column="PlannedVisitDay" />
+    <Attribute name="duration" table="AccountVisitSchedulePlan" column="VisitDuration" />
+    <Attribute name="durationUnit" table="AccountVisitSchedulePlan" column="VisitDurationUnit" />
+    <Attribute name="visitIntervalUnit" table="AccountVisitSchedulePlan" column="VisitIntervalUnit" />
+    <!-- MIGRATION: Derived attributes preserved - no Core equivalent -->
+    <DerivedAttribute name="substitutedUsrPKey" value="''" />
+    <DerivedAttribute name="isSubstituted" value="'0'" />
+    <DerivedAttribute name="managed" value="'0'" />
+    <Attribute name="planningMode" table="AccountVisitSchedulePlan" column="SchedulingMode" />
+    <!-- MIGRATION: Works_On_* → Derived from TimeSlot.DayOfWeek via TimeSlotAgg subquery -->
+    <!-- These are computed in SQL from TimeSlot records linked via InternalOrgUnitUser.OperatingHoursId -->
+    <DerivedAttribute name="WorksOnMonday" value="'0'" />
+    <DerivedAttribute name="WorksOnTuesday" value="'0'" />
+    <DerivedAttribute name="WorksOnWednesday" value="'0'" />
+    <DerivedAttribute name="WorksOnThursday" value="'0'" />
+    <DerivedAttribute name="WorksOnFriday" value="'0'" />
+    <DerivedAttribute name="WorksOnSaturday" value="'0'" />
+    <DerivedAttribute name="WorksOnSunday" value="'0'" />
+  </Attributes>
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+    <Entity name="AccountVisitSchedulePlan" alias="" idAttribute="VisitSpecId" />
+    <Entity name="AccountTeamMemberPeriod" alias="" idAttribute="Id" />
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+    <Entity name="InternalOrganizationUnit" alias="" idAttribute="Id" />
+    <Entity name="User" alias="" idAttribute="Id" />
+    <Entity name="Visit" alias="" idAttribute="Id" />
+    <Entity name="TimeSlot" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			var referenceUserPKey = "";
+			var referenceDateThru;
+			var referenceDateFrom;
+
+			if (Utils.isDefined(jsonQuery.referenceUserPKey)){
+              referenceUserPKey = Utils.convertForDBParam(jsonQuery.referenceUserPKey,'DomPKey');
+			}
+			if (Utils.isDefined(jsonQuery.referenceDateFrom) && Utils.isDefined(jsonQuery.referenceDateThru)){
+              referenceDateThru = Utils.convertForDBParam(jsonQuery.referenceDateThru,'DomDate');
+			  referenceDateFrom = Utils.convertForDBParam(jsonQuery.referenceDateFrom,'DomDate');
+			}
+			else{
+              referenceDateThru = Utils.convertForDBParam(Utils.createAnsiDateToday(), 'DomDate');
+              referenceDateFrom = Utils.convertForDBParam(Utils.createAnsiDateToday(), 'DomDate');
+			}
+
+			var sqlParams = {referenceDateThru, referenceDateFrom, referenceUserPKey};
+
+			var sqlStmt = "SELECT ";
+			sqlStmt +=      "customers.pKey AS pKey, ";
+			sqlStmt +=      "customers.clbMetaPKey AS clbMetaPKey, ";
+			sqlStmt +=      "customers.frequency AS frequency, ";
+			sqlStmt +=      "customers.validFrom AS validFrom, ";
+			sqlStmt +=      "customers.startWeek AS startWeek, ";
+			sqlStmt +=      "customers.timeOfDay AS timeOfDay, ";
+			sqlStmt +=      "customers.dayOfWeek AS dayOfWeek, ";
+			sqlStmt +=      "customers.duration AS duration, ";
+			sqlStmt +=      "customers.durationUnit AS durationUnit, ";
+			sqlStmt +=      "customers.visitIntervalUnit AS visitIntervalUnit, ";
+            sqlStmt +=      "customers.substitutedUsrPKey as substitutedUsrPKey, ";
+			sqlStmt +=      "customers.isSubstituted as isSubstituted, ";
+			sqlStmt +=      "customers.isManager as managed, ";
+			sqlStmt +=      "customers.planningMode AS planningMode, ";
+			// MIGRATION: Works_On_* → ShouldShow* (direct 1:1 boolean mapping)
+			sqlStmt +=      "customers.WorksOnMonday As WorksOnMonday, ";
+	  		sqlStmt +=      "customers.WorksOnTuesday As WorksOnTuesday, ";
+	  		sqlStmt +=      "customers.WorksOnWednesday As WorksOnWednesday, ";
+	  		sqlStmt +=      "customers.WorksOnThursday As WorksOnThursday, ";
+	  		sqlStmt +=      "customers.WorksOnFriday As WorksOnFriday, ";
+	  		sqlStmt +=      "customers.WorksOnSaturday As WorksOnSaturday, ";
+	  		sqlStmt +=      "customers.WorksOnSunday As WorksOnSunday ";
+			sqlStmt +=      "FROM ( ";
+			sqlStmt +=      " SELECT  ";
+			sqlStmt +=          "Account.Id AS pKey, ";
+			// MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan
+			sqlStmt +=          "AccountVisitSchedulePlan.VisitSpecId AS clbMetaPKey, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.VisitInterval AS frequency, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.ScheduleStartDate AS validFrom, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.ScheduleStartWeek AS startWeek, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.PlannedVisitStartTime AS timeOfDay, ";
+			// MIGRATION: Transform Core day format (Monday/Tuesday) to legacy format (mon/tue) for BL compatibility
+			sqlStmt +=          "CASE AccountVisitSchedulePlan.PlannedVisitDay ";
+			sqlStmt +=              "WHEN 'Monday' THEN 'mon' ";
+			sqlStmt +=              "WHEN 'Tuesday' THEN 'tue' ";
+			sqlStmt +=              "WHEN 'Wednesday' THEN 'wed' ";
+			sqlStmt +=              "WHEN 'Thursday' THEN 'thu' ";
+			sqlStmt +=              "WHEN 'Friday' THEN 'fri' ";
+			sqlStmt +=              "WHEN 'Saturday' THEN 'sat' ";
+			sqlStmt +=              "WHEN 'Sunday' THEN 'sun' ";
+			sqlStmt +=              "ELSE AccountVisitSchedulePlan.PlannedVisitDay ";
+			sqlStmt +=          "END AS dayOfWeek, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.VisitDuration AS duration, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.VisitDurationUnit AS durationUnit, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.VisitIntervalUnit AS visitIntervalUnit, ";
+            // MIGRATION: Pattern 14 (Substitution) - SubMain/SubBpaRel subquery → AccountTeamMemberPeriod self-referential
+			sqlStmt +=          "substitution.SubMainUsrMainPKey AS substitutedUsrPKey, ";
+			sqlStmt +=          "CASE WHEN substitution.SubMainUsrMainPKey <> ' ' THEN '1' ELSE '0' END AS isSubstituted, ";
+			// MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+			sqlStmt +=          "CASE WHEN AccountTeamMemberPeriod.Id <> ' ' THEN '1' ELSE '0' END as isManager, ";
+			sqlStmt +=          "AccountVisitSchedulePlan.SchedulingMode AS planningMode, ";
+			// MIGRATION: Derive WorksOn* from TimeSlot.DayOfWeek via aggregate subquery
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasMonday, '0') As WorksOnMonday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasTuesday, '0') As WorksOnTuesday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasWednesday, '0') As WorksOnWednesday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasThursday, '0') As WorksOnThursday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasFriday, '0') As WorksOnFriday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasSaturday, '0') As WorksOnSaturday, ";
+			sqlStmt +=          "COALESCE(TimeSlotAgg.HasSunday, '0') As WorksOnSunday ";
+			sqlStmt +=      " FROM  ";
+			sqlStmt +=          "Account";
+			// MIGRATION: Account_Extension__c → AccountInternalOrgUnit
+			sqlStmt +=      " JOIN ";
+			sqlStmt +=          "AccountInternalOrgUnit ";
+			sqlStmt +=              "ON Account.Id = AccountInternalOrgUnit.AccountId ";
+			sqlStmt +=              "AND AccountInternalOrgUnit.IsDeleted <> '1' ";
+			sqlStmt +=      " JOIN ";
+			sqlStmt +=          " User ";
+			sqlStmt +=              " ON (User.Id = #referenceUserPKey# ";
+	  		sqlStmt +=                 ")";
+			sqlStmt +=              "AND User.IsDeleted <> '1' ";
+			sqlStmt +=      " LEFT OUTER JOIN ";
+			// MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+			sqlStmt +=          "AccountTeamMemberPeriod ";
+			sqlStmt +=              "ON AccountTeamMemberPeriod.UserId = User.Id ";
+			sqlStmt +=              "AND AccountTeamMemberPeriod.AccountId = Account.Id ";
+			sqlStmt +=              "AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += 		" AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#referenceDateThru#, 'Date')# ";
+			sqlStmt += 		" AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#referenceDateFrom#, 'Date')# ";
+			// MIGRATION: Added usage type filter
+			sqlStmt +=              "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+			sqlStmt +=              "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+			// MIGRATION: Pattern 14 - Substitution__c (SubMain/SubBpaRel) → AccountTeamMemberPeriod self-referential
+			sqlStmt +=      "LEFT OUTER JOIN ( ";
+			sqlStmt +=              "SELECT SubBpaRel.AccountId as BpaMainPKey, ";
+			sqlStmt +=              "SubBpaRel.StartDate as SubBpaRelValidFrom, ";
+			sqlStmt +=              "SubBpaRel.EndDate as SubBpaRelValidThru, ";
+			sqlStmt +=              "SubBpaRel.UserId as SubBpaRelUsrMainPKey, ";
+			sqlStmt +=              "SubMain.UserId as SubMainUsrMainPKey ";
+			sqlStmt +=              "FROM AccountTeamMemberPeriod AS SubBpaRel ";
+			// MIGRATION: SubBpaRel.Substitution__c → SubBpaRel.SubstitutionId (self-referential FK)
+			sqlStmt +=              "INNER JOIN AccountTeamMemberPeriod AS SubMain ON SubMain.Id = SubBpaRel.SubstitutionId ";
+			sqlStmt +=              "AND SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt +=              "AND SubBpaRel.IsDeleted <> '1' ";
+			sqlStmt +=              "AND SubMain.IsDeleted <> '1' ";
+			// MIGRATION: Pattern 14 - Lead_Time/Follow_Up_Time arithmetic REMOVED (deprecated fields)
+			sqlStmt +=          "AND SubBpaRel.StartDate <= #referenceDateThru# ";
+			sqlStmt +=          "AND SubBpaRel.EndDate >= #referenceDateFrom# ";
+			sqlStmt +=          "AND SubMain.StartDate <= #referenceDateThru# ";
+			sqlStmt +=          "AND SubMain.EndDate >= #referenceDateFrom# ";
+			// MIGRATION: Active__c filters REMOVED (deprecated - date window replaces)
+			sqlStmt +=              " ) Substitution ";
+			sqlStmt +=              "ON Substitution.BpaMainPKey = Account.Id AND Substitution.SubBpaRelUsrMainPKey = #referenceUserPKey# ";
+			// MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan
+			sqlStmt +=              "INNER JOIN AccountVisitSchedulePlan ";
+			sqlStmt +=              "ON AccountVisitSchedulePlan.AccountId = AccountTeamMemberPeriod.AccountId AND AccountVisitSchedulePlan.IsActive = '1' ";
+			sqlStmt +=              "AND AccountVisitSchedulePlan.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			// MIGRATION: Added usage type filter
+			sqlStmt +=              "AND AccountVisitSchedulePlan.UsageType = 'Retail' ";
+			sqlStmt +=              "AND AccountVisitSchedulePlan.IsDeleted <> '1' ";
+            // MIGRATION: Management_Type__c join REMOVED (Not in MVP - user confirmed acceptable)
+			sqlStmt +=              "AND AccountVisitSchedulePlan.SchedulingMode <> ' ' ";
+			sqlStmt +=              "AND AccountVisitSchedulePlan.PlannedVisitStartTime IS NOT NULL ";
+			sqlStmt +=              "AND AccountVisitSchedulePlan.PlannedVisitStartTime <> '' ";
+			sqlStmt +=              "AND #compareAsDate('AccountVisitSchedulePlan.ScheduleStartDate', 'Date','<=',#referenceDateFrom#, 'Date')# ";
+			sqlStmt +=              "AND #compareAsDate('AccountVisitSchedulePlan.ScheduleEndDate', 'Date','>=',#referenceDateFrom#, 'Date')# ";
+			// MIGRATION: Sales_Organization_User__c → InternalOrgUnitUser
+			sqlStmt +=              "INNER JOIN InternalOrgUnitUser on InternalOrgUnitUser.UserId = #referenceUserPKey# ";
+			sqlStmt +=              "AND InternalOrgUnitUser.IsDeleted <> '1' ";
+			// MIGRATION: Sales_Organization__c → InternalOrganizationUnit
+			sqlStmt +=              "INNER JOIN InternalOrganizationUnit on InternalOrgUnitUser.InternalOrganizationUnitId = InternalOrganizationUnit.Id ";
+			sqlStmt +=              "AND InternalOrganizationUnit.Id = AccountVisitSchedulePlan.InternalOrganizationUnitId ";
+			sqlStmt +=              "AND InternalOrganizationUnit.IsDeleted <> '1' ";
+			// LEFT JOIN to aggregate TimeSlots by OperatingHoursId
+			// This subquery produces one row per OperatingHoursId with 7 boolean columns (HasMonday...HasSunday)
+			// Each column is '1' if ANY TimeSlot exists for that day, '0' otherwise
+			sqlStmt +=              "LEFT OUTER JOIN ( ";
+			sqlStmt +=                  "SELECT ";
+			sqlStmt +=                      "OperatingHoursId, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Monday' THEN '1' ELSE '0' END) AS HasMonday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Tuesday' THEN '1' ELSE '0' END) AS HasTuesday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Wednesday' THEN '1' ELSE '0' END) AS HasWednesday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Thursday' THEN '1' ELSE '0' END) AS HasThursday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Friday' THEN '1' ELSE '0' END) AS HasFriday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Saturday' THEN '1' ELSE '0' END) AS HasSaturday, ";
+			sqlStmt +=                      "MAX(CASE WHEN DayOfWeek = 'Sunday' THEN '1' ELSE '0' END) AS HasSunday ";
+			sqlStmt +=                  "FROM TimeSlot ";
+			sqlStmt +=                  "WHERE TimeSlot.IsDeleted <> '1' ";
+			sqlStmt +=                  "GROUP BY OperatingHoursId ";
+			sqlStmt +=              ") TimeSlotAgg ON TimeSlotAgg.OperatingHoursId = InternalOrgUnitUser.OperatingHoursId ";
+			sqlStmt +=    " WHERE ";
+			sqlStmt +=      "( ";
+			sqlStmt +=          "(NOT AccountTeamMemberPeriod.Id IS NULL)  ";
+			sqlStmt +=          "OR (NOT Substitution.SubMainUsrMainPKey is NULL) ";
+			sqlStmt +=          "OR EXISTS ";
+			sqlStmt +=          "( ";
+			// MIGRATION: Visit.Accountable__c → Visit.AccountableId
+			sqlStmt +=              "SELECT NULL FROM Visit WHERE Account.Id = Visit.AccountId AND Visit.AccountableId = #referenceUserPKey# AND Visit.IsDeleted <> '1') ";
+			sqlStmt +=          ")";
+			// MIGRATION: Account soft-delete guard belongs inside the subquery — Account is out of scope in the outer query
+			sqlStmt +=          "AND Account.IsDeleted <> '1' ";
+			sqlStmt +=      ") customers ";
+			sqlStmt +=    "WHERE 1=1 ";
+
+			return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+		]]></Load>
+  </Database>
+</DataSource>

@@ -1,0 +1,18 @@
+<DataSource name="DsLoTodoRecentState" backendSystem="sfc" businessObjectClass="LoTodoRecentState" external="False" distinct="false" readonly="false" editableEntity="Task" schemaVersion="2.0">
+  <Attributes>
+    <DerivedAttribute name="pKey" value="''" />
+    <DerivedAttribute name="svcTodoPKey" value="''" />
+    <DerivedAttribute name="done" value="''" />
+    <DerivedAttribute name="usrMainPKey" value="''" />
+    <DerivedAttribute name="wfeStatePKey" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="Task" alias="" />
+    <!-- MIGRATION: RecordType join removed — replaced by Task.Type = 'UserTask' filter (Pattern 12) -->
+  </Entities>
+  <OrderCriteria />
+  <QueryCondition><![CDATA[
+     Task.Type = 'UserTask'
+]]></QueryCondition>
+  <Parameters />
+</DataSource>

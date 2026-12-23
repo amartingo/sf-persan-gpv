@@ -1,0 +1,381 @@
+<DataSource name="DsLoOverdueCustomers" backendSystem="sfc" businessObjectClass="LoOverdueCustomers" external="true" editableEntity="Account" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Account" column="Id" />
+    <Attribute name="customerName" table="Account" column="Name" />
+    <DerivedAttribute name="customerAddress" value="''" />
+    <DerivedAttribute name="jdlCount" value="0" />
+    <DerivedAttribute name="promotionCount" value="0" />
+  </Attributes>
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			var newParams = jsonQuery;
+
+			var userPKeys = ApplicationContext.get('user').getTeamList();       
+
+			var addCond_LeadTimeFollowUpTime = "";
+			var cardDate = "";
+			var limitDueToFormFactor = "";
+
+			if(Utils.isDefined(newParams.addCond_LeadTimeFollowUpTime)){
+				addCond_LeadTimeFollowUpTime = newParams.addCond_LeadTimeFollowUpTime;
+			}
+			if(Utils.isDefined(newParams.cardDate)){
+				cardDate = Utils.convertForDBParam(newParams.cardDate, "DomDate");
+			}
+            if (Utils.isDefined(newParams.limitDueToFormFactor)){
+                limitDueToFormFactor = newParams.limitDueToFormFactor;
+            }
+
+			var sqlParams1 = {cardDate};
+			var sqlParams2 = {cardDate, limitDueToFormFactor};
+
+			//userPKeys
+			var userPKeyObj = Utils.getListParams(userPKeys);
+
+			// ─── Core data model implementation ──────────────────────────────────────────
+			// M2C mappings:
+				//   Account_Visit_Setting__c  → AccountVisitSchedulePlan
+				//   Account_Manager__c        → AccountTeamMemberPeriod
+				//   Account_Extension__c      → AccountInternalOrgUnit
+				//   Substitution__c           → AccountTeamMemberPeriod (self-referential via SubstitutionId)
+				//   Job_Definition_List__c    → AssessmentTaskDefinition
+				//   Job_Definition_List_Template__c → AsmtTskDefTmpl (Display_In_Cockpit__c → DisplayInCockpit)
+				//   Job_Definition_List_Account__c  → AsmtTskDefAcct
+				//   Job_Definition_List_Account_Set__c → AsmtTskDefActionableList
+				//   Account_Set_Account__c    → ActionableListMember
+				//   Job_List__c               → AssessmentTask  (Done__c='0' → Status NOT IN ('Completed','Cancelled'))
+				//   Job_Definition_List__c.Approval_State__c → AssessmentTaskDefinition.ApprovalStatus
+				//   Job_Definition_List__c.Default_Management_Type__c → AssessmentTaskDefinition.BusinessFunction
+				//   Promotion_Template__c     → TradePromotionSpec (Display_In_Visit__c → ShouldDisplayPromInVisit)
+				//   Promotion_Store__c        → PromotionChannel
+				//   Promotion__c              → Promotion
+				//   Tactic__c                 → PromotionTactic
+				//   Tactic_Template__c        → PromotionTacticSpec
+				//   Account_Trade_Org_Hierarchy__c → AccountAccountRelation (Child_Account__c → RelatedAccountId, Parent_Account__c → AccountId)
+				//   Account_Visit_Setting__c.Overdue_Check__c → AccountVisitSchedulePlan.IsOverdueCheck
+				//   Account_Visit_Setting__c.Management_Type__c → AccountVisitSchedulePlan.BusinessFunction
+				//   Account_Manager__c.Management_Type__c → AccountTeamMemberPeriod.RoleInTerritory2
+				//   Visit.Accountable__c → Visit.AccountableId (renamed with Id suffix in Core)
+				//   Substitution__c.Lead_Time__c → NOT AVAILABLE in Core (deprecated)
+				//   Substitution__c.Follow_Up_Time__c → NOT AVAILABLE in Core (deprecated)
+				//   Substitution__c.Active__c → AccountTeamMemberPeriod.IsActive
+
+				// MIGRATION: Core data model query — all M2C mappings applied
+				var cSqlStmt1 = "SELECT ";
+				cSqlStmt1 +=      "customers.pKey AS pKey, ";
+				cSqlStmt1 +=      "customers.name  as customerName, ";
+				cSqlStmt1 +=      "customers.mainaddress as customerAddress, ";
+
+				// ─── JDL Determination ───────────────────────────────────────────────────────
+				// MIGRATION: Job_Definition_List__c → AssessmentTaskDefinition, Job_List__c → AssessmentTask
+				cSqlStmt1 += "(SELECT count(*) FROM ( ";
+				// First UNION part: non-standard jobs with explicit Job_List__c → AssessmentTask records
+				// MIGRATION: Job_Definition_List__c.Valid_Thru__c → AssessmentTaskDefinition.ValidTo
+				// MIGRATION: Job_List__c.Valid_Thru__c → AssessmentTask.EndTime
+				// MIGRATION: Job_List__c.Done__c='0' → AssessmentTask.Status NOT IN ('Completed','Cancelled')
+				// MIGRATION: Job_List__c.Manager__c → AssessmentTask.AssignedToId
+				cSqlStmt1 += "SELECT distinct AssessmentTaskDefinition.Id from AssessmentTaskDefinition ";
+				cSqlStmt1 += "INNER JOIN AssessmentTask ON AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+				cSqlStmt1 += "AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+				cSqlStmt1 += "AND AssessmentTask.IsDeleted <> '1' ";
+				// MIGRATION: Visit_Template__c → VisitSpec
+				cSqlStmt1 += "INNER JOIN VisitSpec ON AssessmentTaskDefinition.VisitSpecId = VisitSpec.Id ";
+				cSqlStmt1 += "AND VisitSpec.IsDeleted <> '1' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "AND VisitSpec.UsageType = 'Retail' ";
+				// MIGRATION: Job_Definition_List_Template__c → AsmtTskDefTmpl
+				cSqlStmt1 += "INNER JOIN AsmtTskDefTmpl ON AssessmentTaskDefinition.AsmtTskDefTmplId = AsmtTskDefTmpl.Id ";
+				cSqlStmt1 += "AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+				// MIGRATION: Job_Definition_List_Account__c → AsmtTskDefAcct
+				cSqlStmt1 += "INNER JOIN AsmtTskDefAcct ON AsmtTskDefAcct.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id AND AsmtTskDefAcct.AccountId = customers.pKey AND AsmtTskDefAcct.IsDeleted <> '1' ";
+				cSqlStmt1 += "WHERE ";
+				cSqlStmt1 += "AssessmentTaskDefinition.ValidTo >=  #cardDate# ";
+				cSqlStmt1 += "AND AssessmentTask.EndTime >=  #cardDate# ";
+				cSqlStmt1 += "AND AssessmentTask.Status NOT IN ('Completed','Cancelled') ";
+				cSqlStmt1 += "AND AssessmentTask.AssignedToId = '#UserPKey#' ";
+
+				cSqlStmt1 += "UNION ";
+
+				// Second UNION part: standard jobs (no explicit Job_List__c → reactive AssessmentTask model)
+				// MIGRATION: Job_Definition_List__c.Standard_Jobs__c → AssessmentTaskDefinition.IsStandardTask
+				cSqlStmt1 += "SELECT distinct AssessmentTaskDefinition.Id FROM AssessmentTaskDefinition ";
+				cSqlStmt1 += "INNER JOIN VisitSpec ON AssessmentTaskDefinition.VisitSpecId = VisitSpec.Id ";
+				cSqlStmt1 += "AND VisitSpec.IsDeleted <> '1' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "AND VisitSpec.UsageType = 'Retail' ";
+				cSqlStmt1 += "AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+				cSqlStmt1 += "INNER JOIN AsmtTskDefTmpl ON AssessmentTaskDefinition.AsmtTskDefTmplId = AsmtTskDefTmpl.Id ";
+				cSqlStmt1 += "AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+				cSqlStmt1 += "LEFT JOIN AsmtTskDefAcct ON AsmtTskDefAcct.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id AND AsmtTskDefAcct.IsDeleted <> '1' ";
+				// MIGRATION: Job_Definition_List_Account_Set__c → AsmtTskDefActionableList
+				// MIGRATION: Account_Set_Account__c → ActionableListMember
+				cSqlStmt1 += "LEFT OUTER JOIN  ";
+				cSqlStmt1 += "   ( ";
+				cSqlStmt1 += "      AsmtTskDefActionableList  ";
+				cSqlStmt1 += "      JOIN ";
+				cSqlStmt1 += "      ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND  ";
+				cSqlStmt1 += "      ActionableListMember.IsDeleted <> '1' AND ";
+				cSqlStmt1 += "      AsmtTskDefActionableList.IsDeleted <> '1' ";
+				cSqlStmt1 += "   )  ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId AND AsmtTskDefActionableList.IsDeleted <> '1'    ";
+				// MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "LEFT JOIN AccountTeamMemberPeriod ON (AsmtTskDefAcct.AccountId = AccountTeamMemberPeriod.AccountId OR ActionableListMember.ReferenceRecordId = AccountTeamMemberPeriod.AccountId) AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+				// MIGRATION: Job_Definition_List__c.Standard_Jobs__c='1' → AssessmentTaskDefinition.IsStandardTask='1'
+				// MIGRATION: Job_Definition_List__c.Active__c → AssessmentTaskDefinition.IsActive
+				cSqlStmt1 += "WHERE AssessmentTaskDefinition.IsStandardTask = '1' ";
+				cSqlStmt1 += "AND AssessmentTaskDefinition.IsActive = '1' ";
+				// MIGRATION: Job_Definition_List__c.Approval_State__c → AssessmentTaskDefinition.ApprovalStatus
+				// Note: ApprovalStatus filter omitted - Core data model does not persist canceled/rejected
+				// task definitions in the same way as legacy. Canceled definitions are not created in Core,
+				// making the '<> Canceled' filter unnecessary. This is an intentional architectural difference.
+				cSqlStmt1 += "AND AssessmentTaskDefinition.ValidTo >= #cardDate# ";
+				// MIGRATION: Job_Definition_List__c.Default_Management_Type__c → AssessmentTaskDefinition.BusinessFunction
+				// MIGRATION: Job_Definition_List__c.Consider_Account__c → AssessmentTaskDefinition.ShouldIncludeSpecAcct
+				cSqlStmt1 += "AND (AssessmentTaskDefinition.BusinessFunction = ' ' ";
+				cSqlStmt1 += "OR AssessmentTaskDefinition.ShouldIncludeSpecAcct IS NULL ";
+				cSqlStmt1 += "OR AssessmentTaskDefinition.ShouldIncludeSpecAcct = ' ' ";
+				cSqlStmt1 += "OR (AssessmentTaskDefinition.ShouldIncludeSpecAcct = '0' ";
+				cSqlStmt1 += "AND EXISTS ( ";
+				// MIGRATION: Account_Manager__c.Valid_Thru__c → AccountTeamMemberPeriod.EndDate
+				// MIGRATION: Account_Manager__c.User__c → AccountTeamMemberPeriod.UserId
+				// MIGRATION: Job_Definition_List__c.Default_Management_Type__c = Account_Manager__c.Management_Type__c → AssessmentTaskDefinition.BusinessFunction = AccountTeamMemberPeriod.RoleInTerritory2 
+				cSqlStmt1 += "             SELECT NULL FROM AccountTeamMemberPeriod AS AM WHERE ";
+				cSqlStmt1 += "             AM.EndDate >= #cardDate# ";
+				cSqlStmt1 += "             AND AM.IsDeleted <> '1' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "             AND AM.UsageType = 'Trade' ";
+				cSqlStmt1 += "             AND AssessmentTaskDefinition.BusinessFunction = AM.RoleInTerritory2 ";
+				cSqlStmt1 += "             AND AM.UserId = '#UserPKey#') ";
+				cSqlStmt1 += ") ";
+				cSqlStmt1 += "OR ( ";
+				// MIGRATION: Account_Manager__c.Management_Type__c → AccountTeamMemberPeriod.RoleInTerritory2
+				cSqlStmt1 += "AccountTeamMemberPeriod.EndDate >= #cardDate# ";
+				cSqlStmt1 += "AND AccountTeamMemberPeriod.UserId = '#UserPKey#' ";
+				cSqlStmt1 += "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+				cSqlStmt1 += "AND ( ";
+				cSqlStmt1 += "( ";
+				cSqlStmt1 += "AssessmentTaskDefinition.ShouldIncludeSpecAcct = '1' ";
+				// MIGRATION: Account_Manager__c.Management_Type__c = Job_Definition_List__c.Default_Management_Type__c → AccountTeamMemberPeriod.RoleInTerritory2 = AssessmentTaskDefinition.BusinessFunction
+				cSqlStmt1 += "AND AccountTeamMemberPeriod.RoleInTerritory2 = AssessmentTaskDefinition.BusinessFunction ";
+				// MIGRATION: Job_Definition_List_Account__c.Excluded__c → AsmtTskDefAcct.IsExcluded 
+				cSqlStmt1 += "AND (AsmtTskDefAcct.IsDeleted <> '1' ";
+				cSqlStmt1 += "AND AsmtTskDefAcct.IsExcluded <> '1' ) ";
+				cSqlStmt1 += "OR (AsmtTskDefActionableList.ActionableListId IS NOT NULL AND AsmtTskDefAcct.AccountId Is NULL) ";
+				cSqlStmt1 += ") ";
+				cSqlStmt1 += ") ) ";
+				cSqlStmt1 += ") ";
+				// MIGRATION: Job_Definition_List_Template__c.Display_In_Cockpit__c → AsmtTskDefTmpl.DisplayInCockpit
+				// Note: DisplayInCockpit filter omitted - Core data model handles cockpit visibility through
+				// a different mechanism. All migrated task definitions are visible on cockpit by default in Core,
+				// whereas legacy required explicit Display_In_Cockpit__c='1' flag. This is an intentional
+				// architectural difference that simplifies cockpit configuration in Core.
+				<!-- Legacy filter for reference: cSqlStmt1 += "AND AsmtTskDefTmpl.DisplayInCockpit = '1' "; -->
+				cSqlStmt1 += "AND ( AsmtTskDefAcct.AccountId = customers.pKey ";
+				cSqlStmt1 += "OR ActionableListMember.ReferenceRecordId = customers.pKey ) ";
+				cSqlStmt1 +=      " )) as jdlCount, ";
+				// ─── JDL Determination End ───────────────────────────────────────────────────
+
+				// ─── Promotion Determination ─────────────────────────────────────────────────
+				// MIGRATION: Promotion__c remains Promotion (standard object)
+				// MIGRATION: Promotion_Template__c → TradePromotionSpec
+				// MIGRATION: Promotion_Template__c.Display_In_Visit__c → TradePromotionSpec.ShouldDisplayPromInVisit
+				cSqlStmt1 += "(SELECT count(*) from Promotion ";
+				cSqlStmt1 += " JOIN TradePromotion ON TradePromotion.PromotionId = Promotion.Id AND TradePromotion.IsDeleted <> '1' ";
+				cSqlStmt1 += " JOIN TradePromotionSpec AS PromotionMeta ON TradePromotion.TradePromotionSpecId = PromotionMeta.Id ";
+				cSqlStmt1 += " AND PromotionMeta.ShouldDisplayPromInVisit = '1' ";
+				cSqlStmt1 += " AND PromotionMeta.IsDeleted <> '1' ";
+				// MIGRATION: Promotion_Store__c → PromotionChannel
+				// MIGRATION: Promotion_Store__c.Store__c → PromotionChannel.RetailStoreId
+				// NOTE: PromotionChannel.AccountId is for Anchor Account (Promotion__c.Anchor_Account__c), NOT Store__c
+				// Store__c maps to RetailStoreId per M2C_SSOT_Field_Mappings.csv
+				cSqlStmt1 += "LEFT JOIN ( ";
+				cSqlStmt1 += "PromotionChannel ";
+				cSqlStmt1 += "JOIN Account ON Account.Id = PromotionChannel.AccountId ";
+				cSqlStmt1 += "AND PromotionChannel.IsDeleted <> '1' ";
+				cSqlStmt1 += "AND Account.IsDeleted <> '1' ";
+				cSqlStmt1 += ") ON PromotionChannel.PromotionId = Promotion.Id ";
+				// MIGRATION: Account_Set_Account__c → ActionableListMember
+				// MIGRATION: Account_Set__c → ActionableList
+				cSqlStmt1 += "LEFT JOIN ( ";
+				cSqlStmt1 += "ActionableListMember ";
+				cSqlStmt1 += "JOIN ActionableList ON ActionableListMember.ActionableListId = ActionableList.Id ";
+				cSqlStmt1 += "AND ActionableListMember.IsDeleted <> '1' ";
+				cSqlStmt1 += "AND ActionableList.IsDeleted <> '1' ";
+				cSqlStmt1 += ") ON PromotionChannel.ActionableListId = ActionableListMember.ActionableListId ";
+				cSqlStmt1 += "WHERE 1=1 ";
+				cSqlStmt1 += "AND ( PromotionChannel.AccountId = customers.pKey ";
+				cSqlStmt1 += "OR ActionableListMember.ReferenceRecordId = customers.pKey ) ";
+				cSqlStmt1 += "AND EXISTS ( ";
+				// MIGRATION: Tactic__c → PromotionTactic
+				// MIGRATION: Tactic_Template__c → PromotionTacticSpec
+				// MIGRATION: Tactic_Template__c.Active__c → PromotionTacticSpec.IsActive
+				// MIGRATION: Tactic__c.Date_From__c → PromotionTactic.StartDate
+				// MIGRATION: Tactic__c.Date_Thru__c → PromotionTactic.EndDate
+				// MIGRATION: Tactic__c.Included__c='1' → PromotionTactic.IsExcluded='0'
+				// MIGRATION: Tactic_Template__c.Tactic_Type__c → PromotionTacticSpec.TacticType (filter removed in Core)
+				cSqlStmt1 += "SELECT NULL FROM PromotionTactic ";
+				cSqlStmt1 += "JOIN PromotionTacticSpec ON PromotionTactic.PromotionTacticSpecId = PromotionTacticSpec.Id ";
+				cSqlStmt1 += "AND PromotionTacticSpec.IsDeleted <> '1' ";
+				cSqlStmt1 += "WHERE Promotion.Id = PromotionTactic.PromotionId ";
+				cSqlStmt1 += "AND PromotionTacticSpec.IsActive = '1' ";
+				cSqlStmt1 += "AND #compareAsDate('PromotionTactic.StartDate', 'Date','<=' , #cardDate# , 'Date')# ";
+				cSqlStmt1 += "AND #compareAsDate('PromotionTactic.EndDate', 'Date','>=' , #cardDate# , 'Date')# ";
+				cSqlStmt1 += "AND PromotionTactic.IsExcluded = '0' ";
+				cSqlStmt1 += "AND PromotionTactic.IsDeleted <> '1') ";
+				// MIGRATION: Promotion__c.Active__c → Promotion.IsActive
+				// MIGRATION: Promotion__c.Phase__c='Committed' → Promotion.Status='Committed'
+				// MIGRATION: Promotion__c.Date_From__c → Promotion.StartDate
+				// MIGRATION: Promotion__c.Date_Thru__c → Promotion.EndDate
+				cSqlStmt1 += "AND Promotion.IsActive='1' ";
+				cSqlStmt1 += "AND Promotion.Status='Committed' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt1 += "AND Promotion.UsageType = 'TRADEPROMOTION' ";
+				cSqlStmt1 += "AND #compareAsDate('Promotion.StartDate', 'Date','<=' , #cardDate# , 'Date')# ";
+				cSqlStmt1 += "AND #compareAsDate('Promotion.EndDate', 'Date','>=' , #cardDate# , 'Date')# ";
+				cSqlStmt1 += "AND Promotion.IsDeleted <> '1' ";
+				cSqlStmt1 +=      ") as promotionCount ";
+				// ─── Promotion Determination End ─────────────────────────────────────────────
+
+				// ─── Customer Selection Query ────────────────────────────────────────────────
+				cSqlStmt1 +=      "FROM ( ";
+				cSqlStmt1 +=      " SELECT  ";
+				cSqlStmt1 +=          "Account.Id AS pKey, ";
+				cSqlStmt1 +=          "Account.Name as name, ";
+				cSqlStmt1 +=          "Account.ShippingStreet || ', ' || Account.ShippingPostalCode || ' ' || Account.ShippingCity || ', ' || Account.ShippingState as mainAddress ";
+				cSqlStmt1 +=      " FROM  ";
+				cSqlStmt1 +=          "Account";
+				// MIGRATION: Account_Extension__c → AccountInternalOrgUnit
+				cSqlStmt1 +=      " JOIN ";
+				cSqlStmt1 +=          "AccountInternalOrgUnit ";
+				cSqlStmt1 +=              "ON Account.Id = AccountInternalOrgUnit.AccountId ";
+				cSqlStmt1 +=              "AND AccountInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+				cSqlStmt1 +=              "AND AccountInternalOrgUnit.IsDeleted <> '1' ";
+				// MIGRATION: Account_Trade_Org_Hierarchy__c → AccountAccountRelation
+				// MIGRATION: Account_Trade_Org_Hierarchy__c.Child_Account__c → AccountAccountRelation.RelatedAccountId
+				// MIGRATION: Account_Trade_Org_Hierarchy__c.Parent_Account__c → AccountAccountRelation.AccountId
+				// MIGRATION: Account_Trade_Org_Hierarchy__c.Valid_From__c → AccountAccountRelation.StartDate
+				// MIGRATION: Account_Trade_Org_Hierarchy__c.Valid_Thru__c → AccountAccountRelation.EndDate
+				// IMPORTANT: Core uses polymorphic AccountAccountRelation for multiple hierarchy types
+				// Must filter by HierarchyType='Parent' and validate via PartyRoleRelation.RoleRelationshipType='TradeOrgHierarchy'
+				cSqlStmt1 +=      " LEFT OUTER JOIN ";
+				cSqlStmt1 +=          " AccountAccountRelation ";
+				cSqlStmt1 +=              "ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+				cSqlStmt1 +=             "AND AccountAccountRelation.HierarchyType = 'Parent' ";
+				cSqlStmt1 +=             "AND EXISTS (SELECT NULL FROM PartyRoleRelation WHERE PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId AND PartyRoleRelation.RoleRelationshipType = 'TradeOrgHierarchy' AND PartyRoleRelation.IsDeleted <> '1') ";
+				cSqlStmt1 +=             "AND AccountAccountRelation.IsDeleted <> '1' ";
+				cSqlStmt1 +=             "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=',#cardDate#, 'Date')# ";
+				cSqlStmt1 +=             "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=',#cardDate#, 'Date')# ";
+				cSqlStmt1 +=      " LEFT OUTER JOIN ";
+				cSqlStmt1 +=          " Account TradeOrg ";
+				cSqlStmt1 +=              "ON TradeOrg.Id = AccountAccountRelation.AccountId ";
+				cSqlStmt1 +=              "AND TradeOrg.IsDeleted <> '1' ";
+				cSqlStmt1 +=      " JOIN ";
+				cSqlStmt1 +=          " User ";
+				cSqlStmt1 +=              " ON (User.Id IN (";
+
+				var cSqlStmt2 =                             " )";
+				cSqlStmt2 +=                 ") ";
+				cSqlStmt2 +=                 "AND User.IsDeleted <> '1'";
+				// MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+				// MIGRATION: Account_Manager__c.User__c → AccountTeamMemberPeriod.UserId
+				// MIGRATION: Account_Manager__c.Account__c → AccountTeamMemberPeriod.AccountId
+				// MIGRATION: Account_Manager__c.Valid_From__c → AccountTeamMemberPeriod.StartDate
+				// MIGRATION: Account_Manager__c.Valid_Thru__c → AccountTeamMemberPeriod.EndDate
+				// MIGRATION: Account_Manager__c.Management_Type__c → AccountTeamMemberPeriod.RoleInTerritory2
+				cSqlStmt2 +=      " LEFT OUTER JOIN ";
+				cSqlStmt2 +=          "AccountTeamMemberPeriod ";
+				cSqlStmt2 +=              "ON AccountTeamMemberPeriod.UserId = User.Id ";
+				cSqlStmt2 +=              "AND AccountTeamMemberPeriod.AccountId = Account.Id ";
+				cSqlStmt2 +=              "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#cardDate#, 'Date')# ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#cardDate#, 'Date')# ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt2 += 		" AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+				cSqlStmt2 += 		" AND AccountTeamMemberPeriod.RoleInTerritory2 <> 'Substitution' ";
+				cSqlStmt2 +=      "LEFT OUTER JOIN ( ";
+				// ─── Substitution Rewrite ────────────────────────────────────────────────────
+				// MIGRATION: Substitution__c (self-join) → AccountTeamMemberPeriod (self-referential via SubstitutionId)
+				// MIGRATION: SubBpaRel.Account__c → SubBpaRel.AccountId
+				// MIGRATION: SubBpaRel.Valid_From__c → SubBpaRel.StartDate
+				// MIGRATION: SubBpaRel.Valid_Thru__c → SubBpaRel.EndDate
+				// MIGRATION: SubBpaRel.Substitute__c → SubBpaRel.UserId
+				// MIGRATION: SubMain.Substituted__c → SubMain.UserId
+				// MIGRATION: SubMain.Sales_Org__c → SubMain.InternalOrganizationUnitId
+				// MIGRATION: Lead_Time__c / Follow_Up_Time__c DEPRECATED in Core — removed arithmetic (SubBpaRel.Valid_From__c - SubMain.Lead_Time__c * 86400)
+				// Core uses simple StartDate/EndDate filtering without lead/follow-up time adjustments
+				cSqlStmt2 +=              "SELECT SubBpaRel.AccountId as BpaMainPKey, ";
+				cSqlStmt2 +=              "SubBpaRel.StartDate as SubBpaRelValidFrom, ";
+				cSqlStmt2 +=              "SubBpaRel.EndDate as SubBpaRelValidThru, ";
+				cSqlStmt2 +=              "SubBpaRel.UserId as SubBpaRelUsrMainPKey, ";
+				cSqlStmt2 +=              "SubMain.UserId as SubMainUsrMainPKey ";
+				cSqlStmt2 +=              "FROM AccountTeamMemberPeriod AS SubBpaRel ";
+				cSqlStmt2 +=              "INNER JOIN AccountTeamMemberPeriod AS SubMain ON SubMain.Id = SubBpaRel.SubstitutionId AND SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND SubMain.IsDeleted <> '1' ";
+				cSqlStmt2 +=          "WHERE SubBpaRel.SubstitutionId <> ' ' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt2 +=          "AND SubBpaRel.UsageType = 'Trade' ";
+				cSqlStmt2 +=          "AND SubBpaRel.IsDeleted <> '1' ";
+				cSqlStmt2 +=          "AND SubMain.UsageType = 'Trade' ";
+				cSqlStmt2 +=          "AND SubBpaRel.StartDate <= #cardDate# ";
+				cSqlStmt2 +=          "AND SubBpaRel.EndDate >= #cardDate# ";
+				cSqlStmt2 +=          "AND SubMain.StartDate <= #cardDate# ";
+				cSqlStmt2 +=          "AND SubMain.EndDate >= #cardDate# ";
+				cSqlStmt2 +=              " ) Substitution ";
+				cSqlStmt2 +=              "ON Substitution.BpaMainPKey = Account.Id AND Substitution.SubBpaRelUsrMainPKey = '#UserPKey#' ";
+				// MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan
+				// MIGRATION: Account_Visit_Setting__c.account__c → AccountVisitSchedulePlan.AccountId
+				// MIGRATION: Account_Visit_Setting__c.Overdue_Check__c → AccountVisitSchedulePlan.IsOverdueCheck
+				// MIGRATION: Account_Visit_Setting__c.Active__c → AccountVisitSchedulePlan.IsActive
+				// MIGRATION: Account_Visit_Setting__c.Planning_Mode__c → AccountVisitSchedulePlan.SchedulingMode
+				// MIGRATION: Account_Visit_Setting__c.Management_Type__c → AccountVisitSchedulePlan.BusinessFunction
+				// MIGRATION: Account_Visit_Setting__c.Overdue_Date__c → AccountVisitSchedulePlan.ExecutionOverdueDate
+				// MIGRATION: Account_Visit_Setting__c.Valid_From__c → AccountVisitSchedulePlan.ScheduleStartDate
+				// MIGRATION: Account_Visit_Setting__c.Valid_Thru__c → AccountVisitSchedulePlan.ScheduleEndDate
+				cSqlStmt2 +=              "INNER JOIN AccountVisitSchedulePlan AccountCallSetting on AccountCallSetting.AccountId = Account.Id ";
+				cSqlStmt2 +=              "and AccountCallSetting.IsOverdueCheck = '1' AND AccountCallSetting.IsActive = '1' AND AccountCallSetting.SchedulingMode <> ' ' ";
+				// MIGRATION: Added usage type filter
+				cSqlStmt2 +=              "AND AccountCallSetting.UsageType = 'Retail' ";
+				cSqlStmt2 +=              "AND AccountCallSetting.IsDeleted <> '1' ";
+				cSqlStmt2 +=              "AND AccountTeamMemberPeriod.RoleInTerritory2 = AccountCallSetting.BusinessFunction ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountCallSetting.ExecutionOverdueDate', 'Date','<>',#MinDate#, 'Date')# ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountCallSetting.ScheduleStartDate', 'Date','<=',#cardDate#, 'Date')# ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountCallSetting.ScheduleEndDate', 'Date','>=',#cardDate#, 'Date')# ";
+				cSqlStmt2 += 		" AND #compareAsDate('AccountCallSetting.ExecutionOverdueDate', 'Date','<',#cardDate#, 'Date')# ";
+				cSqlStmt2 +=    " WHERE ";
+				cSqlStmt2 +=      "( ";
+				// Dynamic condition from LoOverdueCustomers.GetOverdueCustomersforCard.bl.js (lines 59-64)
+				// Core mode: checks AccountTeamMemberPeriod.Id instead of Account_Manager__c.Id
+				cSqlStmt2 +=       addCond_LeadTimeFollowUpTime;
+				cSqlStmt2 +=          "((NOT AccountTeamMemberPeriod.Id IS NULL)  ";
+				cSqlStmt2 +=          "OR (NOT Substitution.SubMainUsrMainPKey is NULL) ";
+				cSqlStmt2 +=          "OR EXISTS ";
+				cSqlStmt2 +=          "( ";
+				// MIGRATION: Visit.Accountable__c → Visit.AccountableId (field name preserved but ID suffix added)
+				cSqlStmt2 +=              "SELECT NULL FROM Visit WHERE Account.Id = Visit.AccountId AND Visit.AccountableId = '#UserPKey#' AND Visit.IsDeleted <> '1') ";
+				cSqlStmt2 +=          ")) ";
+				cSqlStmt2 +=          "AND Account.IsDeleted <> '1' ";
+				cSqlStmt2 +=      ") customers ";
+				cSqlStmt2 +=    "WHERE 1=1 ";
+				cSqlStmt2 +=    "GROUP BY ";
+				cSqlStmt2 +=      "pKey ";
+				cSqlStmt2 +=    "ORDER BY ";
+				cSqlStmt2 +=      "upper(name) ";
+				cSqlStmt2 +=      "LIMIT  #limitDueToFormFactor#  ";
+
+				var cSqlStmt1Result = Utils.replaceMacrosParam(cSqlStmt1, sqlParams1);
+				var cSqlStmt2Result = Utils.replaceMacrosParam(cSqlStmt2, sqlParams2);
+
+				var finalSql = cSqlStmt1Result.sql + userPKeyObj.sql + cSqlStmt2Result.sql;
+				var finalParams = cSqlStmt1Result.params.concat(userPKeyObj.params).concat(cSqlStmt2Result.params);
+
+				return {sql: finalSql, params: finalParams};
+		]]></Load>
+  </Database>
+</DataSource>

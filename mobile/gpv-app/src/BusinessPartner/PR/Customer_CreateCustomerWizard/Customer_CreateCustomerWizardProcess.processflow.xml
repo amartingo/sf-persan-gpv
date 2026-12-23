@@ -1,0 +1,63 @@
+<Process name="Customer::CreateCustomerWizardProcess" defaultAction="IsCoreDecision" schemaVersion="0.0.0.5">
+  <Entry>
+    <ProcessContext>
+      <Declarations>
+        <Declaration name="CustomerMetaTypeList" type="LoCustomerMetaTypes" />
+        <Declaration name="BpaMetaName" type="String" />
+        <Declaration name="BpaMetaPKey" type="String" />
+        <!-- M2C: result of Utils.isCoreMode() lookup; drives the wizard-skip branch below. -->
+        <Declaration name="IsCore" type="String" />
+      </Declarations>
+    </ProcessContext>
+    <EntryActions>
+      <!-- M2C: only the isCore probe runs unconditionally on entry. The legacy LoCustomerMetaTypes
+           load (which queries Account_Template__c) is moved into the legacy branch of the body
+           below so core users do not hit "no such table: Account_Template__c". -->
+      <Action actionType="LOGIC" name="checkIsCore" call="Utils.isCoreMode">
+        <Return name="ProcessContext::IsCore" />
+      </Action>
+    </EntryActions>
+  </Entry>
+  <Body>
+    <Actions>
+      <!-- M2C: in core, BpaMeta types are not present so the wizard's meta-picker is meaningless.
+           Skip the LOAD + view and complete the process immediately so the caller proceeds with create. -->
+      <Action name="IsCoreDecision" actionType="DECISION" parameter="ProcessContext::IsCore">
+        <Case value="true" action="EndCore" />
+        <Case value="1" action="EndCore" />
+        <CaseElse action="GetCustomerMetaTypes" />
+      </Action>
+      <Action name="GetCustomerMetaTypes" actionType="LOAD" type="LoCustomerMetaTypes">
+        <Return name="ProcessContext::CustomerMetaTypeList" />
+        <TransitionTo action="setFirstItem" />
+      </Action>
+      <Action actionType="LOGIC" name="setFirstItem" call="ProcessContext::CustomerMetaTypeList.getFirstItemPKey">
+        <Return name="ProcessContext::BpaMetaPKey" />
+        <TransitionTo action="ShowView" />
+      </Action>
+      <Action actionType="VIEW" name="ShowView">
+        <UIDescription>Customer::CreateCustomerWizardUI</UIDescription>
+        <Events>
+          <Event name="createCustomer" action="End" />
+        </Events>
+      </Action>
+      <Action actionType="END" name="End">
+        <ReturnValues>
+          <Return name="bpaMetaName" value="ProcessContext::BpaMetaName" />
+          <Return name="bpaMetaPKey" value="ProcessContext::BpaMetaPKey" />
+          <Return name="buttonPressed" value="Event.buttonPressed" />
+        </ReturnValues>
+      </Action>
+      <!-- M2C: terminal action used when the wizard is skipped in core mode. We return a hardcoded
+           buttonPressed = "createCustomer" so the parent (Customer_ReviewCaptureProcess) treats this
+           as a confirmed create and proceeds, matching the legacy UI button event payload. -->
+      <Action actionType="END" name="EndCore">
+        <ReturnValues>
+          <Return name="bpaMetaName" value="ProcessContext::BpaMetaName" />
+          <Return name="bpaMetaPKey" value="ProcessContext::BpaMetaPKey" />
+          <Return name="buttonPressed" value="createCustomer" type="Literal" />
+        </ReturnValues>
+      </Action>
+    </Actions>
+  </Body>
+</Process>

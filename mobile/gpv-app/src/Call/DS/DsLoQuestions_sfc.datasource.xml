@@ -1,0 +1,866 @@
+<DataSource name="DsLoQuestions" backendSystem="sfc" objectClass="LoQuestions" businessObjectClass="LoQuestions" external="true" distinct="false" editableEntity="RetailVisitKpi" readOnly="false" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Visit_Job__c.Id -> RetailVisitKpi.Id -->
+    <Attribute name="pKey" table="RetailVisitKpi" column="Id" />
+    <!-- MIGRATION: Job_Definition_List__c.Description_#Language#__c -> AssessmentTaskDefinition.Description -->
+    <Attribute name="jobDefinitionListText" table="AssessmentTaskDefinition" column="Description" />
+    <!-- MIGRATION: Job_Definition_Template__c.Description_#Language#__c -> AssessmentIndicatorDefinition.Description -->
+    <Attribute name="questionText" table="AssessmentIndicatorDefinition" column="Description" />
+    <!-- MIGRATION: Data_Type__c.Data_Type__c -> AssessmentIndicatorDefinition.DataType -->
+    <Attribute name="dataType" table="AssessmentIndicatorDefinition" column="DataType" />
+    <!-- MIGRATION: Data_Type__c.Data_Length__c -> AssessmentIndicatorDefinition.DataLength -->
+    <Attribute name="dataLength" table="AssessmentIndicatorDefinition" column="DataLength" />
+    <DerivedAttribute name="toggleId" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Value__c -> typed CASE on AID.DataType in SQL (ActualBooleanValue / ActualStringValue / ActualDateTimeValue / ActualIntegerValue / ActualDecimalValue) -->
+    <DerivedAttribute name="value" value="' '" />
+    <DerivedAttribute name="defaultValue" value="' '" />
+    <!-- MIGRATION: Job_Definition_Template__c.Use_Stepper__c -> AssessmentIndicatorDefinition.ShouldUseStepper -->
+    <Attribute name="useStepper" table="AssessmentIndicatorDefinition" column="ShouldUseStepper" />
+    <!-- MIGRATION: Job_Definition_Template__c.Step_Size__c -> AssessmentIndicatorDefinition.StepSize -->
+    <Attribute name="stepSize" table="AssessmentIndicatorDefinition" column="StepSize" />
+    <!-- MIGRATION: Job_Definition_Template__c.Consider_Min_Value__c -> deprecated (no equivalent in core model) -->
+    <DerivedAttribute name="considerMinValue" value="'0'" />
+    <DerivedAttribute name="minValue" value="' '" />
+    <!-- MIGRATION: Job_Definition_Template__c.Min_Date_Policy__c -> AssessmentIndicatorDefinition.MinimumDatePolicy -->
+    <Attribute name="minDatePolicy" table="AssessmentIndicatorDefinition" column="MinimumDatePolicy" />
+    <!-- MIGRATION: Job_Definition_Template__c.Consider_Max_Value__c -> deprecated (no equivalent in core model) -->
+    <DerivedAttribute name="considerMaxValue" value="'0'" />
+    <DerivedAttribute name="maxValue" value="' '" />
+    <!-- MIGRATION: Data_Type__c.Data_Length_Decimal_Places__c -> AssessmentIndicatorDefinition.DecimalScale -->
+    <Attribute name="decimalPlaces" table="AssessmentIndicatorDefinition" column="DecimalScale" />
+    <!-- MIGRATION: Job_Definition_Template__c.Max_Date_Policy__c -> AssessmentIndicatorDefinition.MaximumDatePolicy -->
+    <Attribute name="maxDatePolicy" table="AssessmentIndicatorDefinition" column="MaximumDatePolicy" />
+    <!-- MIGRATION: Visit_Job__c.POS__c -> RetailVisitKpi.InStoreLocationId -->
+    <!-- M2C_TODO_INSTORELOCATION_REPLACE - (Revisit in R266 when new POS table is available) -->
+    <DerivedAttribute name="posId" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Visit__c -> RetailVisitKpi.VisitId -->
+    <Attribute name="clbMainPKey" table="RetailVisitKpi" column="VisitId" />
+    <!-- MIGRATION: Visit_Job__c.Done__c -> existence-based CASE on RetailVisitKpi.Id in SQL (reactive model) -->
+    <DerivedAttribute name="done" value="'0'" />
+    <!-- In Core, the Id of the existing AssessmentIndValue child for a Toggle question. Empty when no AIV exists yet. -->
+    <DerivedAttribute name="aivPKey" value="' '" />
+    <!-- In Core, the Id of the current-visit RetailVisitKpi for this slot. Empty when no RVKPI exists yet; drives INSERT vs UPDATE at save time (datatype-agnostic). -->
+    <DerivedAttribute name="rvkpiPKey" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Job_Definition_Template__c -> RetailVisitKpi.AssessmentIndDefinitionId -->
+    <Attribute name="jobDefinitionMetaPKey" table="RetailVisitKpi" column="AssessmentIndDefinitionId" />
+    <!-- MIGRATION: Visit_Job__c.Job_Definition__c -> deprecated -->
+    <DerivedAttribute name="jobDefinitionPKey" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Job_List__c -> RetailVisitKpi.AssessmentTaskId -->
+    <Attribute name="jobListPKey" table="RetailVisitKpi" column="AssessmentTaskId" />
+    <!-- MIGRATION: Visit_Job__c.Last_Value__c -> derived in SQL via LEFT JOIN prevRVK to previous completed visit's RetailVisitKpi -->
+    <DerivedAttribute name="lastValue" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Manually__c -> ResponseType CASE in SQL (combined with done in ResponseType field) -->
+    <DerivedAttribute name="manual" value="'0'" />
+    <!-- MIGRATION: Visit_Job__c.Product__c -> RetailVisitKpi.ProductId -->
+    <Attribute name="prdMainPKey" table="RetailVisitKpi" column="ProductId" />
+    <!-- sort: DomString within-group key = zero-padded DisplayOrder || question text. Drives GroupedList sortInsideGroupBy and the BL orderBy for deterministic ordering (DisplayOrder, then text on ties). -->
+    <DerivedAttribute name="sort" value="' '" />
+    <!-- MIGRATION: Visit_Job__c.Visit_Date__c -> Visit.PlannedVisitStartTime via join (Pattern 10) -->
+    <DerivedAttribute name="visitDate" value="' '" />
+    <DerivedAttribute name="visitTime" value="' '" />
+    <DerivedAttribute name="clbPOSCheckPKey" value="' '" />
+    <DerivedAttribute name="pOS" value="'0'" />
+    <DerivedAttribute name="listed" value="'1'" />
+    <DerivedAttribute name="planned" value="' '" />
+    <DerivedAttribute name="history" value="' '" />
+    <DerivedAttribute name="prdPOSContentPKey" value="' '" />
+    <DerivedAttribute name="targetValue" value="' '" />
+    <DerivedAttribute name="thresholdViolation" value="' '" />
+    <DerivedAttribute name="jobMetaPKey" value="' '" />
+    <Attribute name="bpaMainPKey" table="Visit" column="AccountId" />
+    <!-- MIGRATION: jobActionSuccess derived from AsmtAssociationType via CASE in SQL (CurrentVisit→Validation, NextVisit→Detach, else→None). -->
+    <Attribute name="jobActionSuccess" table="AssessmentTaskIndDefinition" column="AsmtAssociationType" />
+    <!-- MIGRATION: Job_DL_Job_Definition_Template__c.Mandatory__c -> AssessmentTaskIndDefinition.IsMandatory -->
+    <Attribute name="mandatory" table="AssessmentTaskIndDefinition" column="IsMandatory" />
+    <DerivedAttribute name="mandatoryImageId" value="'Mandatory'" />
+    <DerivedAttribute name="cameraIcon" value="'CapturePictureIcon'" />
+    <!-- MIGRATION: Job_DL_Job_Definition_Template__c.Condition_Answers__c -> Pattern 3 typed CASE in SQL -->
+    <DerivedAttribute name="conditionAnswers" value="' '" />
+    <!-- MIGRATION: conditionOperator: SF core uses 'Equals'/'NotEquals'; evaluateQuestions expects 'In'/'Not In' — mapped via CASE in SQL -->
+    <DerivedAttribute name="conditionOperator" value="''" />
+    <!-- MIGRATION: condition resolved to sibling parentATI.Id (AssessmentTaskIndDefinition.Id) — evaluateQuestions dictionary is keyed by ATI.Id (jobDefinitionPKey), not AssessmentIndicatorDefinition.Id -->
+    <DerivedAttribute name="condition" value="''" />
+    <!-- MIGRATION: Job_DL_Job_Definition_Template__c.Consider_Score__c -> AssessmentTaskIndDefinition.IsScoreRelevant.
+         Legacy Consider_Score__c is a 'Yes'/'No' picklist; core IsScoreRelevant is a '1'/'0' Boolean.
+         Normalized to 'Yes'/'No' via CASE in SQL so the BL comparison stays mode-agnostic. -->
+    <Attribute name="considerScore" table="AssessmentTaskIndDefinition" column="IsScoreRelevant" />
+    <!-- MIGRATION: Job_DL_Job_Definition_Template__c.Score__c -> AssessmentTaskIndDefinition.Score -->
+    <Attribute name="score" table="AssessmentTaskIndDefinition" column="Score" />
+    <!-- MIGRATION: Job_DL_Job_Definition_Template__c.Score_Relevant_Answers__c -> Pattern 3 typed CASE in SQL -->
+    <DerivedAttribute name="scoreAnswers" value="' '" />
+    <!-- MIGRATION: Job_Definition_List__c.Id -> AssessmentTaskDefinition.Id -->
+    <Attribute name="jobDefListPKey" table="AssessmentTaskDefinition" column="Id" />
+    <DerivedAttribute name="visible" value="'1'" />
+  </Attributes>
+  <Entities>
+    <!-- MIGRATION: entity updated from Visit_Job__c to RetailVisitKpi -->
+    <Entity name="RetailVisitKpi" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+   jsonQuery = Utils.convertDsParamsOldToNew(jsonQuery);
+
+var clbManualQuestionGroupName = "";
+var addCond = "";
+var considerPOSCheck = "";
+var clbMainPKey = "";
+var bpaMainPKey = "";
+var clbMetaPKey = "";
+var validFrom = "";
+var validThru = "";
+var timeFrom = "";
+var cameraIconCond = "";
+var responsiblePKey = "";
+var ownerPKey = "";
+
+if(Utils.isDefined(jsonQuery.clbManualQuestionGroupName)) {
+ clbManualQuestionGroupName = Utils.convertForDBParam(jsonQuery.clbManualQuestionGroupName);
+}
+// M2C_TODO_INSTORELOCATION_REPLACE: POS-related Store questions are not supported in v1.
+// Always exclude AssessmentContext = 'InStore' regardless of considerPOSCheck.
+// Revisit once the replacement entity for InStoreLocation lands; at that point
+// the considerPOSCheck-driven branch should be restored (or replaced) so POS
+// questions can be re-enabled per VisitSpec configuration.
+addCond += " AND AssessmentIndicatorDefinition.AssessmentContext != 'InStore' ";
+// Also exclude blanks so context-less AIDs don't leak into the question list.
+addCond += " AND TRIM(AssessmentIndicatorDefinition.AssessmentContext) <> '' ";
+if(Utils.isDefined(jsonQuery.clbMainPKey)) {
+ clbMainPKey= Utils.convertForDBParam(jsonQuery.clbMainPKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.bpaMainPKey)) {
+ bpaMainPKey= Utils.convertForDBParam(jsonQuery.bpaMainPKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.clbMetaPKey)) {
+ clbMetaPKey = Utils.convertForDBParam(jsonQuery.clbMetaPKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.validFrom)) {
+ validFrom = Utils.convertForDBParam(jsonQuery.validFrom, "DomDate");
+}
+if(Utils.isDefined(jsonQuery.validThru)) {
+ validThru = Utils.convertForDBParam(jsonQuery.validThru, "DomDate");
+}
+if(Utils.isDefined(jsonQuery.responsiblePKey)) {
+ responsiblePKey = Utils.convertForDBParam(jsonQuery.responsiblePKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.ownerPKey)) {
+ ownerPKey = Utils.convertForDBParam(jsonQuery.ownerPKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.timeFrom)) {
+ timeFrom = Utils.convertForDBParam(jsonQuery.timeFrom, "DomTime");
+}
+if(Utils.isDefined(jsonQuery.cameraIconCond)) {
+ cameraIconCond = Utils.convertForDBParam(jsonQuery.cameraIconCond);
+}
+
+var sqlParams = {clbManualQuestionGroupName, clbMainPKey, bpaMainPKey, clbMetaPKey, validFrom, validThru, timeFrom, cameraIconCond, considerPOSCheck, responsiblePKey, ownerPKey};
+
+// MIGRATION: Block 1 — reactive model: FROM AssessmentTask (ATID-driven) LEFT JOIN RetailVisitKpi.
+// Previously FROM Visit_Job__c (pre-generated per question per visit). Now ATID defines the
+// question slots and RetailVisitKpi (LEFT JOIN) holds the answer when present.
+// done = existence of RetailVisitKpi record (Pattern §5.1).
+var sqlStmt = "";
+sqlStmt+= " SELECT COALESCE(RetailVisitKpi.Id, AssessmentTaskIndDefinition.Id) AS pKey ";
+// Per-type COALESCE: when the RetailVisitKpi LEFT JOIN produces no row (unanswered question),
+// every RetailVisitKpi.* column is SQL null and CAST(null AS TEXT) = null.  Use the same
+// default as DsLoJobDefinitions so that DB-loaded unanswered questions have the same initial
+// value as freshly created question items: '0' for Number/Decimal, ' ' for others.
+// Boolean defaults to ' ' (blank) rather than '0' so the NullableBoolean tri-state round-trips:
+// a cleared/never-answered boolean is stored as a null ActualBooleanValue (SaveAsync writes null
+// for the empty case) and re-surfaces here as the blank third state, keeping "cleared / never
+// answered" distinct from an explicit "False" (which CASTs to a non-null '0'/'false').
+// LastValue carry-forward fallback: when no current-visit RetailVisitKpi exists yet (question
+// unanswered this visit) AND the indicator is a 'LastValue' preset, fall back to the previous
+// completed visit's answer (prevRVK) so the pre-filled value survives the hand-off from Block 2.
+// Once an AssessmentTask is created for the ATD (e.g. a sibling question is answered), Block 2's
+// NOT EXISTS guard suppresses the carry-forward and this block takes over; without this fallback
+// the slot would show the raw unanswered default ('0'/' ') instead of the carried value. The
+// middle COALESCE arg yields NULL for non-LastValue indicators (inner CASE has no ELSE); for
+// answered rows the current RetailVisitKpi value wins, so behaviour is unchanged in those cases.
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CAST(RetailVisitKpi.ActualBooleanValue AS TEXT), CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualBooleanValue AS TEXT) END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(RetailVisitKpi.ActualDateTimeValue, CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN prevRVK.ActualDateTimeValue END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(RetailVisitKpi.ActualDecimalValue AS TEXT), CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualDecimalValue AS TEXT) END, '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CAST(RetailVisitKpi.ActualIntegerValue AS TEXT), CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualIntegerValue AS TEXT) END, '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(RetailVisitKpi.ActualStringValue, CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN prevRVK.ActualStringValue END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN (SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = prevRVK.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1) END, ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS value ";
+sqlStmt+= "   ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN '0' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN ' ' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN ' ' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN '0' ";
+sqlStmt+= "     END AS defaultValue ";
+sqlStmt+= " 	,Visit.AccountId AS bpaMainPKey ";
+sqlStmt+= " 	,#clbMainPKey# AS clbMainPKey ";
+sqlStmt+= " 	,CASE WHEN RetailVisitKpi.Id IS NOT NULL THEN '1' ELSE '0' END AS done ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.AsmtAssociationType WHEN 'CurrentVisit' THEN 'Validation' WHEN 'NextVisit' THEN 'Detach' ELSE 'None' END AS jobActionSuccess ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.AssessmentIndDefinitionId AS jobDefinitionMetaPKey ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Id AS jobDefinitionPKey ";
+sqlStmt+= " 	,AssessmentTask.Id AS jobListPKey ";
+sqlStmt+= " 	,' ' AS jobMetaPKey ";
+// Pattern 10 (variant): lastValue derived from previous completed visit's RetailVisitKpi for same AID.
+// Same account + VisitSpecId as current call; most recent completed visit before validFrom.
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualBooleanValue AS TEXT) END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN prevRVK.ActualDateTimeValue END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualDecimalValue AS TEXT) END, '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN CAST(prevRVK.ActualIntegerValue AS TEXT) END, '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN prevRVK.ActualStringValue END, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE(CASE WHEN AssessmentTaskIndDefinition.PresetType = 'LastValue' THEN (SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = prevRVK.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1) END, ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS lastValue ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.IsMandatory AS mandatory ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Boolean' THEN CASE WHEN AssessmentTaskIndDefinition.HasCondAnswerBoolean = '1' THEN 'true;' ELSE 'false;' END ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'DateTime' THEN (AssessmentTaskIndDefinition.ConditionalAnswerDateTime || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Decimal' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerDecimal AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Number' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerNumber AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'String' THEN (AssessmentTaskIndDefinition.ConditionalAnswerString || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Picklist' THEN COALESCE((SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = AssessmentTaskIndDefinition.Id AND AIV2.AssessmentValueCategory IN ('Condition', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1'), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS conditionAnswers ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.ConditionComparisonOperator WHEN 'Equals' THEN 'In' WHEN 'NotEquals' THEN 'Not In' ELSE AssessmentTaskIndDefinition.ConditionComparisonOperator END AS conditionOperator ";
+sqlStmt+= " 	,parentATI.Id AS condition ";
+sqlStmt+= " 	,CASE WHEN AssessmentTaskIndDefinition.IsScoreRelevant = '1' THEN 'Yes' ELSE 'No' END AS considerScore ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Score AS score ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN CASE WHEN AssessmentTaskIndDefinition.HasScoreAnswerBoolean = '1' THEN 'true;' ELSE 'false;' END ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN AssessmentTaskIndDefinition.ScoreAnswerDateTime ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerDecimal AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerNumber AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN AssessmentTaskIndDefinition.ScoreAnswerString ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = AssessmentTaskIndDefinition.Id AND AIV2.AssessmentValueCategory IN ('Score', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1'), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS scoreAnswers ";
+sqlStmt+= " 	,AssessmentTaskDefinition.Id AS jobDefListPKey ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentTaskIndDefinition.IsMandatory = '1' ";
+sqlStmt+= " 			THEN 'Mandatory' ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS mandatoryImageId ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.IsMediaCptrRqr = '1' ";
+sqlStmt+= " 			THEN #cameraIconCond# ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS cameraIcon ";
+sqlStmt+= " 	,CASE WHEN RetailVisitKpi.ResponseType = 'Manual' THEN '1' ELSE '0' END AS manual ";
+// COALESCE: for unanswered questions no RetailVisitKpi row exists yet, so the LEFT JOIN
+// produces null for every RetailVisitKpi.* column including ProductId. A direct query
+// "SELECT * FROM RetailVisitKpi WHERE ProductId = ' '" returns answered rows correctly
+// (the sync framework normalises null to ' ' on write), but those unanswered question
+// slots have no row at all and are invisible to such a query.
+// COALESCE converts the LEFT JOIN null to ' ' so the BL check (prdMainPKey == ' ')
+// works uniformly without any isCore() branching in JS.
+sqlStmt+= " 	,COALESCE(RetailVisitKpi.ProductId, ' ') AS prdMainPKey ";
+// Deterministic order for the flat list the BL sorts via orderBy({sort:'ASC'}): group key first (so groups stay contiguous and don't interleave in the GroupedList), then DisplayOrder (zero-padded to 10 for numeric ordering), then question text as tiebreaker. DomText 'sort' carries the composite; the constant group prefix is harmless to sortInsideGroupBy.
+sqlStmt+= " 	,REPLACE((CASE WHEN AssessmentTaskDefinition.Description IS NULL THEN #clbManualQuestionGroupName# ELSE AssessmentTaskDefinition.Description END) || substr('0000000000' || COALESCE(AssessmentTaskIndDefinition.DisplayOrder, 0), -10, 10) || substr(COALESCE(AssessmentIndicatorDefinition.Description, ' '), 1, 5), ' ', '') AS sort";
+sqlStmt+= " 	,#dateAsStringLocaltime('Visit.PlannedVisitStartTime')# AS visitDate ";
+sqlStmt+= " 	,' ' AS visitTime ";
+sqlStmt+= " 	,' ' AS clbPOSCheckPKey ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '1' ELSE '0' END AS pOS ";
+sqlStmt+= " 	,'1' AS listed ";
+sqlStmt+= " 	,'0' AS planned ";
+sqlStmt+= " 	,'0' AS history ";
+sqlStmt+= " 	,' ' AS prdPOSContentPKey ";
+sqlStmt+= " 	,' ' AS targetValue ";
+sqlStmt+= " 	,' ' AS thresholdViolation ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN AssessmentIndicatorDefinition.Name ELSE ' ' END AS toggleId ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.StepSize AS stepSize ";
+sqlStmt+= "  ,'0' AS considerMinValue ";
+sqlStmt+= "  ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     COALESCE(CAST(AssessmentIndicatorDefinition.MinimumValue AS TEXT), '-9999999') ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS minValue , ";
+sqlStmt+= "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.MaximumValue IS NOT NULL AND AssessmentIndicatorDefinition.MaximumValue != 0 THEN CAST(AssessmentIndicatorDefinition.MaximumValue AS TEXT) ELSE '9999999' END ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS maxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MinimumDatePolicy AS minDatePolicy ";
+sqlStmt+= "  ,'0' AS considerMaxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.Description AS questionText ";
+sqlStmt+= " 	,'1' AS visible ";
+sqlStmt+= " 	,CASE WHEN AssessmentTaskDefinition.Description IS NULL THEN #clbManualQuestionGroupName# ELSE AssessmentTaskDefinition.Description END AS jobDefinitionListText ";
+// M2C_TODO_INSTORELOCATION_REPLACE --> (Revisit in R266 when new POS table is available)
+sqlStmt+= " 	,' ' AS posId ";
+// Scalar subquery: returns the existing AIV.Id for this RVKPI (empty when no AIV exists yet).
+// Used at save time to decide INSERT vs UPDATE for the AssessmentIndValue child record.
+sqlStmt+= " 	,(SELECT AssessmentIndValue.Id FROM AssessmentIndValue WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' LIMIT 1) AS aivPKey ";
+// The current-visit RVKPI id for this slot (empty when the LEFT JOIN misses, i.e. unanswered). Drives INSERT vs UPDATE at save time.
+sqlStmt+= " 	,COALESCE(RetailVisitKpi.Id, ' ') AS rvkpiPKey ";
+sqlStmt+= " FROM AssessmentTask ";
+sqlStmt+= " 	INNER JOIN AssessmentTaskDefinition ON AssessmentTaskDefinition.Id = AssessmentTask.AssessmentTaskDefinitionId ";
+sqlStmt+= " 	AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskIndDefinition.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= " 	AND AssessmentTaskIndDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentIndicatorDefinition ON AssessmentIndicatorDefinition.Id = AssessmentTaskIndDefinition.AssessmentIndDefinitionId ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT JOIN RetailVisitKpi ON RetailVisitKpi.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.AssessmentIndDefinitionId ";
+sqlStmt+= " 		AND RetailVisitKpi.AssessmentTaskId = AssessmentTask.Id ";
+sqlStmt+= " 		AND RetailVisitKpi.VisitId = #clbMainPKey# ";
+sqlStmt+= " 		AND RetailVisitKpi.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT JOIN AssessmentIndicatorDefinition parentAID ON parentAID.Id = AssessmentTaskIndDefinition.ConditionAsmtIndDefId ";
+sqlStmt+= " 	AND parentAID.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT JOIN AssessmentTaskIndDefinition parentATI ON parentATI.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.ConditionAsmtIndDefId AND parentATI.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= " 	AND parentATI.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT OUTER JOIN Visit ON Visit.Id = AssessmentTask.ParentId ";
+sqlStmt+= " 	AND Visit.IsDeleted <> '1' ";
+// prevRVK: answer from the most recent completed visit for the same account + VisitSpecId,
+// scoped to the same AssessmentIndicatorDefinition. Drives lastValue derivation.
+sqlStmt+= " 	LEFT JOIN RetailVisitKpi prevRVK ";
+sqlStmt+= " 		ON prevRVK.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.AssessmentIndDefinitionId ";
+sqlStmt+= " 		AND prevRVK.IsDeleted <> '1' ";
+sqlStmt+= " 		AND prevRVK.VisitId = (SELECT prevVisit.Id FROM Visit prevVisit ";
+sqlStmt+= " 			WHERE (#compareAsDate('prevVisit.PlannedVisitStartTime', 'DateTime', '<', #validFrom#, 'Date')# ";
+sqlStmt+= " 				OR (#compareAsDate('prevVisit.PlannedVisitStartTime', 'DateTime', '=', #validFrom#, 'Date')# ";
+sqlStmt+= " 				AND #timeAsStringLocaltime('prevVisit.PlannedVisitStartTime')# < #timeFrom#)) ";
+sqlStmt+= " 			AND prevVisit.AccountId = #bpaMainPKey# ";
+sqlStmt+= " 			AND prevVisit.Status = '" + BLConstants.VISIT.STATUS_COMPLETED + "' ";
+sqlStmt+= " 			AND prevVisit.VisitSpecId = #clbMetaPKey# ";
+sqlStmt+= " 			AND prevVisit.IsDeleted <> '1' ";
+sqlStmt+= " 			ORDER BY prevVisit.PlannedVisitStartTime DESC ";
+sqlStmt+= " 			LIMIT 1) ";
+sqlStmt+= " WHERE AssessmentTask.ParentId = #clbMainPKey# ";
+sqlStmt+= " AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# ";
+sqlStmt+= " AND AssessmentTask.IsDeleted <> '1' ";
+// Show question if answered in current visit, OR if AT is within validity AND no prior answer exists.
+sqlStmt+= " AND (RetailVisitKpi.Id IS NOT NULL OR (#compareAsDate('AssessmentTask.StartTime', 'DateTime', '<=', #validFrom#, 'Date')# AND #compareAsDate('AssessmentTask.EndTime', 'DateTime', '>=', #validFrom#, 'Date')# ";
+// Suppress the question if a valid RVKPI answer already exists for exactly this KPI on exactly this AssessmentTask, originating from a non-abandoned visit.
+sqlStmt+= " AND NOT EXISTS (SELECT 1 FROM RetailVisitKpi rvk2 INNER JOIN Visit prevV2 ON prevV2.Id = rvk2.VisitId AND prevV2.IsDeleted <> '1' WHERE rvk2.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.AssessmentIndDefinitionId AND rvk2.AssessmentTaskId = AssessmentTask.Id AND rvk2.IsDeleted <> '1' AND prevV2.Status <> '" + BLConstants.VISIT.STATUS_ABANDONED + "'))) ";
+sqlStmt+= " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.IsActive = '1' ";
+// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+sqlStmt+= " AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsActive = '1' ";
+// Pattern 9: Replacement for Job_Definition_List__c.Approval_State__c <> 'Canceled'.
+// No approval-state field in core model; validity expressed via date window (today must fall within ATD window).
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.AssessmentContext != 'StoreInStore' ";
+// Core consolidates Safety/Vehicle/Asset checks, account tasks and picture audits into AssessmentTask with a TaskType discriminator. Exclude the types handled by dedicated screens so their answers don't leak into the question list.
+sqlStmt+= " AND AssessmentTask.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit') ";
+// Management-type gating (mirrors DsLoJobDefinitions_sfc). A management-type AssessmentTask can be
+// pre-attached to the visit (ParentId = current visit) yet belong to a management type the current
+// user does not hold on THIS account. DsLoJobDefinitions correctly excludes it, but this reactive
+// question path (FROM AssessmentTask via ParentId) would otherwise surface its questions anyway.
+// Suppress them here so the behaviour matches Desktop, where such questions are not shown.
+// Job_Definition_List__c.Default_Management_Type__c -> AssessmentTaskDefinition.BusinessFunction
+// Account_Manager__c.Management_Type__c -> AccountTeamMemberPeriod.RoleInTerritory2
+// Account_Manager__c.User__c -> AccountTeamMemberPeriod.UserId; .Account__c -> .AccountId
+// Account_Manager__c.Valid_From__c/Valid_Thru__c -> AccountTeamMemberPeriod.StartDate/EndDate
+sqlStmt+= " AND ( ";
+// Case 1: BusinessFunction is empty - show to all users. Normalise with COALESCE(TRIM(...),'')
+// so a genuine SQL NULL or a whitespace-only value is treated the same as the blank marker
+// and does not fall through to the manager check below.
+sqlStmt+= "   COALESCE(TRIM(AssessmentTaskDefinition.BusinessFunction), '') = '' ";
+// Case 2: BusinessFunction set - user must be a manager of THIS call's account for the management type.
+// Match the responsible user, falling back to the owner when no responsible user is set.
+sqlStmt+= "   OR (COALESCE(TRIM(AssessmentTaskDefinition.BusinessFunction), '') <> '' ";
+sqlStmt+= "       AND EXISTS ( ";
+sqlStmt+= "         SELECT NULL FROM AccountTeamMemberPeriod AS AM ";
+sqlStmt+= "         WHERE AM.StartDate <= #validThru# ";
+sqlStmt+= "         AND AM.EndDate >= #validFrom# ";
+sqlStmt+= "         AND AM.IsDeleted <> '1' ";
+sqlStmt+= "         AND AM.UsageType = 'Trade' ";
+sqlStmt+= "         AND AM.RoleInTerritory2 = AssessmentTaskDefinition.BusinessFunction ";
+sqlStmt+= "         AND AM.UserId = COALESCE(NULLIF(TRIM(#responsiblePKey#), ''), NULLIF(TRIM(#ownerPKey#), '')) ";
+sqlStmt+= "         AND AM.AccountId = #bpaMainPKey# ";
+sqlStmt+= "       ) ";
+sqlStmt+= "   ) ";
+sqlStmt+= " ) ";
+sqlStmt+=   addCond;
+
+// Block 1b — Answered RVKPIs on the current visit where the AT is demagnetized.
+// MP parity: DsLoQuestions_sf Block 1 loads Visit_Job__c by Visit__c alone, independent of
+// Job_List__c.Visit__c. In Core, after demagnetization (ParentId cleared), Block 1 misses
+// these answers. This UNION ensures previously answered questions remain visible.
+sqlStmt+= "UNION ";
+sqlStmt+= " SELECT RetailVisitKpi.Id AS pKey ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CAST(RetailVisitKpi.ActualBooleanValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(RetailVisitKpi.ActualDateTimeValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(RetailVisitKpi.ActualDecimalValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CAST(RetailVisitKpi.ActualIntegerValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(RetailVisitKpi.ActualStringValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS value ";
+sqlStmt+= "   ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN '0' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN ";
+sqlStmt+= "       CASE WHEN substr(AssessmentIndicatorDefinition.Name, 4) = 'Bool' THEN '0' ";
+sqlStmt+= "       ELSE ' ' ";
+sqlStmt+= "       END ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN ' ' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN '0' ";
+sqlStmt+= "     END AS defaultValue ";
+sqlStmt+= " 	,#bpaMainPKey# AS bpaMainPKey ";
+sqlStmt+= " 	,#clbMainPKey# AS clbMainPKey ";
+sqlStmt+= " 	,'1' AS done ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.AsmtAssociationType WHEN 'CurrentVisit' THEN 'Validation' WHEN 'NextVisit' THEN 'Detach' ELSE 'None' END AS jobActionSuccess ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.AssessmentIndDefinitionId AS jobDefinitionMetaPKey ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Id AS jobDefinitionPKey ";
+sqlStmt+= " 	,AssessmentTask.Id AS jobListPKey ";
+sqlStmt+= " 	,' ' AS jobMetaPKey ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CAST(RetailVisitKpi.ActualBooleanValue AS TEXT), ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(RetailVisitKpi.ActualDateTimeValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(RetailVisitKpi.ActualDecimalValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CAST(RetailVisitKpi.ActualIntegerValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(RetailVisitKpi.ActualStringValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS lastValue ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.IsMandatory AS mandatory ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Boolean' THEN CASE WHEN AssessmentTaskIndDefinition.HasCondAnswerBoolean = '1' THEN 'true;' ELSE 'false;' END ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'DateTime' THEN (AssessmentTaskIndDefinition.ConditionalAnswerDateTime || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Decimal' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerDecimal AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Number' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerNumber AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'String' THEN (AssessmentTaskIndDefinition.ConditionalAnswerString || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Picklist' THEN (SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = parentATI.Id AND AIV2.AssessmentValueCategory IN ('Condition', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS conditionAnswers ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.ConditionComparisonOperator WHEN 'Equals' THEN 'In' WHEN 'NotEquals' THEN 'Not In' ELSE AssessmentTaskIndDefinition.ConditionComparisonOperator END AS conditionOperator ";
+sqlStmt+= " 	,parentATI.Id AS condition ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.IsScoreRelevant AS considerScore ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Score AS score ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN AssessmentTaskIndDefinition.HasScoreAnswerBoolean ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN AssessmentTaskIndDefinition.ScoreAnswerDateTime ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerDecimal AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerNumber AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN AssessmentTaskIndDefinition.ScoreAnswerString ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = AssessmentTaskIndDefinition.Id AND AIV2.AssessmentValueCategory IN ('Score', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1'), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS scoreAnswers ";
+sqlStmt+= " 	,AssessmentTaskDefinition.Id AS jobDefListPKey ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentTaskIndDefinition.IsMandatory = '1' ";
+sqlStmt+= " 			THEN 'Mandatory' ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS mandatoryImageId ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.IsMediaCptrRqr = '1' ";
+sqlStmt+= " 			THEN #cameraIconCond# ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS cameraIcon ";
+sqlStmt+= " 	,CASE WHEN RetailVisitKpi.ResponseType = 'Manual' THEN '1' ELSE '0' END AS manual ";
+sqlStmt+= " 	,COALESCE(RetailVisitKpi.ProductId, ' ') AS prdMainPKey ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.DisplayOrder AS sort ";
+sqlStmt+= " 	,#dateAsStringLocaltime('Visit.PlannedVisitStartTime')# AS visitDate ";
+sqlStmt+= " 	,' ' AS visitTime ";
+sqlStmt+= " 	,' ' AS clbPOSCheckPKey ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '1' ELSE '0' END AS pOS ";
+sqlStmt+= " 	,'1' AS listed ";
+sqlStmt+= " 	,'0' AS planned ";
+sqlStmt+= " 	,'0' AS history ";
+sqlStmt+= " 	,' ' AS prdPOSContentPKey ";
+sqlStmt+= " 	,' ' AS targetValue ";
+sqlStmt+= " 	,' ' AS thresholdViolation ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN AssessmentIndicatorDefinition.Name ELSE ' ' END AS toggleId ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.StepSize AS stepSize ";
+sqlStmt+= "  ,'0' AS considerMinValue ";
+sqlStmt+= "  ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     COALESCE(CAST(AssessmentIndicatorDefinition.MinimumValue AS TEXT), '-9999999') ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS minValue , ";
+sqlStmt+= "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     COALESCE(CAST(AssessmentIndicatorDefinition.MaximumValue AS TEXT), '9999999') ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS maxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MinimumDatePolicy AS minDatePolicy ";
+sqlStmt+= "  ,'0' AS considerMaxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.Description AS questionText ";
+sqlStmt+= " 	,'1' AS visible ";
+sqlStmt+= " 	,CASE WHEN AssessmentTaskDefinition.Description IS NULL THEN #clbManualQuestionGroupName# ELSE AssessmentTaskDefinition.Description END AS jobDefinitionListText ";
+sqlStmt+= " 	,' ' AS posId ";
+sqlStmt+= " 	,(SELECT AssessmentIndValue.Id FROM AssessmentIndValue WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' LIMIT 1) AS aivPKey ";
+sqlStmt+= " 	,RetailVisitKpi.Id AS rvkpiPKey ";
+sqlStmt+= " FROM RetailVisitKpi ";
+sqlStmt+= " 	INNER JOIN AssessmentTask ON AssessmentTask.Id = RetailVisitKpi.AssessmentTaskId ";
+sqlStmt+= " 	AND AssessmentTask.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentTaskDefinition ON AssessmentTaskDefinition.Id = AssessmentTask.AssessmentTaskDefinitionId ";
+sqlStmt+= " 	AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskIndDefinition.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= " 		AND AssessmentTaskIndDefinition.AssessmentIndDefinitionId = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= " 	AND AssessmentTaskIndDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentIndicatorDefinition ON AssessmentIndicatorDefinition.Id = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT JOIN AssessmentIndicatorDefinition parentAID ON parentAID.Id = AssessmentTaskIndDefinition.ConditionAsmtIndDefId ";
+sqlStmt+= " 	AND parentAID.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT JOIN AssessmentTaskIndDefinition parentATI ON parentATI.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.ConditionAsmtIndDefId AND parentATI.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= " 	AND parentATI.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT OUTER JOIN Visit ON Visit.Id = RetailVisitKpi.VisitId ";
+sqlStmt+= " 	AND Visit.IsDeleted <> '1' ";
+sqlStmt+= " WHERE RetailVisitKpi.VisitId = #clbMainPKey# ";
+sqlStmt+= " AND RetailVisitKpi.IsDeleted <> '1' ";
+sqlStmt+= " AND AssessmentTask.ParentId <> #clbMainPKey# ";
+sqlStmt+= " AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# ";
+sqlStmt+= " AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.IsActive = '1' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') ";
+sqlStmt+= " AND AssessmentTaskDefinition.IsActive = '1' ";
+sqlStmt+= " AND AssessmentIndicatorDefinition.AssessmentContext != 'StoreInStore' ";
+sqlStmt+=   addCond;
+
+//Only if relevant JobDefinitions for LastValue exist
+if (!Utils.isEmptyString(jsonQuery.jobDefPKeys)) {
+sqlStmt+= "UNION  ";
+sqlStmt+= " ";
+
+// MIGRATION: Block 2 — last value from previous completed visit.
+// Still queries RetailVisitKpi (answered records) from the previous visit.
+// Presetting__c = 'LastValue' -> AssessmentTaskIndDefinition.PresetType = 'LastValue' (Pattern 7; ATID-only, no AID fallback — W-23606850).
+// Visit.Visit_Template__c -> Visit.VisitSpecId.
+sqlStmt+= " SELECT 'Local___xxx' || RetailVisitKpi.Id AS pKey ";
+// Per-type COALESCE: when the RetailVisitKpi LEFT JOIN produces no row (unanswered question),
+// every RetailVisitKpi.* column is SQL null and CAST(null AS TEXT) = null.  Use the same
+// default as DsLoJobDefinitions so that DB-loaded unanswered questions have the same initial
+// value as freshly created question items: '0' for Number/Decimal, ' ' for others.
+// Boolean defaults to ' ' (blank) rather than '0' so the NullableBoolean tri-state round-trips:
+// a cleared/never-answered boolean is stored as a null ActualBooleanValue (SaveAsync writes null
+// for the empty case) and re-surfaces here as the blank third state, keeping "cleared / never
+// answered" distinct from an explicit "False" (which CASTs to a non-null '0'/'false').
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CAST(RetailVisitKpi.ActualBooleanValue AS TEXT), ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(RetailVisitKpi.ActualDateTimeValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(RetailVisitKpi.ActualDecimalValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CAST(RetailVisitKpi.ActualIntegerValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(RetailVisitKpi.ActualStringValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS value ";
+sqlStmt+= "   ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN '0' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN ' ' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN ' ' ";
+sqlStmt+= "     WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN '0' ";
+sqlStmt+= "     END AS defaultValue ";
+sqlStmt+= " 	,#bpaMainPKey# AS bpaMainPKey ";
+sqlStmt+= " 	,RetailVisitKpi.VisitId AS clbMainPKey ";
+sqlStmt+= " 	,'0' AS done ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.AsmtAssociationType WHEN 'CurrentVisit' THEN 'Validation' WHEN 'NextVisit' THEN 'Detach' ELSE 'None' END AS jobActionSuccess ";
+sqlStmt+= " 	,RetailVisitKpi.AssessmentIndDefinitionId AS jobDefinitionMetaPKey ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Id AS jobDefinitionPKey ";
+sqlStmt+= " 	,RetailVisitKpi.AssessmentTaskId AS jobListPKey ";
+sqlStmt+= " 	,' ' AS jobMetaPKey ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN CAST(RetailVisitKpi.ActualBooleanValue AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN RetailVisitKpi.ActualDateTimeValue ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN CAST(RetailVisitKpi.ActualDecimalValue AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN CAST(RetailVisitKpi.ActualIntegerValue AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN RetailVisitKpi.ActualStringValue ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS lastValue ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.IsMandatory AS mandatory ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Boolean' THEN CASE WHEN AssessmentTaskIndDefinition.HasCondAnswerBoolean = '1' THEN 'true;' ELSE 'false;' END ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'DateTime' THEN (AssessmentTaskIndDefinition.ConditionalAnswerDateTime || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Decimal' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerDecimal AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Number' THEN (CAST(AssessmentTaskIndDefinition.ConditionalAnswerNumber AS TEXT) || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'String' THEN (AssessmentTaskIndDefinition.ConditionalAnswerString || ';') ";
+sqlStmt+= " 		WHEN parentAID.DataType = 'Picklist' THEN COALESCE((SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = AssessmentTaskIndDefinition.Id AND AIV2.AssessmentValueCategory IN ('Condition', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1'), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS conditionAnswers ";
+sqlStmt+= " 	,CASE AssessmentTaskIndDefinition.ConditionComparisonOperator WHEN 'Equals' THEN 'In' WHEN 'NotEquals' THEN 'Not In' ELSE AssessmentTaskIndDefinition.ConditionComparisonOperator END AS conditionOperator ";
+sqlStmt+= " 	,parentATI.Id AS condition ";
+sqlStmt+= " 	,CASE WHEN AssessmentTaskIndDefinition.IsScoreRelevant = '1' THEN 'Yes' ELSE 'No' END AS considerScore ";
+sqlStmt+= " 	,AssessmentTaskIndDefinition.Score AS score ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN CASE WHEN AssessmentTaskIndDefinition.HasScoreAnswerBoolean = '1' THEN 'true;' ELSE 'false;' END ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN AssessmentTaskIndDefinition.ScoreAnswerDateTime ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerDecimal AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN CAST(AssessmentTaskIndDefinition.ScoreAnswerNumber AS TEXT) ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN AssessmentTaskIndDefinition.ScoreAnswerString ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT GROUP_CONCAT(AIDV2.Value, ';') || ';' FROM AssessmentIndValue AIV2 JOIN AssessmentIndDefinedValue AIDV2 ON AIDV2.Id = AIV2.AssessmentIndDefinedValueId WHERE AIV2.SourceObjectId = AssessmentTaskIndDefinition.Id AND AIV2.AssessmentValueCategory IN ('Score', 'ConditionAndScore') AND AIV2.IsDeleted <> '1' AND AIDV2.IsDeleted <> '1'), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS scoreAnswers ";
+sqlStmt+= " 	,AssessmentTaskDefinition.Id AS jobDefListPKey ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentTaskIndDefinition.IsMandatory = '1' ";
+sqlStmt+= " 			THEN 'Mandatory' ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS mandatoryImageId ";
+sqlStmt+= " 	,CASE  ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.IsMediaCptrRqr = '1' ";
+sqlStmt+= " 			THEN #cameraIconCond# ";
+sqlStmt+= " 		ELSE 'EmptyImage' ";
+sqlStmt+= " 		END AS cameraIcon ";
+sqlStmt+= " 	,CASE WHEN RetailVisitKpi.ResponseType = 'Manual' THEN '1' ELSE '0' END AS manual ";
+// COALESCE: RetailVisitKpi is the FROM table in this UNION branch so every row is an
+// answered record. The sync framework normalises null to ' ' on write, so ProductId is
+// already ' ' for non-product questions in practice. The COALESCE is kept as a defensive
+// guard in case the sync behaviour ever changes or a record arrives with a raw null.
+sqlStmt+= " 	,COALESCE(RetailVisitKpi.ProductId, ' ') AS prdMainPKey ";
+// Deterministic order for the flat list the BL sorts via orderBy({sort:'ASC'}): group key first (so groups stay contiguous and don't interleave in the GroupedList), then DisplayOrder (zero-padded to 10 for numeric ordering), then question text as tiebreaker. DomText 'sort' carries the composite; the constant group prefix is harmless to sortInsideGroupBy.
+sqlStmt+= " 	,REPLACE((CASE WHEN AssessmentTaskDefinition.Description IS NULL THEN #clbManualQuestionGroupName# ELSE AssessmentTaskDefinition.Description END) || substr('0000000000' || COALESCE(AssessmentTaskIndDefinition.DisplayOrder, 0), -10, 10) || substr(COALESCE(AssessmentIndicatorDefinition.Description, ' '), 1, 5), ' ', '') AS sort";
+sqlStmt+= " 	,#dateAsStringLocaltime('Visit.PlannedVisitStartTime')# AS visitDate ";
+sqlStmt+= " 	,' ' AS visitTime ";
+sqlStmt+= " 	,' ' AS clbPOSCheckPKey ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '1' ELSE '0' END AS pOS ";
+sqlStmt+= " 	,'1' AS listed ";
+sqlStmt+= " 	,'0' AS planned ";
+sqlStmt+= " 	,'0' AS history ";
+sqlStmt+= " 	,' ' AS prdPOSContentPKey ";
+sqlStmt+= " 	,' ' AS targetValue ";
+sqlStmt+= " 	,' ' AS thresholdViolation ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN AssessmentIndicatorDefinition.Name ELSE ' ' END AS toggleId ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.StepSize AS stepSize ";
+sqlStmt+= "  ,'0' AS considerMinValue ";
+sqlStmt+= "  ,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     COALESCE(CAST(AssessmentIndicatorDefinition.MinimumValue AS TEXT), '-9999999') ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS minValue , ";
+sqlStmt+= "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.MaximumValue IS NOT NULL AND AssessmentIndicatorDefinition.MaximumValue != 0 THEN CAST(AssessmentIndicatorDefinition.MaximumValue AS TEXT) ELSE '9999999' END ";
+sqlStmt+= "   ELSE ";
+sqlStmt+= "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= "       CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+sqlStmt+= "       ELSE #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= "       END ";
+sqlStmt+= "     END ";
+sqlStmt+= "   END AS maxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MinimumDatePolicy AS minDatePolicy ";
+sqlStmt+= "  ,'0' AS considerMaxValue ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces ";
+sqlStmt+= "  ,AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.Description AS questionText ";
+sqlStmt+= " 	,'1' AS visible ";
+sqlStmt+= " 	,CASE WHEN AssessmentTaskDefinition.Description IS NULL THEN #clbManualQuestionGroupName# ELSE AssessmentTaskDefinition.Description END AS jobDefinitionListText ";
+// M2C_TODO_INSTORELOCATION_REPLACE --> (Revisit in R266 when new POS table is available)
+sqlStmt+= " 	,' ' AS posId ";
+sqlStmt+= " 	,' ' AS aivPKey ";
+// Block 2 rows are LastValue presettings from a prior visit — no current-visit RVKPI, so rvkpiPKey is empty (forces a fresh INSERT).
+sqlStmt+= " 	,' ' AS rvkpiPKey ";
+sqlStmt+= "  FROM RetailVisitKpi ";
+sqlStmt+= "  INNER JOIN AssessmentIndicatorDefinition ON AssessmentIndicatorDefinition.Id = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= "  AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+sqlStmt+= "  INNER JOIN AssessmentTask ON AssessmentTask.Id = RetailVisitKpi.AssessmentTaskId ";
+sqlStmt+= "  AND AssessmentTask.IsDeleted <> '1' ";
+sqlStmt+= "  INNER JOIN AssessmentTaskDefinition ON AssessmentTaskDefinition.Id = AssessmentTask.AssessmentTaskDefinitionId ";
+sqlStmt+= "  AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+sqlStmt+= "  INNER JOIN AssessmentTaskIndDefinition ON AssessmentTaskIndDefinition.AssessmentIndDefinitionId = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= "    AND AssessmentTaskIndDefinition.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= "  AND AssessmentTaskIndDefinition.IsDeleted <> '1' ";
+sqlStmt+= "  INNER JOIN AsmtTskDefTmpl ON AsmtTskDefTmpl.Id = AssessmentTaskDefinition.AsmtTskDefTmplId ";
+sqlStmt+= "    AND AsmtTskDefTmpl.IsStandardTask = '1' ";
+sqlStmt+= "  AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+// MIGRATION: Added usage type filter
+sqlStmt+= "    AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+sqlStmt+= "  LEFT JOIN AssessmentIndicatorDefinition parentAID ON parentAID.Id = AssessmentTaskIndDefinition.ConditionAsmtIndDefId ";
+sqlStmt+= "  AND parentAID.IsDeleted <> '1' ";
+sqlStmt+= "  LEFT JOIN AssessmentTaskIndDefinition parentATI ON parentATI.AssessmentIndDefinitionId = AssessmentTaskIndDefinition.ConditionAsmtIndDefId AND parentATI.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+sqlStmt+= "  AND parentATI.IsDeleted <> '1' ";
+sqlStmt+= "  LEFT OUTER JOIN Visit ON Visit.Id = RetailVisitKpi.VisitId ";
+sqlStmt+= "  AND Visit.IsDeleted <> '1' ";
+sqlStmt+= "  WHERE (1 = 1) ";
+sqlStmt+= "  AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# ";
+sqlStmt+= "  AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= "  AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= "  AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= "  AND AsmtTskDefTmpl.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= "  AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' , #validFrom# , 'Date')# ";
+sqlStmt+= "  AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' , #validFrom# , 'Date')# ";
+// Pattern 9: Replacement for Approval_State__c <> 'Canceled' — today must also fall within ATD window.
+// (The above checks ensure ATD covers the visit date; this ensures it is currently active as of today.)
+sqlStmt+= "  AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= "  AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# ";
+sqlStmt+= "  AND AssessmentTaskDefinition.IsActive = '1' ";
+sqlStmt+= "  AND AssessmentIndicatorDefinition.IsActive = '1' ";
+// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+sqlStmt+= "  AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') ";
+sqlStmt+= "  AND AssessmentTaskIndDefinition.PresetType = 'LastValue' ";
+sqlStmt+= "  AND AssessmentTaskIndDefinition.IsExcluded = '0' ";
+sqlStmt+= "  AND AssessmentIndicatorDefinition.AssessmentContext != 'StoreInStore' ";
+// Core consolidates Safety/Vehicle/Asset checks, account tasks and picture audits into AssessmentTask with a TaskType discriminator. Exclude the types handled by dedicated screens so their answers don't leak into the question list.
+sqlStmt+= "  AND AssessmentTask.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit') ";
+sqlStmt+=   addCond;
+sqlStmt+= "  AND RetailVisitKpi.IsDeleted <> '1' ";
+sqlStmt+= "  AND RetailVisitKpi.VisitId = (SELECT Visit.Id FROM Visit ";
+sqlStmt+= "  WHERE (#compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<' , #validFrom# , 'Date')# OR (#compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','=' , #validFrom# , 'Date')# AND #timeAsStringLocaltime('Visit.PlannedVisitStartTime')# < #timeFrom#)) ";
+sqlStmt+= "  AND Visit.AccountId = #bpaMainPKey# ";
+sqlStmt+= "  AND Visit.Status = '" + BLConstants.VISIT.STATUS_COMPLETED + "' ";
+sqlStmt+= "  AND Visit.VisitSpecId = #clbMetaPKey# ";
+sqlStmt+= "  AND Visit.IsDeleted <> '1' ";
+sqlStmt+= "  ORDER BY Visit.PlannedVisitStartTime DESC ";
+sqlStmt+= "  LIMIT 1) ";
+sqlStmt+= "  AND NOT EXISTS ( ";
+sqlStmt+= "    SELECT NULL ";
+sqlStmt+= "    FROM AssessmentTask AT2 ";
+sqlStmt+= "    INNER JOIN AssessmentTaskIndDefinition ATID2 ON ATID2.AssessmentTaskDefinitionId = AT2.AssessmentTaskDefinitionId ";
+sqlStmt+= "    AND ATID2.IsDeleted <> '1' ";
+sqlStmt+= "    WHERE AT2.ParentId = #clbMainPKey# ";
+sqlStmt+= "    AND AT2.IsDeleted <> '1' ";
+sqlStmt+= "    AND ATID2.AssessmentIndDefinitionId = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= "    AND ATID2.IsExcluded = '0' ";
+sqlStmt+= "  ) ";
+}
+
+// MIGRATION: Block 3 — manually-added questions saved under the shared "Other" AssessmentTask.
+// Branches 1 and 2 INNER JOIN AssessmentTaskDefinition, which filters out ATs whose
+// AssessmentTaskDefinitionId IS NULL (the OTHER AT). This branch reloads those RVKPIs so manual
+// answers persist across visit reopens. There is no AssessmentTaskIndDefinition row for these
+// (no ATD ⇒ no ATID), so ATID-derived columns (mandatory, score, condition, jobActionSuccess,
+// jobDefinitionPKey) take ad-hoc defaults — matching the shape of items minted in BoJobManager.AddQuestion.
+sqlStmt+= " UNION ALL ";
+sqlStmt+= " SELECT RetailVisitKpi.Id AS pKey ";
+sqlStmt+= " 	,CASE ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN COALESCE(CAST(RetailVisitKpi.ActualBooleanValue AS TEXT), ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN COALESCE(RetailVisitKpi.ActualDateTimeValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(RetailVisitKpi.ActualDecimalValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Number' THEN COALESCE(CAST(RetailVisitKpi.ActualIntegerValue AS TEXT), '0') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN COALESCE(RetailVisitKpi.ActualStringValue, ' ') ";
+sqlStmt+= " 		WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN COALESCE((SELECT AssessmentIndDefinedValue.Value FROM AssessmentIndValue JOIN AssessmentIndDefinedValue ON AssessmentIndDefinedValue.Id = AssessmentIndValue.AssessmentIndDefinedValueId WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' AND AssessmentIndDefinedValue.IsDeleted <> '1' LIMIT 1), ' ') ";
+sqlStmt+= " 		ELSE ' ' ";
+sqlStmt+= " 		END AS value ";
+sqlStmt+= " 	,' ' AS defaultValue ";
+sqlStmt+= " 	,Visit.AccountId AS bpaMainPKey ";
+sqlStmt+= " 	,#clbMainPKey# AS clbMainPKey ";
+sqlStmt+= " 	,'1' AS done ";
+sqlStmt+= " 	,'None' AS jobActionSuccess ";
+sqlStmt+= " 	,RetailVisitKpi.AssessmentIndDefinitionId AS jobDefinitionMetaPKey ";
+sqlStmt+= " 	,' ' AS jobDefinitionPKey ";
+sqlStmt+= " 	,AssessmentTask.Id AS jobListPKey ";
+sqlStmt+= " 	,' ' AS jobMetaPKey ";
+sqlStmt+= " 	,' ' AS lastValue ";
+sqlStmt+= " 	,'0' AS mandatory ";
+sqlStmt+= " 	,' ' AS conditionAnswers ";
+sqlStmt+= " 	,' ' AS conditionOperator ";
+sqlStmt+= " 	,' ' AS condition ";
+sqlStmt+= " 	,'No' AS considerScore ";
+sqlStmt+= " 	,' ' AS score ";
+sqlStmt+= " 	,' ' AS scoreAnswers ";
+sqlStmt+= " 	,' ' AS jobDefListPKey ";
+sqlStmt+= " 	,'EmptyImage' AS mandatoryImageId ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.IsMediaCptrRqr = '1' THEN #cameraIconCond# ELSE 'EmptyImage' END AS cameraIcon ";
+sqlStmt+= " 	,CASE WHEN RetailVisitKpi.ResponseType = 'Manual' THEN '1' ELSE '0' END AS manual ";
+sqlStmt+= " 	,COALESCE(RetailVisitKpi.ProductId, ' ') AS prdMainPKey ";
+// Deterministic order for the flat list: group key (manual group name) first so manual questions stay contiguous, then DisplayOrder (always 0 for manual), then question text as the effective tiebreaker. DomText 'sort' carries the composite.
+sqlStmt+= " 	,REPLACE(#clbManualQuestionGroupName# || substr('0000000000' || 0, -10, 10) || substr(COALESCE(AssessmentIndicatorDefinition.Description, ' '), 1, 5), ' ', '') AS sort";
+sqlStmt+= " 	,#dateAsStringLocaltime('Visit.PlannedVisitStartTime')# AS visitDate ";
+sqlStmt+= " 	,' ' AS visitTime ";
+sqlStmt+= " 	,' ' AS clbPOSCheckPKey ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '1' ELSE '0' END AS pOS ";
+sqlStmt+= " 	,'1' AS listed ";
+sqlStmt+= " 	,'0' AS planned ";
+sqlStmt+= " 	,'0' AS history ";
+sqlStmt+= " 	,' ' AS prdPOSContentPKey ";
+sqlStmt+= " 	,' ' AS targetValue ";
+sqlStmt+= " 	,' ' AS thresholdViolation ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN AssessmentIndicatorDefinition.Name ELSE ' ' END AS toggleId ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.StepSize AS stepSize ";
+sqlStmt+= " 	,'0' AS considerMinValue ";
+sqlStmt+= " 	,CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN COALESCE(CAST(AssessmentIndicatorDefinition.MinimumValue AS TEXT), '-9999999') ";
+sqlStmt+= " 	  ELSE CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= " 	    CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= " 	    WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime(#MinDate#)# ";
+sqlStmt+= " 	    ELSE #dateAsStringLocaltime(#MinDate#)# END ";
+sqlStmt+= " 	  END END AS minValue , ";
+sqlStmt+= " 	CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN CASE WHEN AssessmentIndicatorDefinition.MaximumValue IS NOT NULL AND AssessmentIndicatorDefinition.MaximumValue != 0 THEN CAST(AssessmentIndicatorDefinition.MaximumValue AS TEXT) ELSE '9999999' END ";
+sqlStmt+= " 	  ELSE CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+sqlStmt+= " 	    CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+sqlStmt+= " 	    WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime(#MaxDate#)# ";
+sqlStmt+= " 	    WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+sqlStmt+= " 	    ELSE #dateAsStringLocaltime(#MaxDate#)# END ";
+sqlStmt+= " 	  END END AS maxValue ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.MinimumDatePolicy AS minDatePolicy ";
+sqlStmt+= " 	,'0' AS considerMaxValue ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+sqlStmt+= " 	,AssessmentIndicatorDefinition.Description AS questionText ";
+sqlStmt+= " 	,'1' AS visible ";
+sqlStmt+= " 	,#clbManualQuestionGroupName# AS jobDefinitionListText ";
+// M2C_TODO_INSTORELOCATION_REPLACE --> (Revisit in R266 when new POS table is available)
+sqlStmt+= " 	,' ' AS posId ";
+sqlStmt+= " 	,(SELECT AssessmentIndValue.Id FROM AssessmentIndValue WHERE AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id AND AssessmentIndValue.IsDeleted <> '1' LIMIT 1) AS aivPKey ";
+// Block 3 rows are current-visit manual (OTHER-AT) RVKPIs — the real id makes a re-edit UPDATE rather than duplicate.
+sqlStmt+= " 	,RetailVisitKpi.Id AS rvkpiPKey ";
+sqlStmt+= " FROM RetailVisitKpi ";
+sqlStmt+= " 	INNER JOIN AssessmentTask ON AssessmentTask.Id = RetailVisitKpi.AssessmentTaskId ";
+sqlStmt+= " 	AND AssessmentTask.IsDeleted <> '1' ";
+sqlStmt+= " 	INNER JOIN AssessmentIndicatorDefinition ON AssessmentIndicatorDefinition.Id = RetailVisitKpi.AssessmentIndDefinitionId ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+sqlStmt+= " 	LEFT OUTER JOIN Visit ON Visit.Id = RetailVisitKpi.VisitId ";
+sqlStmt+= " 	AND Visit.IsDeleted <> '1' ";
+sqlStmt+= " WHERE RetailVisitKpi.VisitId = #clbMainPKey# ";
+sqlStmt+= " 	AND AssessmentTask.TaskType = 'Other' ";
+// Local sync framework normalises null FKs to ' ' on write, so match either NULL or ' '.
+sqlStmt+= " 	AND (AssessmentTask.AssessmentTaskDefinitionId IS NULL OR TRIM(AssessmentTask.AssessmentTaskDefinitionId) = '') ";
+sqlStmt+= " 	AND AssessmentTask.IsDeleted <> '1' ";
+sqlStmt+= " 	AND RetailVisitKpi.IsDeleted <> '1' ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.IsActive = '1' ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.AssessmentContext != 'StoreInStore' ";
+sqlStmt+= " 	AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+= " 	AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+sqlStmt+=   addCond;
+
+return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+]]></Load>
+    <Update><![CDATA[
+ return undefined;
+  ]]></Update>
+    <Insert><![CDATA[
+ return undefined;
+  ]]></Insert>
+    <Delete><![CDATA[
+ return undefined;
+   ]]></Delete>
+  </Database>
+</DataSource>

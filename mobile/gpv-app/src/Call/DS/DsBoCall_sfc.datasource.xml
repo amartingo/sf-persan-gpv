@@ -1,0 +1,289 @@
+<Datasource name="DsBoCall" backendSystem="sfc" objectClass="BoCall" businessObjectClass="BoCall" readOnly="false" external="true" editableEntity="Visit" schemaVersion="2.0">
+  <Attributes>
+    <!-- this is handled in the safe async because call is a special case, the object needs to be split into two objects-->
+    <Attribute name="pKey" table="Visit" column="Id" />
+    <Attribute name="bpaMainPKey" table="Visit" column="AccountId" />
+    <Attribute name="beginTime" table="Visit" column="PlannedVisitStartTime" />
+    <Attribute name="finishTime" table="Visit" column="PlannedVisitEndTime" />
+    <!-- MIGRATION: creationDateTime mapped Visit.Creation_Date_and_Time__c → Visit.VisitCreatedDate -->
+    <Attribute name="creationDateTime" table="Visit" column="VisitCreatedDate" />
+    <!-- MIGRATION: completedDate mapped from Visit.ActualVisitEndTime (date part) - Completed_Date__c deprecated -->
+    <DerivedAttribute name="completedDate" value="'#MinDate#'" />
+    <!-- MIGRATION: clbMetaPKey mapped Visit.Visit_Template__c → Visit.VisitSpecId -->
+    <Attribute name="clbMetaPKey" table="Visit" column="VisitSpecId" />
+    <!-- MIGRATION: subject mapped Visit.Subject__c → Visit.Description -->
+    <Attribute name="subject" table="Visit" column="Description" />
+    <Attribute name="clbStatus" table="Visit" column="Status" />
+    <DateTimeAttribute dateName="dateFrom" timeName="timeFrom" table="Visit" column="PlannedVisitStartTime" />
+    <DateTimeAttribute dateName="dateThru" timeName="timeThru" table="Visit" column="PlannedVisitEndTime" />
+    <!-- MIGRATION: allDay mapped Visit.IsAllDayEvent__c → Visit.IsAllDayEvent -->
+    <Attribute name="allDay" table="Visit" column="IsAllDayEvent" />
+    <Attribute name="placeId" table="Visit" column="PlaceId" />
+    <Attribute name="isPrivate" table="Event" column="IsPrivate" />
+    <!-- MIGRATION: duration derived as 0 in SQL; set in BoCall.LoadAsync from planned times (same logic as AfterDoValidateAsync) -->
+    <DerivedAttribute name="duration" value="'0'" />
+    <!-- MIGRATION: fixed derived as '0' - Fixed_Visit_Date__c deprecated, no target mapping -->
+    <DerivedAttribute name="fixed" value="'0'" />
+    <!-- MIGRATION: responsiblePKey mapped Visit.Responsible__c → Visit.VisitorId -->
+    <Attribute name="responsiblePKey" table="Visit" column="VisitorId" />
+    <Attribute name="initiatorPKey" table="Visit" column="CreatedById" />
+    <!-- MIGRATION: note mapped Visit.Note__c → Visit.StatusRemarks -->
+    <Attribute name="note" table="Visit" column="StatusRemarks" />
+    <!-- MIGRATION: reasonCode mapped Visit.Reason_Code__c → Visit.ReasonCode -->
+    <Attribute name="reasonCode" table="Visit" column="ReasonCode" />
+    <!-- MIGRATION: ownerPKey mapped Visit.Accountable__c → Visit.AccountableId; distinct from responsiblePKey→VisitorId -->
+    <Attribute name="ownerPKey" table="Visit" column="AccountableId" />
+    <!-- MIGRATION: week derived as ' ' - Week__c deprecated, no target mapping -->
+    <DerivedAttribute name="week" value="' '" />
+    <Attribute name="startTimeEffective" table="Visit" column="ActualVisitStartTime" />
+    <Attribute name="stopTimeEffective" table="Visit" column="ActualVisitEndTime" />
+    <!-- MIGRATION: geolocationLatitude mapped Geolocation__Latitude__s → EndGeolcLatitude -->
+    <Attribute name="geolocationLatitude" table="Visit" column="EndGeolcLatitude" />
+    <!-- MIGRATION: geolocationLongitude mapped Geolocation__Longitude__s → EndGeolcLongitude -->
+    <Attribute name="geolocationLongitude" table="Visit" column="EndGeolcLongitude" />
+    <!-- MIGRATION: startGeolocationLatitude mapped Start_Geolocation__Latitude__s → StartGeolcLatitude -->
+    <Attribute name="startGeolocationLatitude" table="Visit" column="StartGeolcLatitude" />
+    <!-- MIGRATION: startGeolocationLongitude mapped Start_Geolocation__Longitude__s → StartGeolcLongitude -->
+    <Attribute name="startGeolocationLongitude" table="Visit" column="StartGeolcLongitude" />
+    <!-- MIGRATION: tmgMainPKey mapped Visit.Tour__c → Visit.TourId -->
+    <Attribute name="tmgMainPKey" table="Visit" column="TourId" />
+    <!-- MIGRATION: durationEffective derived as 0 in SQL; set in BoCall.LoadAsync from actual times when both present -->
+    <DerivedAttribute name="durationEffective" value="'0'" />
+    <!-- MIGRATION: considerModule default '0' fallback; real value derived from AccountProductCategoryClsfn EXISTS in the SQL SELECT (Account_Extension__c.Consider_Modules__c deprecated) -->
+    <DerivedAttribute name="considerModule" value="'0'" />
+    <!-- MIGRATION: creationMode mapped Visit.Creation_Mode__c → Visit.CreationMethod -->
+    <Attribute name="creationMode" table="Visit" column="CreationMethod" />
+    <!-- MIGRATION: subMainPKey entity migrated Substitution__c.Substituted__c → AccountTeamMemberPeriod.UserId -->
+    <Attribute name="subMainPKey" table="AccountTeamMemberPeriod" column="UserId" />
+    <!-- MIGRATION: tmgMainId table renamed Tour__c → Tour -->
+    <Attribute name="tmgMainId" table="Tour" column="Name" />
+    <DerivedAttribute name="noteInitialized" value="'0'" />
+    <DerivedAttribute name="substitution" value="'0'" />
+    <DerivedAttribute name="usrTimeEntryMetaPKey" value="' '" />
+    <DerivedAttribute name="timeEntryPKey" value="''" />
+    <DerivedAttribute name="cancelSalesDocuments" value="''" />
+    <DerivedAttribute name="originalClbStatus" value="'Planned'" />
+    <DerivedAttribute name="startTimeEffectiveUI" value="''" />
+    <DerivedAttribute name="stopTimeEffectiveUI" value="''" />
+    <!-- MIGRATION: distributionRate derived as '0' - Distribution_Rate_All__c not in MVP, no target mapping -->
+    <DerivedAttribute name="distributionRate" value="'0'" />
+    <!-- MIGRATION: distributionIssue derived as '0' - Distribution_Issues__c deprecated, no target mapping -->
+    <DerivedAttribute name="distributionIssue" value="'0'" />
+    <!-- MIGRATION: outOfStockRate derived as '0' - OOS_Rate_All__c not in MVP, no target mapping -->
+    <DerivedAttribute name="outOfStockRate" value="'0'" />
+    <!-- MIGRATION: outOfStockIssue derived as '0' - OOS_Issues__c deprecated, no target mapping -->
+    <DerivedAttribute name="outOfStockIssue" value="'0'" />
+    <!-- MIGRATION: kpiRelevant derived as ' ' - Visit_Template__c.KPI_Relevant__c mapping missed, no target field in VisitSpec -->
+    <DerivedAttribute name="kpiRelevant" value="' '" />
+    <!-- MIGRATION: isVstCmplOsidRange mapped Visit.Is_Vst_Cmpl_Osid_Range__c → Visit.IsVstCpltOsidRng -->
+    <Attribute name="isVstCmplOsidRange" table="Visit" column="IsVstCpltOsidRng" />
+    <!-- MIGRATION: isVstStartOsidRange mapped Visit.Is_Vst_Start_Osid_Range__c → Visit.IsVstStartOsidRng -->
+    <Attribute name="isVstStartOsidRange" table="Visit" column="IsVstStartOsidRng" />
+  </Attributes>
+  <Entities>
+    <Entity name="Visit" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+	    var pKey = "";
+		var addCondCallPKey = "";
+		var addCondEventPKey = "";
+        if (Utils.isDefined(jsonQuery.pKey)){
+  		pKey = Utils.convertForDBParam(jsonQuery.pKey, "DomPKey");
+		addCondCallPKey = "AND Visit.Id = #pKey# ";
+		addCondEventPKey = "AND Event.Id = #pKey# ";
+		}
+		var sqlParams = {pKey};
+
+     /*********************************
+     ** Read customer related calls  **
+     **********************************/
+        var sqlStmt = "SELECT Visit.Id AS pKey ";
+        sqlStmt += ",Visit.AccountId AS bpaMainPKey ";
+        sqlStmt += ",Visit.PlannedVisitStartTime AS beginTime	";
+        sqlStmt += ",Visit.PlannedVisitEndTime AS finishTime ";
+        sqlStmt += ",Visit.VisitCreatedDate AS creationDateTime ";
+        sqlStmt += ",CASE WHEN Visit.ActualVisitEndTime IS NULL THEN #MinDate# ELSE #dateAsUnixepochLocaltime('Visit.ActualVisitEndTime')# END AS completedDate ";
+        sqlStmt += ",Visit.VisitSpecId AS clbMetaPKey ";
+        sqlStmt += ",Visit.Description AS subject	";
+        sqlStmt += ",Visit.Status AS clbStatus	";
+        sqlStmt += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitStartTime')# AS dateFrom	";
+        sqlStmt += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitEndTime')# AS dateThru	";
+        sqlStmt += ",Visit.PlannedVisitStartTime AS timeFrom	";
+        sqlStmt += ",Visit.PlannedVisitEndTime AS timeThru ";
+        sqlStmt += ",Visit.IsAllDayEvent AS allDay	";
+        sqlStmt += ",0 AS duration ";
+        sqlStmt += ",'0' AS fixed ";
+        sqlStmt += ",Event.IsPrivate AS isPrivate ";
+        sqlStmt += ",Visit.VisitorId AS responsiblePKey	";
+        sqlStmt += ",Visit.CreatedById AS initiatorPKey ";
+        sqlStmt += ",Visit.AccountableId AS ownerPKey ";
+        sqlStmt += ",' ' AS week ";
+        sqlStmt += ",Visit.StatusRemarks AS note	";
+        sqlStmt += " ,'0' AS noteInitialized ,";
+        sqlStmt += "Visit.ReasonCode AS reasonCode ,";
+        sqlStmt += "Visit.Status AS originalClbStatus,  ";
+        sqlStmt += "CASE WHEN SubMain.Id IS NULL THEN '0' ELSE '1' END AS substitution, ";
+        sqlStmt += "CASE WHEN SubMain.UserId IS NULL THEN ' ' ELSE SubMain.UserId END AS subMainPKey, ";
+        sqlStmt += "Visit.ActualVisitStartTime AS startTimeEffective, ";
+        sqlStmt += "Visit.ActualVisitEndTime AS stopTimeEffective, ";
+        sqlStmt += "0 AS durationEffective ";
+        // MIGRATION: considerModule derived from AccountProductCategoryClsfn EXISTS (Account_Extension__c.Consider_Modules__c deprecated)
+        sqlStmt += ",CASE WHEN EXISTS (SELECT NULL FROM AccountProductCategoryClsfn WHERE AccountProductCategoryClsfn.AccountId = Visit.AccountId AND AccountProductCategoryClsfn.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND AccountProductCategoryClsfn.UsageType = 'Retail' AND AccountProductCategoryClsfn.IsDeleted <> '1') THEN '1' ELSE '0' END AS considerModule, ";
+        sqlStmt += "Visit.ActualVisitStartTime AS startTimeEffectiveUI, ";
+        sqlStmt += "Visit.ActualVisitEndTime AS stopTimeEffectiveUI, ";
+        sqlStmt += "Visit.TourId AS tmgMainPKey, ";
+        sqlStmt += "CASE WHEN Visit.TourId <> ' ' THEN Tour.Name ELSE ' ' END as tmgMainId, ";
+        sqlStmt += "CASE WHEN Visit.TourId <> ' ' THEN '1' ELSE '0' END as tourRelated, ";
+        sqlStmt += "' ' AS usrTimeEntryMetaPKey, ";
+        sqlStmt += "'' AS timeEntryPKey, ";
+        sqlStmt += "'' AS cancelSalesDocuments, ";
+        sqlStmt += "Event.Id AS eventId, ";
+        sqlStmt += "Visit.EndGeolcLongitude AS geolocationLongitude, ";
+        sqlStmt += "Visit.EndGeolcLatitude AS geolocationLatitude, ";
+        sqlStmt += "Visit.StartGeolcLongitude AS startGeolocationLongitude, ";
+        sqlStmt += "Visit.StartGeolcLatitude AS startGeolocationLatitude, ";
+        sqlStmt += "Visit.CreationMethod AS creationMode, ";
+        sqlStmt += "Visit.PlaceId AS placeId ";
+        sqlStmt += ",'0' AS distributionRate ";
+        sqlStmt += ",'0' AS distributionIssue ";
+        sqlStmt += ",'0' AS outOfStockRate ";
+        sqlStmt += ",'0' AS outOfStockIssue ";
+        sqlStmt += ",' ' AS kpiRelevant ";
+        sqlStmt += ",Visit.IsVstStartOsidRng AS isVstStartOsidRange ";
+        sqlStmt += ",Visit.IsVstCpltOsidRng AS isVstCmplOsidRange ";
+        sqlStmt += "FROM Visit ";
+        sqlStmt += "LEFT JOIN VisitSpec ";
+        sqlStmt += "ON VisitSpec.Id = Visit.VisitSpecId ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND VisitSpec.UsageType = 'Retail' ";
+        sqlStmt += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt += "AND VisitSpec.IsDeleted <> '1' ";
+        sqlStmt += "LEFT JOIN Event ";
+        sqlStmt += "ON Event.WhatId = Visit.Id ";
+        sqlStmt += "AND Event.IsDeleted <> '1' ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "LEFT JOIN Tour ON Tour.Id = Visit.TourId AND Tour.UsageType = 'Retail' ";
+        sqlStmt += "AND Tour.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt += "AND Tour.IsDeleted <> '1' ";
+        sqlStmt += "LEFT OUTER JOIN AccountTeamMemberPeriod SubBpaRel ON ";
+        sqlStmt += "Visit.AccountId = SubBpaRel.AccountId ";
+        sqlStmt += "AND SubBpaRel.UserId = '#UserPKey#' ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND SubBpaRel.UsageType = 'Trade' ";
+        sqlStmt += "AND SubBpaRel.IsDeleted <> '1' ";
+        sqlStmt += "LEFT OUTER JOIN AccountTeamMemberPeriod SubMain ";
+        sqlStmt += "ON SubMain.Id = SubBpaRel.SubstitutionId ";
+        sqlStmt += "AND SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt += "AND SubMain.UserId = Visit.VisitorId ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND SubMain.UsageType = 'Trade' ";
+        sqlStmt += "AND SubMain.IsDeleted <> '1' ";
+        sqlStmt += "AND SubMain.StartDate <= #TodayAsDate# ";
+        sqlStmt += "AND SubMain.EndDate >= #TodayAsDate# ";
+        sqlStmt += "AND SubMain.StartDate <= Visit.PlannedVisitStartTime ";
+        sqlStmt += "AND SubMain.EndDate >= Visit.PlannedVisitStartTime ";
+        sqlStmt += "AND SubBpaRel.StartDate <= #TodayAsDate# ";
+        sqlStmt += "AND SubBpaRel.EndDate >= #TodayAsDate# ";
+        sqlStmt += "AND SubBpaRel.StartDate <= Visit.PlannedVisitStartTime ";
+        sqlStmt += "AND SubBpaRel.EndDate >= Visit.PlannedVisitStartTime ";
+        sqlStmt += "WHERE (1 = 1) ";
+        sqlStmt += "AND Visit.IsDeleted <> '1' ";
+		sqlStmt += addCondCallPKey;
+
+     sqlStmt += "UNION ";
+
+     /*************************************
+     ** Read non-customer related calls  **
+     **************************************/
+        sqlStmt += "SELECT Event.Id AS pKey ";
+        sqlStmt += ",' ' AS bpaMainPKey ";
+        sqlStmt += ",Event.StartDateTime AS beginTime	";
+        sqlStmt += ",Event.EndDateTime AS finishTime ";
+        sqlStmt += ",Event.CreatedDate AS creationDateTime ";
+        sqlStmt += ",#MinDate# AS completedDate ";
+        sqlStmt += ",VisitSpec.Id AS clbMetaPKey ";
+        sqlStmt += ",Event.Subject AS subject	";
+        sqlStmt += ",'Planned' AS clbStatus	";
+        sqlStmt += ",#dateAsUnixepochLocaltime('Event.StartDateTime')# AS dateFrom	";
+        sqlStmt += ",#dateAsUnixepochLocaltime('Event.EndDateTime')# AS dateThru	";
+        sqlStmt += ",Event.StartDateTime AS timeFrom	";
+        sqlStmt += ",Event.EndDateTime AS timeThru ";
+        sqlStmt += ",Event.IsAllDayEvent AS allDay	";
+        sqlStmt += ",0 AS duration ";
+        sqlStmt += ",'0' AS fixed ";
+        sqlStmt += ",Event.IsPrivate AS isPrivate ";
+        sqlStmt += ",Event.OwnerId AS responsiblePKey ";
+        sqlStmt += ",Event.CreatedById AS initiatorPKey ";
+        sqlStmt += ",Event.OwnerId AS ownerPKey ";
+        sqlStmt += ",' ' AS week ";
+        sqlStmt += ",Event.Description AS note	";
+        sqlStmt += " ,'0' AS noteInitialized ,";
+        sqlStmt += "' ' reasonCode , ";
+        sqlStmt += "'Planned' AS originalClbStatus,  ";
+        sqlStmt += "CASE WHEN SubMain.Id IS NULL THEN '0' ELSE '1' END AS substitution, ";
+        sqlStmt += "CASE WHEN SubMain.UserId IS NULL THEN ' ' ELSE SubMain.UserId END AS subMainPKey, ";
+        sqlStmt += "#MinDate# AS startTimeEffective, ";
+        sqlStmt += "#MinDate# AS stopTimeEffective, ";
+        sqlStmt += "0 AS durationEffective ";
+        sqlStmt += ",'0' AS considerModule, ";
+        sqlStmt += "#MinDate# AS startTimeEffectiveUI, ";
+        sqlStmt += "#MinDate# AS stopTimeEffectiveUI, ";
+        sqlStmt += "' ' AS tmgMainPKey, ";
+        sqlStmt += "' ' as tmgMainId, ";
+        sqlStmt += "'0' as tourRelated, ";
+        sqlStmt += "' ' AS usrTimeEntryMetaPKey, ";
+        sqlStmt += "'' AS timeEntryPKey, ";
+        sqlStmt += "'' AS cancelSalesDocuments, ";
+        sqlStmt += "Event.Id AS eventId, ";
+        sqlStmt += "0 AS geolocationLongitude, ";
+        sqlStmt += "0 AS geolocationLatitude, ";
+        sqlStmt += "0 AS startGeolocationLongitude, ";
+        sqlStmt += "0 AS startGeolocationLatitude, ";
+        sqlStmt += "'' AS creationMode, ";
+        sqlStmt += "' ' AS placeId, ";
+        sqlStmt += "'0' AS distributionRate, ";
+        sqlStmt += "'0' AS distributionIssue, ";
+        sqlStmt += "'0' AS outOfStockRate, ";
+        sqlStmt += "'0' AS outOfStockIssue, ";
+        sqlStmt += "' ' AS kpiRelevant, ";
+        sqlStmt += "'0' AS isVstStartOsidRange, ";
+        sqlStmt += "'0' AS isVstCmplOsidRange ";
+        sqlStmt += "FROM Event ";
+        sqlStmt += "LEFT JOIN VisitSpec " ;
+        sqlStmt += "ON Event.Type = VisitSpec.Name ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND VisitSpec.UsageType = 'Retail' ";
+        sqlStmt += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt += "AND VisitSpec.IsDeleted <> '1' ";
+        sqlStmt += "LEFT JOIN AccountTeamMemberPeriod SubBpaRel ON ";
+        sqlStmt += "SubBpaRel.AccountId = ' ' ";
+        sqlStmt += "AND SubBpaRel.UserId = '#UserPKey#' ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND SubBpaRel.UsageType = 'Trade' ";
+        sqlStmt += "AND SubBpaRel.IsDeleted <> '1' ";
+        sqlStmt += "LEFT JOIN AccountTeamMemberPeriod SubMain ";
+        sqlStmt += "ON SubMain.Id = SubBpaRel.SubstitutionId ";
+        sqlStmt += "AND SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#'";
+        sqlStmt += "AND SubMain.UserId = Event.OwnerId ";
+        // MIGRATION: Added usage type filter
+        sqlStmt += "AND SubMain.UsageType = 'Trade' ";
+        sqlStmt += "AND SubMain.IsDeleted <> '1' ";
+        sqlStmt += "AND SubMain.StartDate <= #TodayAsDate# ";
+        sqlStmt += "AND SubMain.EndDate >= #TodayAsDate# ";
+        sqlStmt += "AND SubMain.StartDate <= Event.StartDateTime ";
+        sqlStmt += "AND SubMain.EndDate >= Event.StartDateTime ";
+        sqlStmt += "AND SubBpaRel.StartDate <= #TodayAsDate# ";
+        sqlStmt += "AND SubBpaRel.EndDate >= #TodayAsDate# ";
+        sqlStmt += "AND SubBpaRel.StartDate <= Event.StartDateTime ";
+        sqlStmt += "AND SubBpaRel.EndDate >= Event.StartDateTime ";
+        sqlStmt += "WHERE (1 = 1) ";
+        sqlStmt += "AND Event.IsDeleted <> '1' ";
+		sqlStmt += addCondEventPKey;
+
+       return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+      ]]></Load>
+  </Database>
+</Datasource>

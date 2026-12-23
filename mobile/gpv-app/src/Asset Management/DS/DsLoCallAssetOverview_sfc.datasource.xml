@@ -1,0 +1,470 @@
+<!-- ATD is identified by TaskType = 'AssetAudit' — a Salesforce-platform-managed enum value,
+     not a customer-renameable Name field. Works in any org. AID.Name is NOT stable for the
+     5 configurable/presence AIDs (org admins rename them, e.g. DomAstCondition -> 'Condition'),
+     which is why they are resolved by the rename-proof AssessmentKpi classifier instead (see
+     aidPicklistValueByKpi below). Only DomAstSurveyMethod keeps a fixed, non-renamed Name.
+
+     editableEntity="RetailVisitKpi" is misleading because the read shape is 1 row per
+     Asset (preserved from the legacy MP DS). The actual save logic does NOT use the
+     framework's auto-save against this entity — instead, BeforeSaveAsync.bl.js fans
+     out per LO item to up to 13 transactional writes (1 AssessmentTask + 6 RetailVisitKpi
+     + 6 AssessmentIndValue) using the four named statements in <Custom> below.
+     See: src/Asset Management/BO/LoCallAssetOverview/Mv2/SaveAsync/LoCallAssetOverview.BeforeSaveAsync.bl.js -->
+<Datasource name="DsLoCallAssetOverview" backendSystem="sfc" businessObjectClass="LoCallAssetOverview" external="true" editableEntity="RetailVisitKpi" schemaVersion="2.0">
+  <Attributes>
+    <!-- pKey is the anchor RetailVisitKpi.Id (DomAstPresence row). Falls back to Asset.Id when no survey exists. -->
+    <Attribute name="pKey" table="RetailVisitKpi" column="Id" />
+    <!-- MIGRATION: Asset_Audit__c.Asset__c -> RetailVisitKpi.CustomContextId -->
+    <Attribute name="astSurveyAstAssetPKey" table="RetailVisitKpi" column="CustomContextId" />
+    <!-- MIGRATION: Asset_Audit__c.Visit__c -> passed through directly from #clbPKey# (the query
+         parameter), not read from a column. RetailVisitKpi.VisitId IS populated on save (see
+         BeforeSaveAsync.bl.js RVKPI_INSERT_MAPPING), but this read simply echoes the current
+         visit key rather than selecting VisitId back out. -->
+    <DerivedAttribute name="astSurveyClbMainPKey" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Creation_Date__c (deprecated) -> RetailVisitKpi.LastModifiedDate as core proxy -->
+    <Attribute name="astSurveyCreationDate" table="RetailVisitKpi" column="LastModifiedDate" />
+    <!-- MIGRATION: Asset_Audit__c.Sighted__c -> AID AssessmentKpi having 'AssetVisibility' value (Picklist code: 0/1/2/3) -->
+    <DerivedAttribute name="present" value="'0'" />
+    <DerivedAttribute name="astSurveyUsrUserPKey" value="' '" />
+    <DerivedAttribute name="astSurveySalesOrg" value="' '" />
+    <Attribute name="astSurveySerialNumber" table="RetailVisitKpi" column="TrackingNumber" />
+    <DerivedAttribute name="astSurveyCustomer" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Usage__c -> DomAstUsage AID Picklist value via AssessmentIndValue child -->
+    <DerivedAttribute name="astSurveyUsage" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Location__c -> DomAstLocation AID Picklist value via AssessmentIndValue child -->
+    <DerivedAttribute name="astSurveyLocation" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Location_Rating__c -> DomAstLocationRating AID Picklist value via AssessmentIndValue child -->
+    <DerivedAttribute name="astSurveyLocationRating" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Note__c -> AssessmentTask.Comments. One AT per asset, so Comments
+         holds the per-asset note (same column BoIssueNote uses). Resolved in <Load> by selecting the
+         asset's AT (identified via its child RVKPI's CustomContextId = asset). -->
+    <DerivedAttribute name="astSurveyNote" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Condition__c -> DomAstCondition AID Picklist value via AssessmentIndValue child -->
+    <DerivedAttribute name="astSurveyCondition" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Method__c -> DomAstSurveyMethod AID Picklist value via AssessmentIndValue child -->
+    <DerivedAttribute name="astSurveyMethod" value="' '" />
+    <Attribute name="serialNumber" table="Asset" column="SerialNumber" />
+    <DerivedAttribute name="brand" value="' '" />
+    <Attribute name="assetType" table="Product2" column="Name" />
+    <Attribute name="validFrom" table="Asset" column="InstallDate" />
+    <Attribute name="validThru" table="Asset" column="UsageEndDate" />
+    <Attribute name="assetName" table="Asset" column="Description" />
+    <Attribute name="assetPKey" table="Asset" column="Id" />
+    <!-- MIGRATION: posName came from InStoreLocation.Name (legacy MP POS object). The InStoreLocation
+         object is not synced as a Core tracked object, so the table is absent on-device and the join
+         that fed this column was removed (it errored the whole read query). posName is display-only;
+         it is now returned as a blank sentinel. Re-wire to the correct Core store/location object once
+         the asset->location link is populated and that object is synced. -->
+    <DerivedAttribute name="posName" value="' '" />
+    <DerivedAttribute name="annotation" value="' '" />
+    <Attribute name="blindMode" table="AssessmentTaskDefinition" column="IsConcealedMode" />
+    <DerivedAttribute name="presence" value="'0'" />
+    <DerivedAttribute name="surveyAvailable" value="'0'" />
+    <DerivedAttribute name="latestSurveyDate" value="'#MinDate#'" />
+    <DerivedAttribute name="latestSurveyDateBackup" value="'#MinDate#'" />
+    <DerivedAttribute name="isNewSurvey" value="'0'" />
+    <DerivedAttribute name="scanRequired" value="'0'" />
+    <DerivedAttribute name="hidden" value="'0'" />
+    <DerivedAttribute name="registeredAsset" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="RetailVisitKpi" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+      var clbDate = "";
+      var clbPKey = "";
+      var customerPKey = "";
+      if (Utils.isDefined(jsonQuery.clbDate)){
+          clbDate = Utils.convertForDBParam(jsonQuery.clbDate, "DomDate");
+	  }
+	  if (Utils.isDefined(jsonQuery.clbPKey)){
+          clbPKey = Utils.convertForDBParam(jsonQuery.clbPKey, "DomPKey");
+	  }
+	  if (Utils.isDefined(jsonQuery.customerPKey)){
+          customerPKey = Utils.convertForDBParam(jsonQuery.customerPKey, "DomPKey");
+	  }
+	  var sqlParams = {clbDate,clbPKey,customerPKey};
+
+      // MIGRATION (2026-05-26): Asset Audit migrated from Asset_Audit__c (single row, 6 picklist columns)
+      // to per-AID model. Each of the 6 audit fields is now stored as one RetailVisitKpi child of the
+      // visit's AssessmentTask, with its picklist value stored in an AssessmentIndValue grandchild.
+      //
+      // ATD is identified by TaskType = 'AssetAudit' — a Salesforce-platform-managed enum value
+      // (not a customer-renameable Name field). 6 AIDs link this ATD: DomAstPresence/DomAstCondition/
+      // DomAstUsage/DomAstLocation/DomAstLocationRating/DomAstSurveyMethod (all Picklist). Note is
+      // NOT an AID — it is read directly from AssessmentTask.Comments (see aidStringValue below).
+      //
+      // For each Asset, we use scalar subqueries (one per AID) to fetch the typed value. The DS returns
+      // 1 row per asset (flat shape preserved so LO/UI/BL don't need restructuring); save fan-out happens
+      // in BoCallAssetOverview.SaveAsync core branch.
+
+      // ATD lookup subquery — finds the asset-audit ATD by its platform-managed TaskType enum.
+      var atdLookup = "(SELECT Id FROM AssessmentTaskDefinition WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1)";
+
+      // Junction scope — the asset-audit AID set is defined by the AssessmentTaskIndDefinition
+      // rows attached to the AssetAudit ATD (platform-native "which indicators belong to this
+      // task" model, same as every other ATD in the org). An AID is in scope only when it is
+      // BOTH junction-linked to this ATD AND carries the expected AssessmentKpi (dual check):
+      //   (a) junction membership — excludes AIDs not configured for Asset Audit;
+      //   (b) AssessmentKpi match — excludes a stray/misconfigured junction row with the wrong KPI.
+      // Callers append this after their "JOIN AssessmentIndicatorDefinition AID ..." so ATID.
+      // is bound. atdLookup (above) is the subquery that resolves the AssetAudit ATD Id.
+      function atidJunctionJoin() {
+        return "JOIN AssessmentTaskIndDefinition ATID " +
+               "ON ATID.AssessmentIndDefinitionId = AID.Id " +
+               "AND ATID.AssessmentTaskDefinitionId = " + atdLookup + " " +
+               "AND ATID.IsExcluded <> '1' AND ATID.IsDeleted <> '1' ";
+      }
+
+      // Helper: build a scalar subquery that returns the Picklist value (AssessmentIndDefinedValue.Value)
+      // for a given AID name on the current asset (AA.Id) within the current visit's AssessmentTask(s).
+      // Asset scope: RVK.CustomContextId = AA.Id. AssessmentTask has no per-asset column, so a visit may
+      // have one shared AT or several; RVK.CustomContextId isolates each asset's data regardless.
+      function aidPicklistValue(aidName) {
+        return "(SELECT AIDV.Value FROM RetailVisitKpi RVK " +
+               "JOIN AssessmentIndValue AIV ON AIV.SourceObjectId = RVK.Id AND AIV.IsDeleted <> '1' " +
+               "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = AIV.AssessmentIndDefinedValueId " +
+               "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+               atidJunctionJoin() +
+               "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+               "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+               "AND RVK.CustomContextId = AA.Id " +
+               "AND AID.Name = '" + aidName + "' AND RVK.IsDeleted <> '1' LIMIT 1)";
+      }
+
+      // Helper: same as aidPicklistValue, but identifies the AID by its stable
+      // AssessmentKpi classifier instead of AID.Name. The org renames AID.Name
+      // (e.g. DomAstCondition -> 'Condition'), so Name is not a reliable key;
+      // AssessmentKpi is the admin-assigned, rename-proof classifier. Used for the
+      // four configurable audit fields (Condition/Usage/Location/Rating). Dual scope:
+      // the AID must be junction-linked to the AssetAudit ATD (atidJunctionJoin) AND
+      // carry the requested KPI — junction gates which AIDs belong to Asset Audit, KPI
+      // addresses which field this is. Asset scope: RVK.CustomContextId = AA.Id.
+      function aidPicklistValueByKpi(aidKpi) {
+        return "(SELECT AIDV.Value FROM RetailVisitKpi RVK " +
+               "JOIN AssessmentIndValue AIV ON AIV.SourceObjectId = RVK.Id AND AIV.IsDeleted <> '1' " +
+               "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = AIV.AssessmentIndDefinedValueId " +
+               "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+               atidJunctionJoin() +
+               "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+               "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+               "AND RVK.CustomContextId = AA.Id " +
+               "AND AID.AssessmentKpi = '" + aidKpi + "' AND RVK.IsDeleted <> '1' LIMIT 1)";
+      }
+
+      // Helper: scalar subquery for the note — reads AssessmentTask.Comments of this asset's AT on
+      // the current visit. One AT per asset, so Comments is per-asset (not shared). The asset is
+      // identified by the AT having a child RVKPI with CustomContextId = AA.Id (AssessmentTask has no
+      // asset column on this platform; the asset link lives on its RVKPI children).
+      function aidStringValue() {
+        return "(SELECT AT.Comments FROM AssessmentTask AT " +
+               "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+               "AND AT.IsDeleted <> '1' " +
+               "AND EXISTS (SELECT 1 FROM RetailVisitKpi RVK " +
+               "            WHERE RVK.AssessmentTaskId = AT.Id AND RVK.CustomContextId = AA.Id AND RVK.IsDeleted <> '1') " +
+               "LIMIT 1)";
+      }
+
+      // Helper: subquery returning the anchor RetailVisitKpi.Id (the AssetVisibility row) for this asset
+      // on the current visit. Used as pKey, surveyAvailable check, and creationDate source.
+      // Asset scope: RVK.CustomContextId = AA.Id (works for any number of ATs per visit).
+      var anchorRvkpiId =
+          "(SELECT RVK.Id FROM RetailVisitKpi RVK " +
+          "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+          atidJunctionJoin() +
+          "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+          "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+          "AND RVK.CustomContextId = AA.Id " +
+          "AND AID.AssessmentKpi = 'AssetVisibility' AND RVK.IsDeleted <> '1' LIMIT 1)";
+
+      // Helper: max LastModifiedDate across DomAstPresence rows for this asset where the
+      // captured presence value is 'Sighted' or 'Manual Sighted' (legacy parity:
+      // ASVY2.Sighted__c IN ('1','3')). Used for latestSurveyDate display.
+      // RetailVisitKpi.LastModifiedDate is integer unix-epoch on-device; clbDate is an
+      // ANSI-string Date — direct <= would silently return 0 rows, so route the
+      // comparison through #compareAsDate(...). Same fix used in DsLuPreviousSurvey_sf.
+      // Asset scope: RVK.CustomContextId = AA.Id. This query scans ALL visits for this asset
+      // to find the latest survey date, so it is not constrained to a single visit/AT.
+      function latestSurveyDateExpr(excludeCurrentVisit) {
+        var extra = excludeCurrentVisit ? " AND AT.ParentId != #clbPKey# " : "";
+        return "(SELECT date(MAX(RVK.LastModifiedDate),'unixepoch','localtime') FROM RetailVisitKpi RVK " +
+               "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+               atidJunctionJoin() +
+               "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+               "JOIN AssessmentIndValue AIV ON AIV.SourceObjectId = RVK.Id AND AIV.IsDeleted <> '1' " +
+               "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = AIV.AssessmentIndDefinedValueId " +
+               "WHERE AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+               "AND RVK.CustomContextId = AA.Id AND AID.AssessmentKpi = 'AssetVisibility' AND RVK.IsDeleted <> '1' " +
+               "AND AIDV.Value IN ('1','3') " +
+               "AND #compareAsDate('RVK.LastModifiedDate', 'DateTime','<=',#clbDate#, 'Date')# " +
+               extra + ")";
+      }
+
+      var sqlStmt = "SELECT ";
+
+      // pKey: anchor RVKPI Id when survey exists, else Asset.Id (matches legacy behaviour).
+      sqlStmt += "COALESCE(" + anchorRvkpiId + ", AA.Id) as pKey, ";
+
+      sqlStmt += "AA.SerialNumber as serialNumber, ' ' as brand, AA.Description as assetName, ";
+      sqlStmt += "AA.Id as assetPKey, ";
+
+      // presence: AssetVisibility-KPI Picklist value (rename-proof), defaulting to '0' (NotSighted) when no survey yet.
+      sqlStmt += "COALESCE(" + aidPicklistValueByKpi('AssetVisibility') + ", '0') as presence, ";
+
+      // present: 1 if presence is '1' or '3' (Sighted/ManualSighted) else 0. Mirrors legacy CASE on Sighted__c.
+      sqlStmt += "CASE WHEN COALESCE(" + aidPicklistValueByKpi('AssetVisibility') + ", '0') IN ('1','3') THEN '1' ELSE '0' END as present, ";
+
+      // surveyAvailable: 1 if any RVKPI exists for this asset on this visit's AT.
+      sqlStmt += "CASE WHEN " + anchorRvkpiId + " IS NULL THEN '0' ELSE '1' END as surveyAvailable, ";
+
+      sqlStmt += "AA.Id as astSurveyAstAssetPKey, ";
+      sqlStmt += "#clbPKey# as astSurveyClbMainPKey, ";
+
+      // astSurveyCreationDate: LastModifiedDate of the anchor RVKPI when present, else MinDate.
+      // Asset scope: RVK.CustomContextId = AA.Id (works for any number of ATs per visit).
+      sqlStmt += "COALESCE((SELECT date(RVK.LastModifiedDate,'unixepoch','localtime') FROM RetailVisitKpi RVK " +
+                 "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+                 atidJunctionJoin() +
+                 "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+                 "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+                 "AND RVK.CustomContextId = AA.Id " +
+                 "AND AID.AssessmentKpi = 'AssetVisibility' AND RVK.IsDeleted <> '1' LIMIT 1), '#MinDate#') as astSurveyCreationDate, ";
+
+      // latestSurveyDate / latestSurveyDateBackup: as in legacy DS - for asset, irrespective of current visit (Backup excludes current visit).
+      sqlStmt += "COALESCE(" + latestSurveyDateExpr(false) + ", '#MinDate#') as latestSurveyDate, ";
+      sqlStmt += "COALESCE(" + latestSurveyDateExpr(true) + ", '#MinDate#') as latestSurveyDateBackup, ";
+
+      sqlStmt += "' ' as astSurveyUsrUserPKey, ";
+      sqlStmt += "' ' as astSurveySalesOrg, ";
+
+      // astSurveySerialNumber: was Asset_Tag_Number__c. Currently mapped to RetailVisitKpi.TrackingNumber on the anchor row.
+      // Asset scope: RVK.CustomContextId = AA.Id (works for any number of ATs per visit).
+      sqlStmt += "COALESCE((SELECT RVK.TrackingNumber FROM RetailVisitKpi RVK " +
+                 "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+                 atidJunctionJoin() +
+                 "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+                 "WHERE AT.ParentId = #clbPKey# AND AT.AssessmentTaskDefinitionId = " + atdLookup + " " +
+                 "AND RVK.CustomContextId = AA.Id " +
+                 "AND AID.AssessmentKpi = 'AssetVisibility' AND RVK.IsDeleted <> '1' LIMIT 1), AA.SerialNumber) as astSurveySerialNumber, ";
+
+      // The 5 configurable/presence picklist AIDs + the survey-method AID + 1 string field,
+      // populated via subqueries. The 4 configurable fields + presence are resolved by their
+      // stable AssessmentKpi classifier, dual-scoped to AIDs junction-linked to the AssetAudit
+      // ATD (see aidPicklistValueByKpi / atidJunctionJoin). AssessmentKpi is the admin-assigned,
+      // rename-proof key; the junction gates which AIDs belong to Asset Audit.
+      // astSurveyMethod: resolved by the fixed AID name 'DomAstSurveyMethod' (platform-managed,
+      // not org-renamed — so Name is the stable key here, no KPI applies), also dual-scoped to
+      // the junction via aidPicklistValue. The method AID + its defined values are seeded in the
+      // org (AssessmentTaskIndDefinition.csv links it to the AssetAudit ATD); until present it
+      // COALESCEs to the blank sentinel. NOTE: 'AssetPlacement' is intentionally NOT used for
+      // method — it classifies an unrelated competitor-presence Boolean indicator.
+      sqlStmt += "COALESCE(" + aidPicklistValueByKpi('AssetUsage')      + ", ' ') as astSurveyUsage, ";
+      sqlStmt += "COALESCE(" + aidPicklistValueByKpi('AssetLocation')   + ", ' ') as astSurveyLocation, ";
+      sqlStmt += "COALESCE(" + aidPicklistValueByKpi('AssetRating')     + ", ' ') as astSurveyLocationRating, ";
+      sqlStmt += "COALESCE(" + aidPicklistValueByKpi('AssetCondition')  + ", ' ') as astSurveyCondition, ";
+      sqlStmt += "COALESCE(" + aidPicklistValue('DomAstSurveyMethod')   + ", ' ') as astSurveyMethod, ";
+      sqlStmt += "COALESCE(" + aidStringValue() + ", ' ') as astSurveyNote, ";
+
+      sqlStmt += "' ' as astSurveyCustomer, ";
+      // COALESCE to the blank sentinel: a register-scanned asset has no Product2Id
+      // (' ' sentinel), so the LEFT OUTER JOIN yields NULL PrdDescription.Name. assetType
+      // is DomText (non-nullable String), so a NULL fails domain validation ("Invalid data
+      // in assetType"). Every sibling display column uses the same ' ' sentinel.
+      sqlStmt += "COALESCE(PrdDescription.Name, ' ') as assetType, ";
+      sqlStmt += "AA.InstallDate as validFrom, ";
+      sqlStmt += "AA.UsageEndDate as validThru, ";
+      // posName: legacy InStoreLocation.Name. The InStoreLocation object is not synced as a Core
+      // tracked object (table absent on-device), so the LEFT JOIN that fed this column was removed
+      // — it caused "no such table: InStoreLocation" which failed the whole query and returned 0
+      // assets. Returned as blank for now (display-only). Re-wire once the Core store/location
+      // object is synced and Asset's location link is populated.
+      sqlStmt += "' ' as posName, ";
+      sqlStmt += "' ' as annotation, ";
+      sqlStmt += "'0' as isNewSurvey, ";
+      sqlStmt += "'0' as scanRequired, ";
+      // blindMode / hidden — semantics changed in Core. Legacy: per-asset
+      // (Asset_Template__c.Blind_Mode__c, joined per asset row). Core: per-task
+      // (AssessmentTaskDefinition.IsConcealedMode on the AssetAudit ATD), so the
+      // flag is org-wide for asset audits, not per-asset. Read it from the ATD
+      // (which we already resolve via TaskType='AssetAudit'). 
+      var atdIsConcealedMode =
+          "(SELECT IsConcealedMode FROM AssessmentTaskDefinition " +
+          "WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1)";
+      sqlStmt += "COALESCE(" + atdIsConcealedMode + ", '0') as blindMode, ";
+
+      // hidden — visibility flag for the rep's asset list.
+      //
+      // What the save actually writes (BeforeSaveAsync.bl.js Core branch): the fan-out
+      // iterates dirtyItems only (status !== PERSISTED) and, per AID, skips any blank/space
+      // pickedCode. So an anchor RVKPI with presence='0' exists ONLY when the rep actively
+      // marked the asset NotSighted on this visit — untouched assets get NO anchor row at
+      // all. (An earlier version of this comment claimed the save defaults presence='0' for
+      // every untouched asset; that is not what the code does — the dirty-item filter plus
+      // the blank-presence skip prevent it.)
+      //
+      //   blindMode='0' / NULL  → always visible. Legacy MP hid Not-Sighted (Sighted__c='0')
+      //                          assets here; Core keeps them visible (returns '0') so the
+      //                          rep can always re-open an asset, matching the user-visible
+      //                          MP behaviour where assets stayed listed until explicitly hidden.
+      //   blindMode='1'         → hide unless this visit's anchor RVKPI exists with a
+      //                          Sighted/ManualSighted/ScanRequired presence (i.e. NOT '0'
+      //                          and NOT NULL). Reps must actively find each asset before
+      //                          it appears. By design, an asset the rep explicitly marks
+      //                          NotSighted (presence='0') on this visit drops back out of
+      //                          the blind-mode list — it was looked for and not found.
+      //                          This only affects assets the rep touched (see note above);
+      //                          never-surveyed assets are governed by the NULL-anchor arm.
+      //   anything else         → visible (fallback).
+      sqlStmt += "CASE " +
+                 "WHEN " + atdIsConcealedMode + " = '0' OR " + atdIsConcealedMode + " IS NULL THEN '0' " +
+                 "WHEN " + atdIsConcealedMode + " = '1' THEN " +
+                 "    CASE WHEN " + anchorRvkpiId + " IS NULL OR COALESCE(" + aidPicklistValueByKpi('AssetVisibility') + ", '') = '0' THEN '1' ELSE '0' END " +
+                 "ELSE '0' END as hidden ";
+
+      sqlStmt += "FROM Asset AS AA ";
+
+      // LEFT OUTER (not INNER) so newly-registered assets — which have no
+      // Product2Id at register time (BL leaves it as the ' ' sentinel because
+      // there's no UI to pick a product) — are not silently dropped from the
+      // list. Legacy MP carried such rows via a separate UNION over
+      // Asset_Audit__c; that branch was removed in this migration so the
+      // outer join now has to bear the burden. PrdDescription.Name (assetType)
+      // is display-only and is allowed to be NULL for un-typed assets.
+      sqlStmt += "LEFT OUTER JOIN Product2 as PrdDescription ";
+      sqlStmt += "ON PrdDescription.Id = AA.Product2Id ";
+
+      // MIGRATION: removed "LEFT OUTER JOIN InStoreLocation AS BPAPOS ON AA.InStoreLocationId = BPAPOS.Id".
+      // InStoreLocation is not a Core tracked object, so the table does not exist on-device; SQLite
+      // refuses to prepare any statement referencing it (even via LEFT JOIN), failing the entire read
+      // and returning 0 assets. The join only supplied posName, which is now a blank sentinel above.
+
+      sqlStmt += "WHERE AA.AccountId = #customerPKey# ";
+      // Asset.InstallDate / UsageEndDate are integer unix-epoch on-device; #TodayAsDate#
+      // is an ANSI-string Date. Bare <= / >= can silently return 0 rows due to SQLite
+      // type-affinity, so route through #compareAsDate(...). The "= 0" guard preserves
+      // rows whose date column was never set on the SF side.
+      sqlStmt += "AND (AA.InstallDate = 0 OR #compareAsDate('AA.InstallDate', 'Date','<=',#TodayAsDate#, 'Date')#) ";
+      sqlStmt += "AND (AA.UsageEndDate = 0 OR #compareAsDate('AA.UsageEndDate', 'Date','>=',#TodayAsDate#, 'Date')#) ";
+
+      // MIGRATION: Legacy DS had a UNION with orphan-survey rows (CustomContextId=' ') for surveys
+      // not bound to an Asset. In core, every Asset Audit RVKPI is tied to an Asset via CustomContextId,
+      // so the orphan branch is dropped. If on-demand survey-without-asset is reintroduced, restore via UNION.
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+      ]]></Load>
+    <Custom>
+      <AssetAuditAtdId>
+        <![CDATA[
+          // Returns the active AssetAudit AssessmentTaskDefinition Id. Used by the save
+          // fan-out when the visit has no AssessmentTask yet — the BL creates one inline
+          // and needs the ATD Id to link it. One row expected per org.
+          var sql = "SELECT Id FROM AssessmentTaskDefinition " +
+                    "WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1";
+          return sql;
+        ]]>
+      </AssetAuditAtdId>
+      <AssetAuditAssessmentTasksForVisit>
+        <![CDATA[
+          // Returns all AssetAudit ATs for this visit, with the asset each AT belongs to.
+          // AssessmentTask has no per-asset column on this platform, so the asset is derived from
+          // the AT's RetailVisitKpi children — every RVKPI under one AT shares the same
+          // CustomContextId (= Asset.Id), because the save files one AT per asset. The BL uses this
+          // map to reuse an asset's existing AT (one AT per asset per visit) instead of creating a
+          // duplicate. ATD identified by TaskType = 'AssetAudit' (platform enum, not a renameable Name).
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT AT.Id, " +
+                    "       (SELECT RVK.CustomContextId FROM RetailVisitKpi RVK " +
+                    "        WHERE RVK.AssessmentTaskId = AT.Id AND RVK.IsDeleted <> '1' LIMIT 1) AS assetId " +
+                    "FROM AssessmentTask AT " +
+                    "JOIN AssessmentTaskDefinition ATD ON ATD.Id = AT.AssessmentTaskDefinitionId " +
+                    "WHERE AT.ParentId = #clbMainPKey# AND ATD.TaskType = 'AssetAudit' " +
+                    "AND ATD.IsActive = '1' AND ATD.IsDeleted <> '1' AND AT.IsDeleted <> '1'";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </AssetAuditAssessmentTasksForVisit>
+      <AssetAuditAidIdsByName>
+        <![CDATA[
+          // Returns Id+Name+DataType+AssessmentKpi for the AIDs that make up an asset
+          // audit. The save fan-out uses this map to resolve AID Ids (by KPI-resolved Name)
+          // when inserting RVKPI rows.
+          //
+          // AIDs are resolved via the AssessmentTaskIndDefinition junction attached to the
+          // AssetAudit ATD — the platform-native "which indicators belong to this task" model,
+          // the SAME way every other ATD in the org defines its indicators. Dual check:
+          //   (a) junction membership — the AID is linked to the AssetAudit ATD (IsExcluded/
+          //       IsDeleted <> '1'); excludes AIDs not configured for Asset Audit;
+          //   (b) AssessmentKpi match — the AID carries one of the five audit KPIs; excludes a
+          //       stray/misconfigured junction row with the wrong or blank KPI.
+          // This mirrors the <Load> read (aidPicklistValueByKpi + atidJunctionJoin), keeping
+          // save and read symmetric: whatever the read hydrates, the save persists.
+          //
+          // Requires the junction to be seeded for the AssetAudit ATD (see
+          // coreOrgSetup/data/core/records/AssessmentTaskIndDefinition.csv). An unseeded
+          // junction yields ZERO AIDs and the fan-out writes nothing — the seed is part of
+          // this contract, not optional.
+          //
+          // AssessmentKpi classifiers (platform-managed, admin-assigned):
+          //   AssetVisibility (presence), AssetCondition, AssetUsage, AssetLocation, AssetRating.
+          // Survey method has no standard AssessmentKpi, so it is admitted by its fixed
+          // platform-managed AID name 'DomAstSurveyMethod' instead — still gated by the same
+          // junction membership as the KPI-classified AIDs. 'AssetPlacement' is intentionally NOT
+          // included — it classifies an unrelated competitor-presence Boolean indicator, not the
+          // survey method.
+          var sql = "SELECT AID.Id, AID.Name, AID.DataType, AID.AssessmentKpi " +
+                    "FROM AssessmentIndicatorDefinition AID " +
+                    "JOIN AssessmentTaskIndDefinition ATID " +
+                    "  ON ATID.AssessmentIndDefinitionId = AID.Id " +
+                    "  AND ATID.AssessmentTaskDefinitionId = (SELECT Id FROM AssessmentTaskDefinition WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1) " +
+                    "  AND ATID.IsExcluded <> '1' AND ATID.IsDeleted <> '1' " +
+                    "WHERE AID.IsActive = '1' " +
+                    "AND AID.IsDeleted <> '1' " +
+                    "AND (AID.AssessmentKpi IN ('AssetVisibility', 'AssetCondition', 'AssetUsage', 'AssetLocation', 'AssetRating') " +
+                    "     OR AID.Name = 'DomAstSurveyMethod')";
+          return sql;
+        ]]>
+      </AssetAuditAidIdsByName>
+      <ExistingAssetAuditRvkpis>
+        <![CDATA[
+          // Returns existing RVKPI+AIV rows for the dirty assets in this visit, so the BL knows
+          // which AIDs need INSERT vs UPDATE during save fan-out. Scoping:
+          //   (a) AT.AssessmentTaskDefinitionId restricted to the AssetAudit ATD via TaskType,
+          //       so a future ATD that happens to use one of these AIDs can't pollute the result.
+          //   (b) AID restricted to the asset-audit set via the AssessmentTaskIndDefinition
+          //       junction attached to the AssetAudit ATD, dual-checked against the five audit
+          //       AssessmentKpi classifiers — the SAME resolution used by the <Load> read and the
+          //       sibling AssetAuditAidIdsByName statement. Junction membership gates which AIDs
+          //       belong to Asset Audit; the KPI check rejects a stray/misconfigured junction row.
+          //       Requires the junction to be seeded for the AssetAudit ATD (see
+          //       coreOrgSetup/data/core/records/AssessmentTaskIndDefinition.csv).
+          //   (c) Asset scope: RVK.CustomContextId IN (dirty asset ids). The asset link lives on the
+          //       RVKPI (AssessmentTask has no per-asset column), so this works whether a visit has one
+          //       shared AT or one AT per asset.
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var assetIdList = Utils.getListParams(jsonParams.assetIds);
+          var sqlParams   = {clbMainPKey};
+          var sql = "SELECT RVK.Id AS rvkId, RVK.CustomContextId AS assetId, AID.Name AS aidName, " +
+                    "       AID.AssessmentKpi AS aidKpi, AID.DataType AS aidDataType, " +
+                    "       (SELECT AIV.Id FROM AssessmentIndValue AIV WHERE AIV.SourceObjectId = RVK.Id AND AIV.IsDeleted <> '1' LIMIT 1) AS aivId " +
+                    "FROM RetailVisitKpi RVK " +
+                    "JOIN AssessmentIndicatorDefinition AID ON AID.Id = RVK.AssessmentIndDefinitionId " +
+                    "JOIN AssessmentTaskIndDefinition ATID " +
+                    "  ON ATID.AssessmentIndDefinitionId = AID.Id " +
+                    "  AND ATID.AssessmentTaskDefinitionId = (SELECT Id FROM AssessmentTaskDefinition WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1) " +
+                    "  AND ATID.IsExcluded <> '1' AND ATID.IsDeleted <> '1' " +
+                    "JOIN AssessmentTask AT ON AT.Id = RVK.AssessmentTaskId " +
+                    "WHERE AT.ParentId = #clbMainPKey# " +
+                    "AND AT.AssessmentTaskDefinitionId = (SELECT Id FROM AssessmentTaskDefinition WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1) " +
+                    "AND RVK.CustomContextId IN (" + assetIdList.sql + ") " +
+                    "AND (AID.AssessmentKpi IN ('AssetVisibility', 'AssetCondition', 'AssetUsage', 'AssetLocation', 'AssetRating') " +
+                    "     OR AID.Name = 'DomAstSurveyMethod') " +
+                    "AND RVK.IsDeleted <> '1'";
+          var stmt = Utils.replaceMacrosParam(sql, sqlParams);
+          return {sql: stmt.sql, params: stmt.params.concat(assetIdList.params)};
+        ]]>
+      </ExistingAssetAuditRvkpis>
+    </Custom>
+  </Database>
+</Datasource>

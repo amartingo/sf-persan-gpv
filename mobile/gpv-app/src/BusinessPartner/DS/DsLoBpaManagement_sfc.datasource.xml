@@ -1,0 +1,34 @@
+<DataSource name="DsLoBpaManagement" backendSystem="sfc" businessObjectClass="LoBpaManagement" external="false" editableEntity="AccountTeamMemberPeriod" schemaVersion="2.0">
+  <!-- M2C (@W-22136699): Migrated from Account_Manager__c (legacy managed-package custom object) to
+       AccountTeamMemberPeriod (Salesforce Territory Management 2.0 standard entity).
+       Account manager assignments are now created and maintained server-side by Territory Management 2.0;
+       the mobile app is read-only against this entity. -->
+  <Attributes>
+    <!-- M2C: Account_Manager__c.Id → AccountTeamMemberPeriod.Id (primary key, entity rename only). -->
+    <Attribute name="pKey" table="AccountTeamMemberPeriod" column="Id" />
+    <!-- M2C: Account_Manager__c.Account__c → AccountTeamMemberPeriod.AccountId (FK to Account, column rename). -->
+    <Attribute name="bpaMainPKey" table="AccountTeamMemberPeriod" column="AccountId" />
+    <!-- M2C: Account_Manager__c.User__c → AccountTeamMemberPeriod.UserId (FK to User, column rename). -->
+    <Attribute name="usrMainPKey" table="AccountTeamMemberPeriod" column="UserId" />
+    <!-- M2C: Account_Manager__c.Main__c → AccountTeamMemberPeriod.IsPrimaryManager (Approved per SSOT). -->
+    <Attribute name="main" table="AccountTeamMemberPeriod" column="IsPrimaryManager" />
+    <!-- M2C: Account_Manager__c.Management_Type__c → AccountTeamMemberPeriod.RoleInTerritory2 (Approved per SSOT). -->
+    <Attribute name="managementType" table="AccountTeamMemberPeriod" column="RoleInTerritory2" />
+    <DerivedAttribute name="salesOrg" value="'#SALESORG#'" />
+    <!-- M2C: Account_Manager__c.Valid_From__c → AccountTeamMemberPeriod.StartDate (standard date column). -->
+    <Attribute name="validFrom" table="AccountTeamMemberPeriod" column="StartDate" />
+    <!-- M2C: Account_Manager__c.Valid_Thru__c → AccountTeamMemberPeriod.EndDate (standard date column). -->
+    <Attribute name="validThru" table="AccountTeamMemberPeriod" column="EndDate" />
+  </Attributes>
+  <Entities>
+    <!-- M2C: Account_Manager__c entity replaced by AccountTeamMemberPeriod (Territory Management 2.0). -->
+    <Entity name="AccountTeamMemberPeriod" alias="" idAttribute="Id" />
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+   AccountTeamMemberPeriod.UsageType = 'Trade'
+   AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+        ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters />
+</DataSource>

@@ -1,0 +1,29 @@
+<DataSource name="DsLoContactPartnerAddress" backendSystem="sfc" businessObjectClass="LoContactPartnerAddress" external="false" editableEntity="Contact" readOnly="false" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Contact" column="Id" />
+    <DerivedAttribute name="referencePKey" value="Contact.Id" />
+    <DerivedAttribute name="usage" value="'Private'" />
+    <DerivedAttribute name="main" value="'1'" />
+    <Attribute name="street" table="Contact" column="MailingStreet" />
+    <DerivedAttribute name="houseNumber" value="' '" />
+    <Attribute name="zipCode" table="Contact" column="MailingPostalCode" />
+    <Attribute name="city" table="Contact" column="MailingCity" />
+    <Attribute name="countryState" table="Contact" column="MailingState" />
+    <Attribute name="country" table="Contact" column="MailingCountry" />
+    <!-- M2C: Both 'country' and 'countryText' map to MailingCountry. country is cleared in LoadAsync to satisfy legacy DomCountry length; countryText carries the actual SF value. -->
+    <Attribute name="countryText" table="Contact" column="MailingCountry" />
+    <DerivedAttribute name="latitude" value="' '" />
+    <DerivedAttribute name="longitude" value="' '" />
+    <DerivedAttribute name="address" value="Contact.MailingStreet ||', ' || Contact.MailingPostalCode || ' ' || Contact.MailingCity || ', ' || Contact.MailingState" />
+  </Attributes>
+  <Entities>
+    <Entity name="Contact" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+       Contact.Id = #referencePKey# 
+        ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="referencePKey" type="TEXT" />
+  </Parameters>
+</DataSource>

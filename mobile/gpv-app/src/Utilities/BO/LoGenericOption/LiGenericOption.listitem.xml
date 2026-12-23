@@ -1,0 +1,9 @@
+<ListItem name="LiGenericOption">
+  <SimpleProperties>
+    <SimpleProperty id="true" name="pKey" type="DomPKey" />
+    <SimpleProperty name="value" type="DomText" />
+    <SimpleProperty name="displayValue" type="DomText" />
+    <SimpleProperty name="isSelected" type="DomBool" />
+    <SimpleProperty name="icon" type="DomText" />
+  </SimpleProperties>
+</ListItem>

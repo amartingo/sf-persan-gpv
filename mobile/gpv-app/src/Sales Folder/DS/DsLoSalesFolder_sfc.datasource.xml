@@ -1,0 +1,193 @@
+<DataSource name="DsLoSalesFolder" backendSystem="sfc" businessObjectClass="LoSalesFolder" external="true" distinct="true" schemaVersion="2.0" editableEntity="SF_File">
+  <Attributes>
+    <DerivedAttribute name="customerName" value="CASE WHEN Account.Name IS NULL THEN '' ELSE Account.Name END" />
+    <Attribute name="customerPKey" table="PresentationPartyAccess" column="PartyId" />
+    <Attribute name="mediaPath" table="SF_File" column="VersionData" />
+    <DerivedAttribute name="fileType" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="SF_File" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+  var addCondSearch = "";
+  var id = "";
+  var customerName = "";
+  var customerPKey = "";
+  var sloganText = "";
+  var dateFrom = "";
+  var dateThru = "";
+
+  if (Utils.isDefined(jsonQuery)) {
+   var newParams = jsonQuery;
+   if (Utils.isOldParamsFormat(newParams)) {
+       newParams = Utils.convertDsParamsOldToNew(newParams);
+   }
+  }
+
+   //############################
+   //## Advanced Search Paging ##
+   //############################
+
+
+   /**  Presentation ID  */
+   if (Utils.isDefined(newParams.id)){
+       id = Utils.convertForDBParam(newParams.id.toLowerCase(), "DomId");
+       addCondSearch += " AND Lower(PresentationPartyAccess.Name) " + Utils.replaceOperator(newParams.idComp) + " #id# ";
+   }
+
+   /**  Customer Name */
+   if (Utils.isDefined(newParams.customerName)){
+       customerName = Utils.convertForDBParam(newParams.customerName, "DomPKey");
+       addCondSearch += " AND Account.Name " + Utils.replaceOperator(newParams.customerNameComp) + " #customerName# ";
+   }
+
+   /**  customerPKey  */
+   if (Utils.isDefined(newParams.customerPKey)){
+       customerPKey = Utils.convertForDBParam(newParams.customerPKey, "DomPKey");
+       addCondSearch += " AND PresentationPartyAccess.PartyId " + Utils.replaceOperator(newParams.customerPKeyComp) + " #customerPKey# ";
+   }
+
+   /**  PrmSalesFolderText Text  */
+   if (Utils.isDefined(newParams.sloganText)){
+       sloganText = Utils.convertForDBParam(newParams.sloganText.toLowerCase(), "DomText");
+       addCondSearch += " AND Lower(Presentation.Description) " + Utils.replaceOperator(newParams.sloganTextComp) + " #sloganText# ";
+   }
+
+   /**  DateFrom  */
+   if (Utils.isDefined(newParams.dateFrom)){
+       dateFrom = Utils.convertForDBParam(newParams.dateFrom, "DomDate");
+       addCondSearch += " AND PresentationPartyAccess.EffectiveStartDate " + Utils.replaceOperator(newParams.dateFromComp) + " #dateFrom# ";
+   }
+
+   /**  DateThru  */
+   if (Utils.isDefined(newParams.dateThru)){
+       dateThru = Utils.convertForDBParam(newParams.dateThru, "DomDate");
+       addCondSearch += " AND PresentationPartyAccess.EffectiveEndDate " + Utils.replaceOperator(newParams.dateThruComp) + " #dateThru# ";
+   }
+
+  var sqlParams = {id, customerName, customerPKey, sloganText, dateFrom, dateThru};
+
+  // CTE - Get all customers within customer hierarchy for managed customers
+  // Migration: Account_Manager__c → AccountTeamMemberPeriod, Account_Extension__c → AccountInternalOrgUnit
+  // Migration: Account_Trade_Org_Hierarchy__c → AccountAccountRelation
+  var sqlStmt  = "WITH RECURSIVE Cte_CustomerHierarchy (BpaMainPKey) AS ( ";
+   sqlStmt +=          "SELECT DISTINCT(Account.Id) as BpaMainPKey ";
+   sqlStmt +=          "FROM Account ";
+   sqlStmt +=          "INNER JOIN AccountTeamMemberPeriod ON Account.Id = AccountTeamMemberPeriod.AccountId ";
+   sqlStmt +=          "INNER JOIN AccountInternalOrgUnit ON Account.Id = AccountInternalOrgUnit.AccountId ";
+   sqlStmt +=          "WHERE AccountTeamMemberPeriod.UserId = '#UserPKey#' ";
+   sqlStmt +=          "AND Account.IsDeleted <> '1' ";
+   sqlStmt +=          "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+   sqlStmt +=          "AND AccountInternalOrgUnit.IsDeleted <> '1' ";
+   sqlStmt +=          "AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+   sqlStmt +=          "AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+   // MIGRATION: Added usage type filter
+   sqlStmt +=          "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+
+   sqlStmt +=          "UNION ALL ";
+
+   sqlStmt +=          "SELECT b.AccountId as BpaMainPKey ";
+   sqlStmt +=          "FROM AccountAccountRelation b ";
+   sqlStmt +=          "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+   sqlStmt +=          "INNER JOIN Cte_CustomerHierarchy r ON b.RelatedAccountId = r.BpaMainPKey ";
+   sqlStmt +=          "WHERE b.HierarchyType = 'Parent' ";
+   sqlStmt +=          "AND b.IsDeleted <> '1' ";
+   sqlStmt +=          "AND prr.IsDeleted <> '1' ";
+   sqlStmt +=          "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+   sqlStmt +=          "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')#), ";
+
+   // CTE - Get all territories within territory hierarchy for logged-in user
+   // Migration: Org_Unit_User__c → UserTerritory2Association, Org_Unit_Hierarchy__c → Territory2.ParentTerritory2Id
+   sqlStmt +=   "Cte_TerritoryHierarchy (TerritoryPKey) AS ( ";
+   sqlStmt +=          "SELECT DISTINCT(UserTerritory2Association.Territory2Id) as TerritoryPKey ";
+   sqlStmt +=          "FROM UserTerritory2Association ";
+   sqlStmt +=          "WHERE UserTerritory2Association.UserId = '#UserPKey#' ";
+   sqlStmt +=          "AND UserTerritory2Association.IsActive = 1 ";
+   sqlStmt +=          "AND UserTerritory2Association.IsDeleted <> '1' ";
+
+   sqlStmt +=          "UNION ALL ";
+
+   sqlStmt +=          "SELECT Territory2.ParentTerritory2Id as TerritoryPKey ";
+   sqlStmt +=          "FROM Territory2, Cte_TerritoryHierarchy r ";
+   sqlStmt +=          "WHERE Territory2.Id = r.TerritoryPKey ";
+   sqlStmt +=          "AND Territory2.ParentTerritory2Id IS NOT NULL ";
+   sqlStmt +=          "AND Territory2.ParentTerritory2Id != ' ' ";
+   sqlStmt +=          "AND Territory2.IsDeleted <> '1' ), ";
+
+   // CTE - Get all presentations accessible via customer or territory hierarchy
+   // Migration: Sales_Folder__c → PresentationPartyAccess (PartyId is polymorphic: Account OR Territory2)
+   sqlStmt +=          "Cte_PresentationAccess (PresentationPKey) AS ( ";
+   sqlStmt +=          "SELECT PresentationId ";
+   sqlStmt +=          "FROM PresentationPartyAccess ";
+   sqlStmt +=          "WHERE PresentationPartyAccess.IsDeleted <> '1' ";
+   sqlStmt +=          "AND PartyId IN ( ";
+   sqlStmt +=          "SELECT DISTINCT(cr.BpaMainPKey) ";
+   sqlStmt +=          "FROM Cte_CustomerHierarchy cr) ";
+
+   sqlStmt +=          "UNION ";
+
+   sqlStmt +=          "SELECT PresentationId ";
+   sqlStmt +=          "FROM PresentationPartyAccess ";
+   sqlStmt +=          "WHERE PresentationPartyAccess.IsDeleted <> '1' ";
+   sqlStmt +=          "AND PartyId IN ( ";
+   sqlStmt +=          "SELECT DISTINCT(cr.TerritoryPKey) ";
+   sqlStmt +=          "FROM Cte_TerritoryHierarchy cr)) ";
+
+   // Migration: Sales_Folder__c → Presentation + PresentationPartyAccess
+   // Migration: Sales_Folder_Template__c → DROPPED (deprecated); metaText sourced from Presentation.AdditionalInformation
+   // Migration: Active__c='1' → Status='Active', Sales_Org__c → InternalOrganizationUnitId
+   sqlStmt +=          "SELECT Presentation.Id as pKey, PresentationPartyAccess.Name as id, CASE WHEN Account.Name IS NULL THEN '' ELSE Account.Name END as customerName, ";
+   sqlStmt +=          "PresentationPartyAccess.PartyId as customerPKey, Presentation.Description as sloganText, ";
+   sqlStmt +=          "PresentationPartyAccess.EffectiveStartDate as dateFrom, PresentationPartyAccess.EffectiveEndDate as dateThru, ";
+   sqlStmt +=          "Presentation.AdditionalInformation as metaText, ";
+   sqlStmt +=          "Presentation.LastModifiedDate as businessModified, ";
+   sqlStmt +=          "file.VersionData AS mediaPath, ";
+   sqlStmt +=          "file.Id AS attachmentBlobPKey, ";
+   sqlStmt +=          "replace(file.PathOnClient, rtrim(file.PathOnClient, replace(file.PathOnClient, '.', '')), '') As fileType ";
+   sqlStmt +=          "FROM Presentation ";
+   sqlStmt +=          "INNER JOIN PresentationPartyAccess ON Presentation.Id = PresentationPartyAccess.PresentationId ";
+   sqlStmt +=          "LEFT OUTER JOIN Account ON PresentationPartyAccess.PartyId = Account.Id ";
+
+   sqlStmt +=          "LEFT OUTER JOIN ";
+   sqlStmt +=          "(SF_FileLink ";
+   sqlStmt +=          "JOIN SF_File as file ON SF_FileLink.FileId = file.Id ";
+   sqlStmt +=          "AND file.Purpose = 'Icon' ";
+   sqlStmt +=          "AND file.IsDeleted <> '1' ";
+   sqlStmt +=          "AND NOT EXISTS (SELECT file2.Id FROM SF_File as file2, SF_FileLink as filelink2 WHERE filelink2.FileId=file2.Id AND file2.Purpose = 'Icon' AND file2.IsDeleted <> '1' AND filelink2.IsDeleted <> '1' AND file2.CreatedDate > file.CreatedDate AND SF_FileLink.ParentId = filelink2.ParentId) ";
+   sqlStmt +=          "AND SF_FileLink.IsDeleted <> '1' ";
+   sqlStmt +=          ") ON Presentation.Id = SF_FileLink.ParentId ";
+
+   sqlStmt +=          "WHERE Presentation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND Presentation.Status = 'Active' ";
+   sqlStmt +=          "AND Presentation.IsDeleted <> '1' ";
+   sqlStmt +=          "AND PresentationPartyAccess.IsDeleted <> '1' ";
+   sqlStmt +=          "AND (Account.Id IS NULL OR Account.IsDeleted <> '1') ";
+   // MIGRATION: Added usage type filter
+   sqlStmt +=          "AND Presentation.UsageType = 'Retail' ";
+   sqlStmt +=          "AND Presentation.Id IN ( SELECT PresentationPKey FROM Cte_PresentationAccess ) ";
+
+   sqlStmt +=          addCondSearch;
+   sqlStmt +=          "GROUP BY pKey ";
+   // MIGRATION: OrderCriteria changed — legacy sorted by Sales_Folder_Template__c.Description_#Language#__c ASC, Sales_Folder__c.Description_#Language#__c ASC;
+   // Core sorts by Presentation.Description ASC only (template entity dropped, single-column sort)
+   sqlStmt +=          "ORDER BY ";
+   sqlStmt +=          "Presentation.Description ASC ";
+
+   return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+  ]]></Load>
+    <Update><![CDATA[
+   // Read only datasource
+   return undefined;
+  ]]></Update>
+    <Insert><![CDATA[
+   // Read only datasource
+   return undefined;
+  ]]></Insert>
+    <Delete><![CDATA[
+   // Read only datasource
+   return undefined;
+  ]]></Delete>
+  </Database>
+</DataSource>

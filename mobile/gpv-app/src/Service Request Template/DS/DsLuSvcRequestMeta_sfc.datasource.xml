@@ -1,0 +1,23 @@
+<!-- MIGRATION: Datasource migrated from Account_Task_Template__c to AssessmentTaskDefinition -->
+<!-- MIGRATION: Backend system changed from sf to core -->
+<DataSource name="DsLuSvcRequestMeta" backendSystem="sfc" businessObjectClass="LuSvcRequestMeta" readOnly="true" external="false" editableEntity="AssessmentTaskDefinition" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="AssessmentTaskDefinition" column="Id" />
+    <DerivedAttribute name="metaType" value="'Issue'" />
+    <DerivedAttribute name="isPrivate" value="'0'" />
+    <DerivedAttribute name="wfeWorkflowPKey" value="''" /><!-- MIGRATION: Account_Task_Template__c.Workflow__c not in MVP -->
+    <Attribute name="text" table="AssessmentTaskDefinition" column="Description" />
+    <DerivedAttribute name="managementType" value="''" /><!-- MIGRATION: Account_Task_Template__c.Management_Type__c not in MVP -->
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTaskDefinition" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+      AssessmentTaskDefinition.Id = #pKey#
+      AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+       ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

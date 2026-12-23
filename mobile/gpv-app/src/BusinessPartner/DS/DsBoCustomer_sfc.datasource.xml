@@ -1,0 +1,64 @@
+<DataSource name="DsBoCustomer" backendSystem="sfc" businessObjectClass="BoCustomer" external="false" editableEntity="Account" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Account" column="Id" />
+    <Attribute name="name" table="Account" column="Name" />
+    <!-- MIGRATION: name2 demoted to empty DerivedAttribute (Account_Extension__c source dropped) -->
+    <DerivedAttribute name="name2" value="''" />
+    <Attribute name="matchcode" table="AccountInternalOrgUnit" column="BusinessPartnerMatchCode" />
+    <!-- MIGRATION: customerId → Account.AccountNumber -->
+    <Attribute name="customerId" table="Account" column="AccountNumber" />
+    <Attribute name="phone1" table="Account" column="Phone" />
+    <!-- MIGRATION: email1 demoted to empty DerivedAttribute -->
+    <DerivedAttribute name="email1" value="''" />
+    <Attribute name="fax1" table="Account" column="Fax" />
+    <Attribute name="priority" table="AccountInternalOrgUnit" column="Priority" />
+    <!-- MIGRATION: classOfTrade → AccountInternalOrgUnit.TradeClass -->
+    <Attribute name="classOfTrade" table="AccountInternalOrgUnit" column="TradeClass" />
+    <!-- MIGRATION: companyType/orgLevel/phase collapsed to empty DerivedAttributes (Account_Extension__c dropped) -->
+    <DerivedAttribute name="companyType" value="''" />
+    <DerivedAttribute name="orgLevel" value="''" />
+    <DerivedAttribute name="phase" value="''" />
+    <!-- MIGRATION: salesRelevant column → CAST(AccountInternalOrgUnit.IsSalesRelevant AS TEXT) -->
+    <DerivedAttribute name="salesRelevant" value="CAST(AccountInternalOrgUnit.IsSalesRelevant AS TEXT)" />
+    <!-- MIGRATION: state collapsed to empty DerivedAttribute -->
+    <DerivedAttribute name="state" value="''" />
+    <!-- MIGRATION: bpaMetaPKey demoted to empty DerivedAttribute -->
+    <DerivedAttribute name="bpaMetaPKey" value="''" />
+    <Attribute name="dateClosure" table="Account" column="EndDate" />
+    <DerivedAttribute name="deleted" value="'0'" />
+    <Attribute name="accountExtensionId" table="AccountInternalOrgUnit" column="Id" />
+    <DerivedAttribute name="totalDebit" value="0" />
+    <DerivedAttribute name="totalCredit" value="0" />
+    <DerivedAttribute name="totalDebitCredit" value="0" />
+    <!-- MIGRATION: Added usage type filter -->
+    <!-- MIGRATION: considerModules Consider_Modules__c → AccountProductCategoryClsfn EXISTS subquery -->
+    <DerivedAttribute name="considerModules" value="CASE WHEN EXISTS (SELECT NULL FROM AccountProductCategoryClsfn WHERE AccountProductCategoryClsfn.InternalOrganizationUnitId = AccountInternalOrgUnit.InternalOrganizationUnitId AND AccountProductCategoryClsfn.UsageType = 'Retail') THEN '1' ELSE '0' END" />
+    <DerivedAttribute name="priorityImage" value="CASE AccountInternalOrgUnit.Priority WHEN 'A - Priority' THEN 'GoldMedal' WHEN 'B - Priority' THEN 'SilverMedal' ELSE 'BronzeMedal' END" />
+    <!-- MIGRATION: accountDi → AccountInternalOrgUnit.IsProdtAvlCondDetected (renamed) -->
+    <Attribute name="accountDi" table="AccountInternalOrgUnit" column="IsProdtAvlCondDetected" />
+    <!-- MIGRATION: accountOi → AccountInternalOrgUnit.IsOutofStockDetected (renamed) -->
+    <Attribute name="accountOi" table="AccountInternalOrgUnit" column="IsOutofStockDetected" />
+    <Attribute name="operatingHoursId" table="Account" column="OperatingHoursId" />
+    <DerivedAttribute name="emailEditable" value="'0'" />
+    <!-- Used by the Roles-tab ACL to restrict role editing to the Account owner. -->
+    <Attribute name="ownerPKey" table="Account" column="OwnerId" />
+  </Attributes>
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+    <Entity name="AccountInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AccountInternalOrgUnit.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="Account.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+   Account.Id = #pKey#
+   AND AccountInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+          ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

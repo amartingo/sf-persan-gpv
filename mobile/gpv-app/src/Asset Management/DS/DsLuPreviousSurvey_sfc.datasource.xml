@@ -1,0 +1,147 @@
+<!-- ATD is identified by TaskType = 'AssetAudit' — a Salesforce-platform-managed enum value,
+     not a customer-renameable Name field. Works in any org. -->
+<DataSource name="DsLuPreviousSurvey" backendSystem="sfc" businessObjectClass="LuPreviousSurvey" external="true" editableEntity="RetailVisitKpi" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Asset_Audit__c.Id -> RetailVisitKpi.Id (anchor DomAstPresence row). -->
+    <Attribute name="pKey" table="RetailVisitKpi" column="Id" />
+    <!-- MIGRATION: Asset_Audit__c.Creation_Date__c (deprecated) -> RetailVisitKpi.LastModifiedDate as core proxy. -->
+    <Attribute name="creationDate" table="RetailVisitKpi" column="LastModifiedDate" />
+    <!-- MIGRATION: Asset_Audit__c.Sighted__c -> resolved in <Load> via the AssessmentIndValue
+         child of the anchor RVKPI; ' ' here is a placeholder. -->
+    <DerivedAttribute name="presence" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Asset_Tag_Number__c -> RetailVisitKpi.TrackingNumber. -->
+    <Attribute name="serialNumber" table="RetailVisitKpi" column="TrackingNumber" />
+    <!-- MIGRATION: Asset_Audit__c.Usage__c -> AID Picklist value for the AssetUsage AssessmentKpi,
+         resolved via sibling AssessmentIndValue in <Load> (rename-proof lookup, not by AID.Name);
+         ' ' here is a placeholder. -->
+    <DerivedAttribute name="usage" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Location__c -> AID Picklist value for the AssetLocation AssessmentKpi, via sibling AIV. -->
+    <DerivedAttribute name="location" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Location_Rating__c -> AID Picklist value for the AssetRating AssessmentKpi, via sibling AIV. -->
+    <DerivedAttribute name="locationRating" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Note__c -> AssessmentTask.Comments (per-asset note; one AT per
+         asset, same column BoIssueNote uses). Read directly from the anchor's AT in <Load>. -->
+    <DerivedAttribute name="note" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Condition__c -> AID Picklist value for the AssetCondition AssessmentKpi, via sibling AIV. -->
+    <DerivedAttribute name="condition" value="' '" />
+    <!-- MIGRATION: Asset_Audit__c.Method__c -> DomAstSurveyMethod AID Picklist value via sibling AIV. -->
+    <DerivedAttribute name="method" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="RetailVisitKpi" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+      var astPKey = "";
+      var bpaPKey = "";
+      var clbPKey = "";
+      var clbDate = "";
+
+      if (Utils.isDefined(jsonQuery.astPKey)){
+          astPKey = Utils.convertForDBParam(jsonQuery.astPKey, "DomPKey");
+      }
+      if (Utils.isDefined(jsonQuery.bpaPKey)){
+          bpaPKey = Utils.convertForDBParam(jsonQuery.bpaPKey, "DomPKey");
+      }
+      if (Utils.isDefined(jsonQuery.clbPKey)){
+          clbPKey = Utils.convertForDBParam(jsonQuery.clbPKey, "DomPKey");
+      }
+      if (Utils.isDefined(jsonQuery.clbDate)){
+          clbDate = Utils.convertForDBParam(jsonQuery.clbDate, "DomDate");
+      }
+      var sqlParams = {astPKey,bpaPKey,clbPKey,clbDate};
+
+      // MIGRATION (2026-05-26): Per-AID rewrite. Anchor on the most recent AssetVisibility-KPI
+      // RVKPI for this asset (CustomContextId=astPKey) on a *different* visit (excludes current
+      // clbPKey via the parent AssessmentTask). All sibling AID values are pulled via subqueries
+      // scoped to that anchor's AssessmentTaskId (and the same CustomContextId = asset).
+      // No AssessmentTaskIndDefinition junction join is needed here (unlike DsLoCallAssetOverview,
+      // which scopes candidate AIDs across a whole visit): every sibling subquery is pinned to the
+      // anchor's single AssessmentTaskId, which the outer query already restricted to an AssetAudit
+      // AT, so junction membership for that AT's AIDs is already implied.
+
+      // ATD lookup subquery — finds the asset-audit ATD by its platform-managed TaskType enum.
+      var atdLookup = "(SELECT Id FROM AssessmentTaskDefinition WHERE TaskType = 'AssetAudit' AND IsActive = '1' AND IsDeleted <> '1' LIMIT 1)";
+
+      // Helper: subquery returning the Picklist Value for a given AID name on the same AT as the anchor row.
+      // Asset scope: siblingRVK.CustomContextId = RetailVisitKpi.CustomContextId isolates this asset's data.
+      function siblingPicklistValue(aidName) {
+        return "(SELECT AIDV.Value FROM RetailVisitKpi siblingRVK " +
+               "JOIN AssessmentIndValue siblingAIV ON siblingAIV.SourceObjectId = siblingRVK.Id AND siblingAIV.IsDeleted <> '1' " +
+               "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = siblingAIV.AssessmentIndDefinedValueId " +
+               "JOIN AssessmentIndicatorDefinition siblingAID ON siblingAID.Id = siblingRVK.AssessmentIndDefinitionId " +
+               "WHERE siblingRVK.AssessmentTaskId = RetailVisitKpi.AssessmentTaskId " +
+               "AND siblingRVK.CustomContextId = RetailVisitKpi.CustomContextId " +
+               "AND siblingAID.Name = '" + aidName + "' AND siblingRVK.IsDeleted <> '1' LIMIT 1)";
+      }
+
+      // Helper: same as siblingPicklistValue, but identifies the AID by its stable
+      // AssessmentKpi classifier instead of AID.Name. The org renames AID.Name
+      // (e.g. DomAstCondition -> 'Condition'), so Name is not a reliable key for the
+      // four configurable audit fields (Condition/Usage/Location/Rating); AssessmentKpi
+      // is the admin-assigned, rename-proof classifier. Mirrors aidPicklistValueByKpi in
+      // DsLoCallAssetOverview so the historical (previous-visit) values survive AID renames
+      // exactly like the current-visit values do.
+      // Asset scope: siblingRVK.CustomContextId = RetailVisitKpi.CustomContextId isolates this asset's data.
+      function siblingPicklistValueByKpi(aidKpi) {
+        return "(SELECT AIDV.Value FROM RetailVisitKpi siblingRVK " +
+               "JOIN AssessmentIndValue siblingAIV ON siblingAIV.SourceObjectId = siblingRVK.Id AND siblingAIV.IsDeleted <> '1' " +
+               "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = siblingAIV.AssessmentIndDefinedValueId " +
+               "JOIN AssessmentIndicatorDefinition siblingAID ON siblingAID.Id = siblingRVK.AssessmentIndDefinitionId " +
+               "WHERE siblingRVK.AssessmentTaskId = RetailVisitKpi.AssessmentTaskId " +
+               "AND siblingRVK.CustomContextId = RetailVisitKpi.CustomContextId " +
+               "AND siblingAID.AssessmentKpi = '" + aidKpi + "' AND siblingRVK.IsDeleted <> '1' LIMIT 1)";
+      }
+
+      var sqlStmt = "SELECT ";
+      sqlStmt += "RetailVisitKpi.Id as pKey, ";
+      sqlStmt += "date(RetailVisitKpi.LastModifiedDate,'unixepoch','localtime') as creationDate, ";
+      sqlStmt += "RetailVisitKpi.TrackingNumber as serialNumber, ";
+      // Condition/Usage/Location/Rating are resolved by their stable AssessmentKpi
+      // classifier (rename-proof — see siblingPicklistValueByKpi). SurveyMethod
+      // keeps its fixed DomAstSurveyMethod AID.Name (platform-managed, not org-renamed).
+      // Note reads AssessmentTask.Comments of the anchor's AT directly (one AT per asset).
+      sqlStmt += "COALESCE(" + siblingPicklistValueByKpi('AssetUsage')        + ", ' ') as usage, ";
+      sqlStmt += "COALESCE(" + siblingPicklistValueByKpi('AssetLocation')     + ", ' ') as location, ";
+      sqlStmt += "COALESCE(" + siblingPicklistValueByKpi('AssetRating')       + ", ' ') as locationRating, ";
+      sqlStmt += "COALESCE(" + siblingPicklistValueByKpi('AssetCondition')    + ", ' ') as condition, ";
+      sqlStmt += "COALESCE(" + siblingPicklistValue('DomAstSurveyMethod')   + ", ' ') as method, ";
+      sqlStmt += "COALESCE(AssessmentTask.Comments, ' ') as note, ";
+      sqlStmt += "COALESCE((SELECT AIDV.Value FROM AssessmentIndValue AIV " +
+                 "JOIN AssessmentIndDefinedValue AIDV ON AIDV.Id = AIV.AssessmentIndDefinedValueId " +
+                 "WHERE AIV.SourceObjectId = RetailVisitKpi.Id AND AIV.IsDeleted <> '1' LIMIT 1), ' ') as presence ";
+      sqlStmt += "FROM RetailVisitKpi ";
+      sqlStmt += "INNER JOIN AssessmentTask ON RetailVisitKpi.AssessmentTaskId = AssessmentTask.Id ";
+      sqlStmt += "AND AssessmentTask.AssessmentTaskDefinitionId = " + atdLookup + " ";
+      sqlStmt += "AND RetailVisitKpi.IsDeleted <> '1' ";
+      sqlStmt += "AND AssessmentTask.IsDeleted <> '1' ";
+      sqlStmt += "INNER JOIN AssessmentIndicatorDefinition AID ON AID.Id = RetailVisitKpi.AssessmentIndDefinitionId ";
+      sqlStmt += "AND AID.AssessmentKpi = 'AssetVisibility' ";
+      sqlStmt += "WHERE RetailVisitKpi.CustomContextId = #astPKey# ";
+      sqlStmt += "AND AssessmentTask.ParentId <> #clbPKey# ";
+      // clbDate is the current visit's date (Date domain). RetailVisitKpi.LastModifiedDate is a
+      // precise DateTime; the framework macro handles the cross-type comparison correctly across
+      // backends (SQLite + Salesforce). Same fix/pattern used against RetailVisitKpi/AssessmentTask
+      // dates in the sibling DsLoCallAssetOverview_sfc and in Call-module DSes like DsLoJobListJobs_sfc.
+      sqlStmt += "AND #compareAsDate('RetailVisitKpi.LastModifiedDate', 'DateTime','<=',#clbDate#, 'Date')# ";
+      sqlStmt += "ORDER BY RetailVisitKpi.LastModifiedDate DESC ";
+      sqlStmt += "LIMIT 1 ";
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+      ]]></Load>
+    <Update><![CDATA[
+      // Intended to be empty
+      return undefined;
+      ]]></Update>
+    <Insert><![CDATA[   
+      // Intended to be empty     
+      return undefined;           
+      ]]></Insert>
+    <Delete><![CDATA[
+      // Intended to be empty
+      return undefined;  
+      ]]></Delete>
+  </Database>
+</DataSource>

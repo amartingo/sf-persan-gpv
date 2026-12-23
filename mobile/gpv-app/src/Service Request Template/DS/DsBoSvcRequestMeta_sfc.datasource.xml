@@ -1,0 +1,48 @@
+<!-- Datasource migrated from Account_Task_Template__c to AssessmentTaskDefinition -->
+<!-- Joins InternalOrganizationUnit to get OrganizationCode (4-digit salesOrg like '0001') -->
+<DataSource name="DsBoSvcRequestMeta" backendSystem="sfc" businessObjectClass="BoSvcRequestMeta" external="false" editableEntity="AssessmentTaskDefinition" schemaVersion="2.0">
+  <Attributes>
+    <!-- Account_Task_Template__c.Id → AssessmentTaskDefinition.Id -->
+    <Attribute name="pKey" table="AssessmentTaskDefinition" column="Id" />
+    <!-- Account_Task_Template__c.Sales_Org__c → InternalOrganizationUnit.OrganizationCode (via join) -->
+    <Attribute name="salesOrg" table="InternalOrganizationUnit" column="OrganizationCode" />
+    <!-- Account_Task_Template__c.Name → AssessmentTaskDefinition.Name -->
+    <Attribute name="id" table="AssessmentTaskDefinition" column="Name" />
+    <!-- Hard-coded issueType for Customer Issue classification -->
+    <DerivedAttribute name="issueType" value="'CustomerIssue'" />
+    <DerivedAttribute name="sysNumberPKey" value="' '" />
+    <!-- Hard-coded metaType for Issue classification -->
+    <DerivedAttribute name="metaType" value="'Issue'" />
+    <!-- M2C_TODO_WORKFLOW: Account_Task_Template__c.Workflow__c not in MVP -->
+    <DerivedAttribute name="wfeWorkflowPKey" value="''" />
+    <!-- MIGRATION: Account_Task_Template__c.Management_Type__c → AssessmentTaskDefinition.BusinessFunction -->
+    <Attribute name="managementType" table="AssessmentTaskDefinition" column="BusinessFunction" />
+    <!-- Hard-coded isPrivate - all templates public by default -->
+    <DerivedAttribute name="isPrivate" value="'0'" />
+    <!-- Account_Task_Template__c.Active__c → AssessmentTaskDefinition.IsActive -->
+    <Attribute name="active" table="AssessmentTaskDefinition" column="IsActive" />
+    <!-- Account_Task_Template__c.Description_#Language#__c → AssessmentTaskDefinition.Description -->
+    <Attribute name="issueTypeText" table="AssessmentTaskDefinition" column="Description" />
+    <!-- AssessmentTaskDefinition.ReferencedApprovalStatus (MULTIENUM, semicolon-separated) → task statuses that lock the record read-only.
+         Consumed by BoIssue.setEARights via the boSvcRequestMeta nested object. See W-23643371. -->
+    <Attribute name="referencedApprovalStatus" table="AssessmentTaskDefinition" column="ReferencedApprovalStatus" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTaskDefinition" alias="" idAttribute="Id" />
+    <Entity name="InternalOrganizationUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTaskDefinition.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+      AssessmentTaskDefinition.Id = #pKey#
+      AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+       ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

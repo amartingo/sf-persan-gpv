@@ -1,0 +1,255 @@
+<Datasource name="DsLoJobDefinitionMetas" objectClass="LoJobDefinitionMetas" backendSystem="sfc" schemaVersion="2.0" external="true" readOnly="true" editableEntity="AssessmentIndicatorDefinition">
+  <Entities>
+    <!-- MIGRATION: AssessmentIndicatorDefinition added as new entity — replaces Job_Definition_Template__c, Data_Type__c, Job_Template__c -->
+    <Entity name="AssessmentIndicatorDefinition" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+		// MIGRATION: legacy posId/jobMetaId filtering collapsed — Core 'Add Question' only supports
+		// Store-context AIDs (InStore not yet supported, StoreInStore is Product-Survey).
+		var sqlParams = {};
+
+		// MIGRATION: pKey remapped from Job_Definition_Template__c.Id to AssessmentIndicatorDefinition.Id
+		var sqlStmt ="SELECT AssessmentIndicatorDefinition.Id AS pKey, ";
+		// MIGRATION: defaultValue CASE updated — Data_Type__c removed; DataType values corrected:
+		sqlStmt += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN '0' ";
+		sqlStmt += "     WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+		sqlStmt += "     WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN ' ' ";
+		sqlStmt += "     WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN ' ' ";
+		sqlStmt += "     WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN ' ' ";
+		sqlStmt += "     ELSE ' ' ";
+		sqlStmt += "     END AS defaultValue, ";
+		// MIGRATION: text remapped from Job_Definition_Template__c.Description_#Language#__c to AssessmentIndicatorDefinition.Description (language field deprecated)
+		sqlStmt += "AssessmentIndicatorDefinition.Description AS text, ";
+		// MIGRATION: pictureTaking remapped from Job_Definition_Template__c.Picture_Taking__c to AssessmentIndicatorDefinition.IsMediaCptrRqr
+		sqlStmt += "AssessmentIndicatorDefinition.IsMediaCptrRqr AS pictureTaking, ";
+		// MIGRATION: dataType remapped from Data_Type__c.Data_Type__c to AssessmentIndicatorDefinition.DataType
+		// MIGRATION: dataLength remapped from Data_Type__c.Data_Length__c/Data_Length_Decimal_Places__c to AssessmentIndicatorDefinition.DataLength/DecimalScale
+		sqlStmt += "CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType, AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength, ";
+		// MIGRATION: toggleId — Pattern 4: Data_Type__c removed; AID.Name includes 'Dom' prefix (e.g. 'DomYesNo'), strip via substr when present
+		sqlStmt += "CASE WHEN AssessmentIndicatorDefinition.Name LIKE 'Dom%' THEN substr(AssessmentIndicatorDefinition.Name, 4) ELSE AssessmentIndicatorDefinition.Name END AS toggleId, ";
+		// MIGRATION: pOS — Pattern 5: Measure_Type__c='POS' replaced by AssessmentContext='InStore'
+		sqlStmt += "CASE WHEN AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '1' ELSE '0' END AS pOS, ";
+		// MIGRATION: jobMetaPKey derived as '' — Job_Template__c deprecated (Lookup field → '')
+		sqlStmt += "'' AS jobMetaPKey, ";
+		// MIGRATION: useStepper remapped from Job_Definition_Template__c.Use_Stepper__c to AssessmentIndicatorDefinition.ShouldUseStepper
+		sqlStmt += "AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper, ";
+		// MIGRATION: stepSize remapped from Job_Definition_Template__c.Step_Size__c to AssessmentIndicatorDefinition.StepSize
+		sqlStmt += "AssessmentIndicatorDefinition.StepSize AS stepSize, ";
+		// MIGRATION: considerMinValue derived as '0' — Consider_Min_Value__c deprecated (Checkbox field → boolean false)
+		sqlStmt += "'0' AS considerMinValue, ";
+		// MIGRATION: minValue guard changed from Consider_Min_Value__c='1' to IS NOT NULL; 'Date'→'DateTime'
+		sqlStmt += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+		sqlStmt += "     CASE WHEN AssessmentIndicatorDefinition.MinimumValue IS NOT NULL AND AssessmentIndicatorDefinition.MinimumValue != 0 THEN AssessmentIndicatorDefinition.MinimumValue ";
+		sqlStmt += "     ELSE '0.0' ";
+		sqlStmt += "     END ";
+		sqlStmt += "   ELSE ";
+		sqlStmt += "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+		sqlStmt += "       CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+		sqlStmt += "       WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime('#MinDate#')# ";
+		sqlStmt += "       ELSE #dateAsStringLocaltime('#MinDate#')# ";
+		sqlStmt += "       END ";
+		sqlStmt += "     END ";
+		sqlStmt += "   END AS minValue, ";
+		// MIGRATION: maxValue guard changed from Consider_Max_Value__c='1' to IS NOT NULL; 'Date'→'DateTime'
+		sqlStmt += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+		sqlStmt += "     CASE WHEN AssessmentIndicatorDefinition.MaximumValue IS NOT NULL AND AssessmentIndicatorDefinition.MaximumValue != 0 THEN AssessmentIndicatorDefinition.MaximumValue ";
+		sqlStmt += "     ELSE '9999999' ";
+		sqlStmt += "     END ";
+		sqlStmt += "   ELSE ";
+		sqlStmt += "     CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+		sqlStmt += "       CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+		sqlStmt += "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime('#MaxDate#')# ";
+		sqlStmt += "       WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+		sqlStmt += "       ELSE #dateAsStringLocaltime('#MaxDate#')# ";
+		sqlStmt += "       END ";
+		sqlStmt += "     END ";
+		sqlStmt += "   END AS maxValue, ";
+		// MIGRATION: Min_Date_Policy__c remapped from Job_Definition_Template__c.Min_Date_Policy__c to AssessmentIndicatorDefinition.MinimumDatePolicy
+		sqlStmt += "AssessmentIndicatorDefinition.MinimumDatePolicy AS Min_Date_Policy__c, ";
+		// MIGRATION: considerMaxValue derived as '0' — Consider_Max_Value__c deprecated (Checkbox field → boolean false)
+		sqlStmt += "'0' AS considerMaxValue, ";
+		// MIGRATION: decimalPlaces remapped from Data_Type__c.Data_Length_Decimal_Places__c to AssessmentIndicatorDefinition.DecimalScale
+		sqlStmt += "AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces, ";
+		// MIGRATION: maxDatePolicy remapped from Job_Definition_Template__c.Max_Date_Policy__c to AssessmentIndicatorDefinition.MaximumDatePolicy
+		sqlStmt += "AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+
+		// MIGRATION: FROM updated — Data_Type__c, Job_Template__c joins removed (all fields merged into AssessmentIndicatorDefinition)
+		sqlStmt += "FROM AssessmentIndicatorDefinition ";
+		// MIGRATION: WHERE hardcoded to AssessmentContext = 'Store' — only Visit-level questions
+		// are supported by the Add-Question lookup. 'InStore' (POS-level) is not yet supported,
+		// 'StoreInStore' is the Product-Survey context.
+		// M2C_TODO_INSTORELOCATION_REPLACE: revisit once POS-level questions (AssessmentContext = 'InStore') are supported —
+		// extend the filter to include 'InStore' and re-introduce posId/jobMetaId routing.
+		sqlStmt += "WHERE AssessmentIndicatorDefinition.AssessmentContext = 'Store' ";
+		sqlStmt += "AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+		sqlStmt += "AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+		// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+		sqlStmt += "AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') ";
+
+		return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+		]]></Load>
+    <Custom>
+      <JobDefinitionMetaInfoById><![CDATA[
+			var jobDefinitionMetaIdsObj = [];
+			if (Utils.isDefined(jsonParams.jobDefinitionMetaIds)) {
+				jobDefinitionMetaIdsObj = jsonParams.jobDefinitionMetaIds;
+			}
+			var sqlParams1 = {};
+			var sqlParams2 = {};
+
+			// MIGRATION: jobDefinitionMetaPKey remapped from Job_Definition_Template__c.Id to AssessmentIndicatorDefinition.Id
+			var sqlStmt1 = "SELECT AssessmentIndicatorDefinition.Id AS jobDefinitionMetaPKey,";
+			// MIGRATION: defaultValue CASE updated — Data_Type__c removed; DataType values corrected:
+			// 'Toggle'→'Boolean', 'Date'→'DateTime', added 'Picklist' branch (SSOT)
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN '0' ";
+			sqlStmt1 += "     WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+			sqlStmt1 += "     WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN ' ' ";
+			sqlStmt1 += "     WHEN AssessmentIndicatorDefinition.DataType = 'String' THEN ' ' ";
+			sqlStmt1 += "     WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN ' ' ";
+			sqlStmt1 += "     ELSE ' ' ";
+			sqlStmt1 += "     END AS defaultValue, ";
+			// MIGRATION: jobMetaId — Pattern 8: Survey_Identification__c removed from core model.
+			// CASE preserved with updated field: condition changed from Survey_Identification__c to AssessmentIndicatorDefinition.AssessmentKpi.
+			// AssessmentKpi values: Facings / PriceSurvey / Distribution.
+			// POS variants (540041/54002/54003) differentiated by AssessmentContext = 'InStore' (replaces old 'POS Facings'/'POS Price'/'POS Distribution').
+			// ELSE fallback updated from Job_Definition_Template__c.Name to AssessmentIndicatorDefinition.Name.
+			sqlStmt1 += "CASE ";
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'Facing'      AND AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '540041' ";
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'PriceSurvey'  AND AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '54002' ";
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'Distribution' AND AssessmentIndicatorDefinition.AssessmentContext = 'InStore' THEN '54003' ";
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'Facing'      THEN '53001' ";
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'PriceSurvey'  THEN '53002' ";
+			// On the Core model there is no dedicated field for the toggle name, so AssessmentIndicatorDefinition.Name carries the domain name instead.
+			sqlStmt1 += "  WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'Distribution' THEN 'DomPrdDistributed'";
+			sqlStmt1 += "  ELSE AssessmentIndicatorDefinition.Name ";
+			sqlStmt1 += "END AS jobMetaId, ";
+			// MIGRATION: jobMetaPKey derived as '' — Job_Template__c deprecated (Lookup field → '')
+			sqlStmt1 += "'' AS jobMetaPKey, ";
+			// MIGRATION: measureType remapped from Job_Definition_Template__c.Measure_Type__c to AssessmentIndicatorDefinition.AssessmentContext
+			sqlStmt1 += "AssessmentIndicatorDefinition.AssessmentContext AS measureType, ";
+			// MIGRATION: presetting derived as 'None' — per use case, presettings are NOT supported for
+			// manually added questions, which is what this AID-grain lookup feeds.
+			sqlStmt1 += "'None' AS presetting, ";
+			// MIGRATION: targetValueColumn derived from AssessmentKpi — Facing→1 (TargetFacing), PriceSurvey→2 (TargetPrice), else 0
+			sqlStmt1 += "CASE WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'Facing' THEN '1' WHEN AssessmentIndicatorDefinition.AssessmentKpi = 'PriceSurvey' THEN '2' ELSE '0' END AS targetValueColumn, ";
+			// MIGRATION: dataType remapped from Data_Type__c.Data_Type__c to AssessmentIndicatorDefinition.DataType
+			sqlStmt1 += "CASE WHEN AssessmentIndicatorDefinition.DataType = 'Boolean' THEN 'NullableBoolean' WHEN AssessmentIndicatorDefinition.DataType = 'Picklist' THEN 'Toggle' WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN 'Date' ELSE AssessmentIndicatorDefinition.DataType END AS dataType, ";
+			// MIGRATION: dataLength remapped from Data_Type__c.Data_Length__c/Data_Length_Decimal_Places__c to AssessmentIndicatorDefinition.DataLength/DecimalScale
+			sqlStmt1 += "AssessmentIndicatorDefinition.DataLength || ',' || AssessmentIndicatorDefinition.DecimalScale AS dataLength, ";
+			// MIGRATION: dataWareHouseKey remapped from Job_Definition_Template__c.Primary_Survey_Policy__c to AssessmentIndicatorDefinition.AssessmentKpi
+			sqlStmt1 += "AssessmentIndicatorDefinition.AssessmentKpi AS dataWareHouseKey, ";
+			// MIGRATION: toggleId — Pattern 4: Data_Type__c removed; strip 'Dom' prefix from AID.Name when present (original kept full name — corrected)
+			sqlStmt1 += "CASE WHEN AssessmentIndicatorDefinition.Name LIKE 'Dom%' THEN substr(AssessmentIndicatorDefinition.Name, 4) ELSE AssessmentIndicatorDefinition.Name END AS toggleId, ";
+			// MIGRATION: jobDefinitionMetaText remapped from Job_Definition_Template__c.Description_#Language#__c to AssessmentIndicatorDefinition.Description (language deprecated)
+			sqlStmt1 += "AssessmentIndicatorDefinition.Description AS jobDefinitionMetaText, ";
+			// MIGRATION: useStepper remapped from Job_Definition_Template__c.Use_Stepper__c to AssessmentIndicatorDefinition.ShouldUseStepper
+			sqlStmt1 += "AssessmentIndicatorDefinition.ShouldUseStepper AS useStepper, ";
+			// MIGRATION: stepSize remapped from Job_Definition_Template__c.Step_Size__c to AssessmentIndicatorDefinition.StepSize
+			sqlStmt1 += "AssessmentIndicatorDefinition.StepSize AS stepSize, ";
+			// MIGRATION: considerMinValue derived as '0' — Consider_Min_Value__c deprecated (Checkbox field → boolean false)
+			sqlStmt1 += "'0' AS considerMinValue, ";
+			// MIGRATION: minValue guard changed from Consider_Min_Value__c='1' to IS NOT NULL; 'Date'→'DateTime'
+			sqlStmt1 += "CASE WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+			sqlStmt1 += "  CASE WHEN AssessmentIndicatorDefinition.MinimumValue IS NOT NULL AND AssessmentIndicatorDefinition.MinimumValue != 0 THEN AssessmentIndicatorDefinition.MinimumValue ";
+			sqlStmt1 += "   ELSE '0.0' ";
+			sqlStmt1 += "   END ";
+			sqlStmt1 += "   ELSE ";
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+			sqlStmt1 += "   WHEN AssessmentIndicatorDefinition.MinimumDatePolicy = 'MinDate' THEN #dateAsStringLocaltime('#MinDate#')# ";
+			sqlStmt1 += "   ELSE #dateAsStringLocaltime('#MinDate#')# ";
+			sqlStmt1 += "   END ";
+			sqlStmt1 += "   END ";
+			sqlStmt1 += "   END AS minValue, ";
+			// MIGRATION: maxValue guard changed from Consider_Max_Value__c='1' to IS NOT NULL; 'Date'→'DateTime'
+			sqlStmt1 += "    CASE ";
+			sqlStmt1 += "   WHEN AssessmentIndicatorDefinition.DataType = 'Decimal' THEN ";
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.MaximumValue IS NOT NULL AND AssessmentIndicatorDefinition.MaximumValue != 0 THEN AssessmentIndicatorDefinition.MaximumValue ";
+			sqlStmt1 += "   ELSE '9999999' ";
+			sqlStmt1 += "  END ";
+			sqlStmt1 += "  ELSE ";
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.DataType = 'DateTime' THEN ";
+			sqlStmt1 += "   CASE WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'Today' THEN #dateAsStringLocaltime(#TodayAsDate#)# ";
+			sqlStmt1 += "   WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'MaxDate' THEN #dateAsStringLocaltime('#MaxDate#')# ";
+			sqlStmt1 += "   WHEN AssessmentIndicatorDefinition.MaximumDatePolicy = 'NextYear' THEN date(#TodayAsDate#, 'unixepoch', 'localtime', '1 year') ";
+			sqlStmt1 += "   ELSE #dateAsStringLocaltime('#MaxDate#')# ";
+			sqlStmt1 += "   END ";
+			sqlStmt1 += "   END ";
+			sqlStmt1 += "   END AS maxValue, ";
+			// MIGRATION: minDatePolicy remapped from Job_Definition_Template__c.Min_Date_Policy__c to AssessmentIndicatorDefinition.MinimumDatePolicy
+			sqlStmt1 += "AssessmentIndicatorDefinition.MinimumDatePolicy AS minDatePolicy, ";
+			// MIGRATION: considerMaxValue derived as '0' — Consider_Max_Value__c deprecated (Checkbox field → boolean false)
+			sqlStmt1 += "'0' AS considerMaxValue, ";
+			// MIGRATION: decimalPlaces remapped from hardcoded '2' to AssessmentIndicatorDefinition.DecimalScale
+			sqlStmt1 += "AssessmentIndicatorDefinition.DecimalScale AS decimalPlaces, ";
+			// MIGRATION: maxDatePolicy remapped from Job_Definition_Template__c.Max_Date_Policy__c to AssessmentIndicatorDefinition.MaximumDatePolicy
+			sqlStmt1 += "AssessmentIndicatorDefinition.MaximumDatePolicy AS maxDatePolicy ";
+
+			// MIGRATION: FROM updated — Data_Type__c, Job_Template__c, Job_DL_Job_Definition_Template__c joins removed
+			sqlStmt1 += "FROM AssessmentIndicatorDefinition ";
+			sqlStmt1 += "WHERE (1=1) ";
+			sqlStmt1 += "AND AssessmentIndicatorDefinition.IsDeleted <> '1' ";
+			// AND jobMetaId IN (...) stays — now filters on AssessmentIndicatorDefinition.AssessmentKpi
+			sqlStmt1 += "AND jobMetaId IN (" ;
+
+			//jobDefinitionMetaIdsObj
+			jobDefinitionMetaIdsObj = Utils.getListParams(jobDefinitionMetaIdsObj);
+
+			// MIGRATION: WHERE conditions updated — Data_Type__c/Job_Template__c conditions removed; Active__c→IsActive; Job_Template__c.Name='Survey' removed
+			var sqlStmt2 =   ")";
+			sqlStmt2 += "AND AssessmentIndicatorDefinition.IsActive = '1' ";
+			sqlStmt2 += "AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			// Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+			sqlStmt2 += "AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number') ";
+			// W-23000057: deterministic AID selection on duplicate (AssessmentKpi, AssessmentContext)
+			// for the StoreInStore matrix KPIs (Facing / PriceSurvey / Distribution).
+			//
+			// Scope is intentionally narrow: only the matrix KPIs in the StoreInStore context can
+			// produce a jobMetaId collision in the CASE expression above. Other rows — notably the
+			// large set of survey/visit-level questions where AssessmentKpi=' ' (sentinel) and
+			// jobMetaId falls through to AID.Name — share the same (KPI, Context) tuple by design
+			// and MUST NOT be deduped. Each carries a distinct Name and represents a distinct
+			// survey question.
+			//
+			// When multiple active matrix-KPI AIDs share the (Facing|PriceSurvey|Distribution,
+			// StoreInStore) tuple, keep the oldest (earliest CreatedDate; Id as tie-breaker) so
+			// survey-column metadata is deterministic. Without this filter, both rows flow to
+			// LoSurveyColumns and the JS dictionary last-write-wins on the derived jobMetaId,
+			// silently dropping dataType / useStepper / decimalPlaces / presetType of the loser.
+			// JS-side guard added in Phase 1 stays as defense-in-depth.
+			//
+			// Pattern: predicate excludes any matrix-KPI/StoreInStore row for which an older
+			// matrix-KPI/StoreInStore peer with the same AssessmentKpi exists.
+			sqlStmt2 += "AND NOT ( ";
+			sqlStmt2 += "  AssessmentIndicatorDefinition.AssessmentContext = 'StoreInStore' ";
+			sqlStmt2 += "  AND AssessmentIndicatorDefinition.AssessmentKpi IN ('Facing','PriceSurvey','Distribution') ";
+			sqlStmt2 += "  AND EXISTS ( ";
+			sqlStmt2 += "    SELECT 1 FROM AssessmentIndicatorDefinition AS aid_older ";
+			sqlStmt2 += "    WHERE aid_older.IsActive = '1' ";
+			sqlStmt2 += "      AND aid_older.IsDeleted <> '1' ";
+			sqlStmt2 += "      AND aid_older.AssessmentContext = 'StoreInStore' ";
+			sqlStmt2 += "      AND aid_older.AssessmentKpi     = AssessmentIndicatorDefinition.AssessmentKpi ";
+			sqlStmt2 += "      AND aid_older.Id               <> AssessmentIndicatorDefinition.Id ";
+			sqlStmt2 += "      AND ( ";
+			sqlStmt2 += "        aid_older.CreatedDate < AssessmentIndicatorDefinition.CreatedDate ";
+			sqlStmt2 += "        OR (aid_older.CreatedDate = AssessmentIndicatorDefinition.CreatedDate ";
+			sqlStmt2 += "            AND aid_older.Id < AssessmentIndicatorDefinition.Id) ";
+			sqlStmt2 += "      ) ";
+			sqlStmt2 += "  ) ";
+			sqlStmt2 += ") ";
+			sqlStmt2 += "ORDER BY jobMetaId ASC ";
+
+			var sqlStmt1Result = Utils.replaceMacrosParam(sqlStmt1, sqlParams1);
+			var sqlStmt2Result = Utils.replaceMacrosParam(sqlStmt2, sqlParams2);
+
+            var finalSql = sqlStmt1Result.sql + jobDefinitionMetaIdsObj.sql + sqlStmt2Result.sql;
+            var finalParams = sqlStmt1Result.params.concat(jobDefinitionMetaIdsObj.params).concat(sqlStmt2Result.params);
+
+			return {sql: finalSql, params: finalParams};
+
+		]]></JobDefinitionMetaInfoById>
+    </Custom>
+  </Database>
+</Datasource>

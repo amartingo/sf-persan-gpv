@@ -1,0 +1,292 @@
+<UIDescription name="Todo::OverviewLuminaUI" schemaVersion="2.0">
+  <Page pagePattern="MasterDetailSectionPage" selectFirstItemInList="true" masterSectionFlex="45" detailSectionFlex="55" masterDetailFlex="45:55,50:50">
+    <PageHeader>
+      <Bindings>
+        <Resource target="title" type="Label" id="TodoTitleId" defaultLabel="User Tasks" bindingMode="ONE_TIME" />
+      </Bindings>
+    </PageHeader>
+    <HeaderLine>
+      <Dropdown name="TodoDueDateFilter" dataSource="ProcessContext::TodoDueDateFilter.Items[]" textLines="1">
+        <Bindings>
+          <Resource target="Label" type="Label" id="TodoDueDateFilterLabelId" defaultLabel="Due Date" />
+          <Resource target="Headline" type="Label" id="TodoDueDateFilterHeadlineId" defaultLabel="Filter by Due Date" />
+          <Resource target="Icon" type="Image" id="AllLumina" />
+        </Bindings>
+        <Items>
+          <Bindings>
+            <Binding target="ItemText" type="Text" binding=".displayValue" />
+            <Binding target="IsSelected" type="Bool" binding=".isSelected" bindingMode="TWO_WAY" />
+            <Binding target="SpecialOption" type="Text" binding=".value" bindingMode="ONE_WAY" />
+            <Binding target="ItemIcon" type="Image" binding=".icon" bindingMode="ONE_WAY" imageType=".svg" />
+          </Bindings>
+        </Items>
+        <Events>
+          <DropdownOpeningEvent event="todoDueDateFilterOpeningEvent" />
+          <ItemsSelectedEvent event="todoDueDateFilterSelectedEvent">
+            <Params>
+              <Param name="text" value=".displayValue" />
+              <Param name="specialOption" value=".value" />
+            </Params>
+          </ItemsSelectedEvent>
+        </Events>
+      </Dropdown>
+      <Dropdown name="TodoPriorityFilter" dataSource="ProcessContext::TodoPriorityFilter.Items[]" textLines="1">
+        <Bindings>
+          <Resource target="Label" type="Label" id="TodoPriorityFilterLabelId" defaultLabel="Priority" />
+          <Resource target="Headline" type="Label" id="TodoPriorityFilterHeadlineId" defaultLabel="Filter by Priority" />
+          <Resource target="Icon" type="Image" id="PriorityLumina" />
+        </Bindings>
+        <Items>
+          <Bindings>
+            <Binding target="ItemText" type="Text" binding=".displayValue" />
+            <Binding target="IsSelected" type="Bool" binding=".isSelected" bindingMode="TWO_WAY" />
+            <Binding target="SpecialOption" type="Text" binding=".value" bindingMode="ONE_WAY" />
+            <Binding target="ItemIcon" type="Image" binding=".icon" bindingMode="ONE_WAY" imageType=".svg" />
+          </Bindings>
+        </Items>
+        <Events>
+          <DropdownOpeningEvent event="todoPriorityFilterOpeningEvent" />
+          <ItemsSelectedEvent event="todoPriorityFilterSelectedEvent">
+            <Params>
+              <Param name="text" value=".displayValue" />
+              <Param name="specialOption" value=".value" />
+            </Params>
+          </ItemsSelectedEvent>
+        </Events>
+      </Dropdown>
+      <Dropdown name="TodoStateFilter" dataSource="ProcessContext::TodoStateFilter.Items[]" textLines="1">
+        <Bindings>
+          <Resource target="Label" type="Label" id="TodoStateFilterLabelId" defaultLabel="State" />
+          <Resource target="Headline" type="Label" id="TodoStateFilterHeadlineId" defaultLabel="Filter by State" />
+          <Resource target="Icon" type="Image" id="StatusLumina" />
+        </Bindings>
+        <Items>
+          <Bindings>
+            <Binding target="ItemText" type="Text" binding=".displayValue" />
+            <Binding target="IsSelected" type="Bool" binding=".isSelected" bindingMode="TWO_WAY" />
+            <Binding target="SpecialOption" type="Text" binding=".value" bindingMode="ONE_WAY" />
+            <Binding target="ItemIcon" type="Image" binding=".icon" bindingMode="ONE_WAY" imageType=".svg" />
+          </Bindings>
+        </Items>
+        <Events>
+          <DropdownOpeningEvent event="todoStateFilterOpeningEvent" />
+          <ItemsSelectedEvent event="todoStateFilterSelectedEvent">
+            <Params>
+              <Param name="text" value=".displayValue" />
+              <Param name="specialOption" value=".value" />
+            </Params>
+          </ItemsSelectedEvent>
+        </Events>
+      </Dropdown>
+      <ButtonGroup name="TodoButtons">
+        <ImageButton name="AddTodo">
+          <Bindings>
+            <Resource target="Text" type="Label" id="AddTodoId" defaultLabel="Add Task" />
+            <Resource target="Image" type="Image" id="PlusBlue" defaultImage="PlusBlue.svg" />
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="addTodo" />
+          </Events>
+        </ImageButton>
+      </ButtonGroup>
+    </HeaderLine>
+    <!-- Master Section -->
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="SingleElementArea">
+        <GroupedList name="TodoList" searchable="true" searchBarPlacement="HeaderLine" master="true" showSelectedIndicator="true" dataSource="ProcessContext::OverviewList.Items[]">
+          <Items name="Items" itemPattern="UserTodoItem">
+            <Bindings>
+              <Binding target="Text" type="Text" binding=".text" bindingMode="ONE_WAY" />
+              <Binding target="Priority" type="StatusBadge" binding=".priorityUIText" badgeType=".priorityBadgeType" bindingMode="ONE_WAY" />
+              <Binding target="DueDate" type="Date" binding=".dueDate" bindingMode="ONE_WAY" />
+              <Binding target="Phase" type="Text" binding=".issuePhase.text" bindingMode="ONE_WAY" />
+              <Resource target="DueLabel" type="Label" id="DueLabel" defaultLabel="Due:" />
+              <Resource target="StatusLabel" type="Label" id="StatusLabel" defaultLabel="Status:" />
+            </Bindings>
+            <ItemListLayout>
+              <Default>
+                <Col>
+                  <Row flex="1" layoutType="itemIdentifier" bindingId="Text" />
+                  <Row>
+                    <Col width="5em" layoutType="itemSecondary" bindingId="Priority" />
+                    <Col width="0.8em" bindingId="Spacer" />
+                    <Col width="2.5em" layoutType="itemSecondary" bindingId="DueLabel" />
+                    <Col width="5.8em" layoutType="itemSecondary" bindingId="DueDate" />
+                    <Col width="0.8em" bindingId="Spacer" />
+                    <Col width="3.5em" layoutType="itemSecondary" bindingId="StatusLabel" />
+                    <Col width="4.5em" layoutType="itemSecondary" bindingId="Phase" />
+                  </Row>
+                </Col>
+              </Default>
+            </ItemListLayout>
+            <ContextMenu>
+              <Bindings>
+                <Binding target="DataSource" binding="ProcessContext::ContextMenuList.Items[]" bindingMode="ONE_WAY" />
+              </Bindings>
+              <Items name="ContextMenuItems">
+                <Bindings>
+                  <Binding target="Icon" type="Image" binding=".actionLuminaImg" imageType=".svg" />
+                  <Binding target="Text" type="Label" binding=".actionId" />
+                  <Binding type="Editable" target="Editable" binding=".actionEnabled" />
+                  <Binding type="Visible" target="Visible" binding=".actionVisible" />
+                </Bindings>
+              </Items>
+            </ContextMenu>
+          </Items>
+          <Events>
+            <ItemSelectedEvent event="itemSelected" resetMultiAreas="true">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+                <Param name="tabName" value="View::currentTabName" />
+              </Params>
+            </ItemSelectedEvent>
+            <ContextOpeningEvent event="contextMenuOpening">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+                <Param name="issuePhase" value=".issuePhase" />
+                <Param name="responsiblePKey" value=".responsiblePKey" />
+                <Param name="initiatorPKey" value=".initiatorPKey" />
+                <Param name="isPrivate" value=".isPrivate" />
+                <Param name="wfeWorkflowPKey" value=".wfeWorkflowPKey" />
+                <Param name="actualStatePKey" value=".actualStatePKey" />
+                <Param name="isActive" value=".isActive" />
+              </Params>
+            </ContextOpeningEvent>
+            <ContextSelectedEvent event="contextMenuItemSelected">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+                <Param name="issuePhase" value=".issuePhase" />
+              </Params>
+            </ContextSelectedEvent>
+          </Events>
+          <SearchAttributes>
+            <SearchAttribute name="Text" />
+            <SearchAttribute name="ResponsibleName" />
+            <SearchAttribute name="OwnerName" />
+          </SearchAttributes>
+        </GroupedList>
+      </Area>
+    </Section>
+    <!-- Detail Section -->
+    <Section sectionName="detailSection" sectionPattern="SingleAreaSection">
+      <Area areaName="Main" areaPattern="GroupedElementsArea" columns="2,1">
+          <AreaHeader name="todoHeader">
+            <Bindings>
+              <Resource target="Title" type="Label" id="UserTaskDetailsId" defaultLabel="User Task Details" />
+            </Bindings>
+            <ImageButton name="ReleaseToDo" variant="primary">
+              <Bindings>
+                <Binding type="Visible" target="Visible" call="ProcessContext::TodoDetail.checkButtonVisibility">
+                  <Parameters>
+                    <Input name="mode" type="Literal" value="release" />
+                  </Parameters>
+                </Binding>
+                <Resource target="Text" type="Label" id="ReleaseToDo" defaultLabel="Release" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="releaseToDo" />
+              </Events>
+            </ImageButton>
+            <ImageButton name="CompleteToDo" variant="primary">
+              <Bindings>
+                <Binding type="Visible" target="Visible" call="ProcessContext::TodoDetail.checkButtonVisibility">
+                  <Parameters>
+                    <Input name="stateType" type="Literal" value="complete" />
+                  </Parameters>
+                </Binding>
+                <Resource target="Text" type="Label" id="CompleteToDoId" defaultLabel="Mark Complete" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="completeToDo" />
+              </Events>
+            </ImageButton>
+          </AreaHeader>
+          <GroupElement name="TodoDetails">
+            <InputArea name="Description" colSpan="full">
+              <Bindings>
+                <Resource target="Label" type="Label" id="Description" defaultLabel="Description" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.text" bindingMode="TWO_WAY" />
+              </Bindings>
+            </InputArea>
+            <SelectionBox name="Classification">
+              <Bindings>
+                <Resource target="Label" type="Label" id="ClassificationId" defaultLabel="Classification" />
+                <Binding target="DataSource" toggleId="TaskType" bindingMode="TWO_WAY" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.classification" bindingMode="TWO_WAY" />
+              </Bindings>
+              <Items>
+                <Bindings>
+                  <Binding target="ItemValue" type="Text" binding=".id" bindingMode="ONE_WAY" />
+                  <Binding target="ItemText" type="Text" binding=".text" bindingMode="ONE_WAY" />
+                </Bindings>
+              </Items>
+            </SelectionBox>
+            <SelectionBox name="Priority">
+              <Bindings>
+                <Resource target="Label" type="Label" id="PriorityId" defaultLabel="Priority" />
+                <Binding target="DataSource" toggleId="ABC" bindingMode="TWO_WAY" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.priority" bindingMode="TWO_WAY" />
+              </Bindings>
+              <Items>
+                <Bindings>
+                  <Binding target="ItemValue" type="Text" binding=".id" bindingMode="ONE_WAY" />
+                  <Binding target="ItemText" type="Text" binding=".text" bindingMode="ONE_WAY" />
+                </Bindings>
+              </Items>
+            </SelectionBox>
+            <DatePickerField name="CreationDate" editable="false">
+              <Bindings>
+                <Resource target="Label" type="Label" id="CreationDateId" defaultLabel="Created date" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.initiationDate" bindingMode="ONE_WAY" />
+              </Bindings>
+            </DatePickerField>
+            <DatePickerField name="DueDate">
+              <Bindings>
+                <Resource target="Label" type="Label" id="DueDateId" defaultLabel="Due Date" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.dueDate" bindingMode="TWO_WAY" />
+              </Bindings>
+            </DatePickerField>
+            <InputArea name="Initiator" editable="false">
+              <Bindings>
+                <Resource target="Label" type="Label" id="Initiator" defaultLabel="Initiator" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.luInitiator.name" bindingMode="ONE_WAY" />
+              </Bindings>
+            </InputArea>
+            <InputArea name="Owner" editable="false">
+              <Bindings>
+                <Resource target="Label" type="Label" id="Owner" defaultLabel="Owner" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.luOwner.name" bindingMode="ONE_WAY" />
+              </Bindings>
+            </InputArea>
+            <InputArea name="Responsible" editable="false">
+              <Bindings>
+                <Resource target="Label" type="Label" id="Responsible" defaultLabel="Responsible" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.luResponsible.name" bindingMode="ONE_WAY" />
+              </Bindings>
+            </InputArea>
+            <SelectionBox name="Phase" editable="false">
+              <Bindings>
+                <Resource target="Label" type="Label" id="StatusId" defaultLabel="Status" />
+                <Binding target="DataSource" toggleId="SvcIssuePhase" bindingMode="TWO_WAY" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.issuePhase" bindingMode="TWO_WAY" />
+              </Bindings>
+              <Items>
+                <Bindings>
+                  <Binding target="ItemValue" type="Text" binding=".id" bindingMode="ONE_WAY" />
+                  <Binding target="ItemText" type="Text" binding=".text" bindingMode="ONE_WAY" />
+                </Bindings>
+              </Items>
+            </SelectionBox>
+          </GroupElement>
+          <GroupElement name="ToDoMessageText">
+            <InputAreaMultiLine name="Message" editable="true" noOfRows="8" colSpan="full">
+              <Bindings>
+                <Resource target="Label" type="Label" id="NotesId" defaultLabel="Notes" />
+                <Binding target="Value" binding="ProcessContext::TodoDetail.boTodoNote.text" bindingMode="TWO_WAY" />
+              </Bindings>
+            </InputAreaMultiLine>
+          </GroupElement>
+        </Area>
+    </Section>
+  </Page>
+</UIDescription>

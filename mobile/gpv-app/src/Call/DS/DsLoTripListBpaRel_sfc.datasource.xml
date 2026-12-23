@@ -1,0 +1,65 @@
+<DataSource name="DsLoTripListBpaRel" backendSystem="sfc" businessObjectClass="LoTripListBpaRel" external="false" editableEntity="RoutePoint" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Trip_List_Account__c → RoutePoint -->
+    <Attribute name="pKey" table="RoutePoint" column="Id" />
+    <!-- MIGRATION: Trip_List__c → RouteId -->
+    <Attribute name="tplMainPKey" table="RoutePoint" column="RouteId" />
+    <!-- MIGRATION: Day__c → ScheduledVisitDay -->
+    <DerivedAttribute name="dayOfWeek" value="CASE WHEN Route.Frequency IN ('Daily', 'None') THEN '0' ELSE CASE RoutePoint.ScheduledVisitDay WHEN 'Monday' THEN '1' WHEN 'Tuesday' THEN '2' WHEN 'Wednesday' THEN '3' WHEN 'Thursday' THEN '4' WHEN 'Friday' THEN '5' WHEN 'Saturday' THEN '6' WHEN 'Sunday' THEN '7' ELSE '0' END END" />
+    <!-- MIGRATION: Account__c → VisitingPointId -->
+    <Attribute name="bpaMainPKey" table="RoutePoint" column="VisitingPointId" />
+    <!-- MIGRATION: Valid_From__c → ValidFrom -->
+    <Attribute name="validFrom" table="RoutePoint" column="ValidFrom" />
+    <!-- MIGRATION: Valid_Thru__c → ValidTo -->
+    <Attribute name="validThru" table="RoutePoint" column="ValidTo" />
+    <!-- MIGRATION: Sort__c → Sequence -->
+    <Attribute name="sort" table="RoutePoint" column="Sequence" />
+    <Attribute name="scheduledVisitDay" table="RoutePoint" column="ScheduledVisitDay" />
+
+  </Attributes>
+  <Entities>
+    <Entity name="RoutePoint" alias="" idAttribute="Id" />
+    <Entity name="Route" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="RoutePoint.RouteId" comparator="eq" rightSideType="Attribute" rightSideValue="Route.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="Account" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <!-- MIGRATION: Trip_List_Account__c.Account__c → RoutePoint.VisitingPointId -->
+          <Condition leftSideValue="RoutePoint.VisitingPointId" comparator="eq" rightSideType="Attribute" rightSideValue="Account.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- MIGRATION: Account_Manager__c → AccountTeamMemberPeriod -->
+    <Entity name="AccountTeamMemberPeriod" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <!-- MIGRATION: Account_Manager__c.Account__c → AccountTeamMemberPeriod.AccountId -->
+          <Condition leftSideValue="Account.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AccountTeamMemberPeriod.AccountId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter  -->
+  <QueryCondition><![CDATA[
+   RoutePoint.RouteId = #tplMainPKey#
+   AND RoutePoint.IsDeleted <> '1'
+   AND Route.UsageType = 'Retail'
+   AND AccountTeamMemberPeriod.UserId = #responsiblePKey#
+   AND AccountTeamMemberPeriod.UsageType = 'Trade'
+   AND Route.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+   AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <OrderCriteria>
+    <!-- MIGRATION: Trip_List_Account__c.Sort__c → RoutePoint.Sequence -->
+    <OrderCriterion entity="RoutePoint" attribute="Sequence" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="tplMainPKey" type="TEXT" />
+    <Parameter name="responsiblePKey" type="TEXT" />
+  </Parameters>
+</DataSource>

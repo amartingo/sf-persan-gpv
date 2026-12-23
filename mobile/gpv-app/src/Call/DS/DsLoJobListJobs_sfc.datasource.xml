@@ -1,0 +1,80 @@
+<DataSource name="DsLoJobListJobs" backendSystem="sfc" businessObjectClass="LoJobListJobs" external="false" distinct="false" readOnly="true" editableEntity="RetailVisitKpi" schemaVersion="2.0">
+  <Attributes>
+    <!-- migrated: Visit_Job__c.Job_Definition__c -> AssessmentTaskIndDefinition.Id (ATID junction key) -->
+    <Attribute name="jobDefinitionPKey" table="AssessmentTaskIndDefinition" column="Id" />
+    <!-- migrated: Visit_Job__c.Job_List__c -> RetailVisitKpi.AssessmentTaskId -->
+    <Attribute name="jobListPKey" table="RetailVisitKpi" column="AssessmentTaskId" />
+    <!-- migrated: Visit_Job__c.Product__c -> RetailVisitKpi.ProductId -->
+    <Attribute name="prdMainPKey" table="RetailVisitKpi" column="ProductId" />
+    <!-- M2C_TODO_INSTORELOCATION_REPLACE - (Revisit in R266 when new POS table is available) -->
+    <!--Attribute name="posBpaMainPKey" table="Visit_Job__c" column="POS__c" /-->
+    <DerivedAttribute name="posBpaMainPKey" value="' '" />
+    <!-- migrated: Visit_Job__c.Visit__c -> RetailVisitKpi.VisitId -->
+    <Attribute name="clbKey" table="RetailVisitKpi" column="VisitId" />
+  </Attributes>
+  <Entities>
+    <!-- migrated: Visit_Job__c -> RetailVisitKpi; idAttribute Job_Definition__c (deprecated) -> Id -->
+    <Entity name="RetailVisitKpi" alias="" idAttribute="Id" />
+    <!-- migrated: Job_Definition_Template__c -> AssessmentIndicatorDefinition -->
+    <Entity name="AssessmentIndicatorDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="RetailVisitKpi.AssessmentIndDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentIndicatorDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- migrated: Job_List__c -> AssessmentTask -->
+    <Entity name="AssessmentTask" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="RetailVisitKpi.AssessmentTaskId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTask.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- migrated: Job_Definition_List__c -> AssessmentTaskDefinition -->
+    <Entity name="AssessmentTaskDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTask.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- migrated: Job_DL_Job_Definition_Template__c -> AssessmentTaskIndDefinition;
+         compound join: scoped by both AssessmentIndDefinitionId and AssessmentTaskDefinitionId -->
+    <Entity name="AssessmentTaskIndDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentTaskIndDefinition.AssessmentIndDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="RetailVisitKpi.AssessmentIndDefinitionId" />
+          <Condition leftSideValue="AssessmentTaskIndDefinition.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+      /* M2C_TODO_INSTORELOCATION_REPLACE: AssessmentTaskIndDefinition.InStoreLocationFixtureType = ' ' filter removed - Renamed to MerchandisingSectCategory, field will be coming in 266 */
+      RetailVisitKpi.VisitId <> '#clbMainPKey#'
+      AND AssessmentTask.AssignedToId = '#responsiblePKey#'
+      AND AssessmentTaskDefinition.IsActive = '1'
+      AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=',#validFrom#, 'Date')#
+      AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=',#validThru#, 'Date')#
+      AND #compareAsDate('AssessmentTask.StartTime', 'Date','<=',#validFrom#, 'Date')#
+      AND #compareAsDate('AssessmentTask.EndTime', 'Date','>=',#validThru#, 'Date')#
+      AND (AssessmentTask.ParentId = '#clbMainPKey#' OR AssessmentTask.ParentId = ' ')
+      AND AssessmentTask.PartyReferenceRecordId = '#bpaMainPKey#'
+      AND AssessmentTaskDefinition.VisitSpecId = '#clbMetaPKey#'
+      -- Variant control does not support DataType 'Percentage' or 'Number' — filtered out.
+      AND AssessmentIndicatorDefinition.DataType NOT IN ('Percentage', 'Number')
+      AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+      AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+      AND AssessmentIndicatorDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+    ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="clbMainPKey" type="TEXT" />
+    <Parameter name="responsiblePKey" type="TEXT" />
+    <Parameter name="validFrom" type="INTEGER" />
+    <Parameter name="validThru" type="INTEGER" />
+    <Parameter name="bpaMainPKey" type="TEXT" />
+    <Parameter name="clbMetaPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

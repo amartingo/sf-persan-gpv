@@ -1,0 +1,38 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: User_Setting__c replaced with InternalOrgUnitUser for user-specific settings -->
+<DataSource name="DsBoUserSettings" backendSystem="sfc" businessObjectClass="BoUserSettings" external="false" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Changed from User_Setting__c.Id to InternalOrgUnitUser.Id -->
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="Id" />
+    <Attribute name="usrMainPKey" table="InternalOrgUnitUser" column="UserId" />
+    <!-- MIGRATION: User settings now stored in InternalOrgUnitUser fields -->
+    <Attribute name="clbCalendarInitialViewMobility" table="InternalOrgUnitUser" column="DefaultCalendarView" />
+    <DerivedAttribute name="clbVisitsInMapMobility" value="'0'" />
+    <DerivedAttribute name="clbDisplayUserInMapMobility" value="'0'" />
+    <DerivedAttribute name="clbDisplayVisitsInMapMobility" value="'0'" />
+    <Attribute name="clbCalendarInitialTime" table="InternalOrgUnitUser" column="CalendarStartTime" />
+    <Attribute name="clbCalendarDefaultCallStatus" table="InternalOrgUnitUser" column="VstStsFltrOpt" />
+    <!-- MIGRATION: Sync_Time_Interval__c deprecated in core model, no target mapping -->
+    <DerivedAttribute name="syncTimeIntervall" value="'0'" />
+    <Attribute name="pictureQuality" table="InternalOrgUnitUser" column="ImageCaptureSize" />
+    <!-- MIGRATION: Sync_Mobile_App_PL_Repo__c deprecated, using derived attribute for picture quality values -->
+    <DerivedAttribute name="pictureQualityValues" value="' '" />
+    <Attribute name="usrLandingPageMobility" table="InternalOrgUnitUser" column="LandingPage" />
+    <Attribute name="clbDisplayTrafficInMapMobility" table="InternalOrgUnitUser" column="ShouldShowTrafficInMap" />
+    <Attribute name="clbDisplayRouteInMapMobility" table="InternalOrgUnitUser" column="ShouldShowRoutesOnMap" />
+    <Attribute name="clbShowCalendarWeekMobility" table="InternalOrgUnitUser" column="ShouldShowWkNbrInCal" />
+    <Attribute name="clbAgendaDisplayTimeMobility" table="InternalOrgUnitUser" column="ShouldShowVstTmInAgenda" />
+    <!-- MIGRATION: Display_Weekend__c - mapping missed, no target in core model -->
+    <DerivedAttribute name="displayWeekend" value="'0'" />
+    <Attribute name="mobileBluetoothDevice" table="InternalOrgUnitUser" column="DefaultBluetoothDvcTyp" />
+  </Attributes>
+  <!-- MIGRATION: Replaced managed package entities with InternalOrgUnitUser -->
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+        InternalOrgUnitUser.UserId = '#UserSfId#'
+    ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters />
+</DataSource>

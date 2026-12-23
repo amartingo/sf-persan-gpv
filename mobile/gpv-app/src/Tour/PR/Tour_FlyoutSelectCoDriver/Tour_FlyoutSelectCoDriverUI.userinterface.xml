@@ -1,0 +1,33 @@
+<UIDescription name="Tour::FlyoutSelectCoDriverUI" schemaVersion="0.0.0.5" uxMode="compatibility">
+  <Page pagePattern="SingleSectionDialogPage" onBackDiscard="true">
+    <PageHeader>
+      <Bindings>
+        <Resource target="title" type="Label" id="TourFlyoutSelectCoDriverTitleId" defaultLabel="Co-Driver" />
+      </Bindings>
+    </PageHeader>
+    <Section sectionName="masterSection" sectionPattern="SingleAreaSection">
+      <Area areaName="mainArea" areaPattern="SingleElementArea">
+        <GroupedList name="UserList" dataSource="ProcessContext::UserList.Items[]">
+          <Items name="Items" itemPattern="TourCoDriverUserList">
+            <Bindings>
+              <Binding target="Name" type="Text" binding=".name" bindingMode="ONE_WAY" />
+            </Bindings>
+            <MenuItems></MenuItems>
+            <ItemListLayout>
+              <Col>
+                <Row layoutType="itemValueSmall" bindingId="Name" />
+              </Col>
+            </ItemListLayout>
+          </Items>
+          <Events>
+            <ItemSelectedEvent event="itemSelected">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+              </Params>
+            </ItemSelectedEvent>
+          </Events>
+        </GroupedList>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

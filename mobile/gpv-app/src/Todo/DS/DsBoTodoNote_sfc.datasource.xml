@@ -1,0 +1,19 @@
+<DataSource name="DsBoTodoNote" backendSystem="sfc" businessObjectClass="BoTodoNote" external="false" editableEntity="Task" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Task" column="Id" />
+    <Attribute name="text" table="Task" column="Description" />
+    <DerivedAttribute name="svcTodoPKey" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="Task" alias="" idAttribute="Id" />
+    <!-- MIGRATION: RecordType join removed — replaced by Task.Type = 'UserTask' filter (Pattern 12) -->
+  </Entities>
+  <QueryCondition><![CDATA[
+      Task.Id = #svcTodoPKey#
+      AND Task.Type = 'UserTask'
+   ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="svcTodoPKey" type="TEXT"/>
+  </Parameters>
+</DataSource>

@@ -1,0 +1,56 @@
+<DataSource name="DsBoUser" backendSystem="sfc" businessObjectClass="BoUser" external="false" editableEntity="User" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="User" column="Id" />
+    <DerivedAttribute name="salutation" value="' '" />
+    <Attribute name="firstName" table="User" column="FirstName" />
+    <Attribute name="employeeNumber" table="User" column="EmployeeNumber" />
+    <DerivedAttribute name="middleName" value="' '" />
+    <Attribute name="lastName" table="User" column="LastName" />
+    <!-- MIGRATION: Language handling logic simplified - Language fields no longer available in core model -->
+    <DerivedAttribute name="languageSpoken" value="CASE WHEN LENGTH(User.LanguageLocaleKey) = 2 OR User.LanguageLocaleKey in ('zh_CN', 'en_US') THEN LOWER(substr(User.LanguageLocaleKey, 1, 2)) WHEN User.LanguageLocaleKey in ('zh_TW','nl_NL','pt_BR','es_MX','en_GB','pt_PT') THEN LOWER(substr(User.LanguageLocaleKey, 4, 5)) ELSE LOWER(substr(User.LanguageLocaleKey, 1, 2)) END" />
+    <Attribute name="name" table="User" column="Name" />
+    <DerivedAttribute name="loginName" value="' '" />
+    <Attribute name="salesOrg" table="InternalOrganizationUnit" column="OrganizationCode" />
+    <DerivedAttribute name="distribChannel" value="' '" />
+    <DerivedAttribute name="division" value="' '" />
+    <DerivedAttribute name="usrDocMetaPKey" value="' '" />
+    <DerivedAttribute name="showTimecardInfo" value="'0'" />
+    <DerivedAttribute name="password" value="' '" />
+    <!-- MIGRATION: Currency__c field deprecated, using empty derived attribute -->
+    <DerivedAttribute name="currency" value="' '" />
+    <!-- MIGRATION: Distance_Unit__c moved from Sales_Organization__c to InternalOrgUnitUser -->
+    <Attribute name="distanceUnit" table="InternalOrgUnitUser" column="DistanceUnit" />
+    <!-- MIGRATION: Geofence_Distance__c field deprecated, using empty derived attribute -->
+    <DerivedAttribute name="geofenceDistance" value="' '" />
+    <Attribute name="sfId" table="User" column="Id" />
+    <!-- MIGRATION: Language postfix logic simplified - no longer based on Sales_Organization__c Language fields -->
+    <DerivedAttribute name="sfLanguagePostfix" value="'Language_1'" />
+    <Attribute name="internalOrgUnitId" table="InternalOrganizationUnit" column="Id" />
+  </Attributes>
+  <!-- MIGRATION: Replaced Sales_Organization__c with InternalOrganizationUnit and added InternalOrgUnitUser -->
+  <Entities>
+    <Entity name="User" alias="" idAttribute="Id" />
+    <Entity name="InternalOrgUnitUser" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="User.Id" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrgUnitUser.UserId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="InternalOrganizationUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="InternalOrgUnitUser.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+        User.ID = #sfUserId#
+        AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true;
+     ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="sfUserId" type="TEXT" />
+  </Parameters>
+</DataSource>

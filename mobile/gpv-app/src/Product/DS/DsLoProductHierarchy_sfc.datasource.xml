@@ -1,0 +1,109 @@
+<DataSource name="DsLoProductHierarchy" objectClass="LoProductHierarchy" external="true"
+	schemaVersion="2.0" backendSystem="sfc">
+	<Attributes>
+		<!-- MIGRATION: All Criterion_X_Product__c fields deprecated - hierarchy now via ProductCategory -->
+		<Attribute name="CriterionPKey" table="ProductCategory" column="Id" />
+		<!-- MIGRATION: Description_1_#Language#__c → Description (product description, same forvall hierarchy levels) -->
+ 	    <Attribute name="Description" table="Product2" column="Description" />
+		<!-- MIGRATION: ProductCategory.Name → CategoryName. Declared so the LiProductHierarchy.categoryName binding
+		     (consumed by BoProduct.BeforeLoadAsync to set categoryText from the root category) resolves; the real
+		     value flows from the SQL alias, same pattern as Sort. Mirrors the legacy _sf declaration. -->
+		<DerivedAttribute name="CategoryName" value="''" />
+		<DerivedAttribute name="Sort" value="'1'" />
+        <!-- M2C_TODO_PRD_GROUP_LEVEL: ProductGroupLevel is not available in Core, will be introduced in a later release -->
+        <DerivedAttribute name="ProductGroupLevel" value="' '" />
+	</Attributes>
+	<Database platform="SQLite">
+		<Load><![CDATA[
+
+              var productPKey = "";
+              if(Utils.isDefined(jsonQuery.ProductPKey)){
+                  productPKey = Utils.convertForDBParam(jsonQuery.ProductPKey, "DomPKey");
+              }
+
+              var sqlParams = {productPKey};
+
+              var sqlStmt = "";
+
+              // Recursive CTE: pick one leaf category (ASC name), then traverse hierarchy upward
+              sqlStmt += "WITH RECURSIVE CategoryHierarchy AS ( ";
+
+              // Base case: Find the leaf category for the product by joining
+              sqlStmt += "SELECT ";
+              sqlStmt += "ProductCategory.Id AS CategoryId, ";
+              sqlStmt += "ProductCategory.ParentCategoryId, ";
+              sqlStmt += "ProductCategory.Name AS CategoryName, ";
+              sqlStmt += "Product2.Description AS ProductDescription, ";
+              sqlStmt += "1 AS Level ";
+              sqlStmt += "FROM ( ";
+
+              // Product → IOU (org unit filter) → CategoryProduct → Category → CatalogQual (catalog org unit filter)
+              sqlStmt += "SELECT ProductCategory.Id, ProductCategory.ParentCategoryId, ";
+              sqlStmt += "ProductCategory.Name, Product2.Description ";
+              sqlStmt += "FROM Product2 ";
+              sqlStmt += "INNER JOIN ProductInternalOrgUnit ";
+              sqlStmt += "ON ProductInternalOrgUnit.ProductId = Product2.Id ";
+              sqlStmt += "AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+              sqlStmt += "AND ProductInternalOrgUnit.IsDeleted <> '1' ";
+              sqlStmt += "INNER JOIN ProductCategoryProduct ";
+              sqlStmt += "ON ProductCategoryProduct.ProductId = Product2.Id ";
+              sqlStmt += "AND ProductCategoryProduct.IsDeleted <> '1' ";
+              sqlStmt += "INNER JOIN ProductCategory ";
+              sqlStmt += "ON ProductCategory.Id = ProductCategoryProduct.ProductCategoryId ";
+              sqlStmt += "AND ProductCategory.IsDeleted <> '1' ";
+              sqlStmt += "INNER JOIN ProductCatalogQual ";
+              sqlStmt += "ON ProductCatalogQual.ProductCatalogId = ProductCategory.CatalogId ";
+              sqlStmt += "AND ProductCatalogQual.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+              sqlStmt += "AND #compareAsDate('ProductCatalogQual.EffectiveFromDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+              sqlStmt += "AND #compareAsDate('ProductCatalogQual.EffectiveToDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+              sqlStmt += "AND ProductCatalogQual.IsDeleted <> '1' ";
+              sqlStmt += "WHERE Product2.Id = #productPKey# ";
+              sqlStmt += "AND Product2.IsDeleted <> '1' ";
+
+              // Pick one leaf category (ASC by name) to start the recursive hierarchy traversal
+              sqlStmt += "ORDER BY ProductCategory.Name ASC ";
+              sqlStmt += "LIMIT 1 ";
+              sqlStmt += ") AS ProductCategory ";
+              sqlStmt += "INNER JOIN Product2 ON Product2.Id = #productPKey# ";
+              sqlStmt += "AND Product2.IsDeleted <> '1' ";
+
+              sqlStmt += "UNION ALL ";
+
+              // Recursive case: climb hierarchy via ParentCategoryId
+              sqlStmt += "SELECT ";
+              sqlStmt += "parent.Id, ";
+              sqlStmt += "parent.ParentCategoryId, ";
+              sqlStmt += "parent.Name, ";
+              sqlStmt += "ch.ProductDescription, ";
+              sqlStmt += "ch.Level + 1 ";
+              sqlStmt += "FROM CategoryHierarchy ch ";
+              sqlStmt += "INNER JOIN ProductCategory parent ON parent.Id = ch.ParentCategoryId ";
+              sqlStmt += "AND parent.IsDeleted <> '1' ";
+              sqlStmt += "WHERE ch.ParentCategoryId IS NOT NULL ";
+              sqlStmt += ") ";
+
+              sqlStmt += "SELECT ";
+              sqlStmt += "CategoryId AS CriterionPKey, ";
+              sqlStmt += "CategoryName, ";
+              sqlStmt += "ProductDescription AS Description, ";
+              sqlStmt += "CAST(Level AS TEXT) AS Sort, ";
+              sqlStmt += "' ' AS ProductGroupLevel ";
+              sqlStmt += "FROM CategoryHierarchy ";
+              sqlStmt += "ORDER BY Sort ";
+
+              return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+          ]]></Load>
+		<Update><![CDATA[
+              // Read only datasource
+              return undefined;
+          ]]></Update>
+		<Insert><![CDATA[
+              // Read only datasource
+              return undefined;
+          ]]></Insert>
+		<Delete><![CDATA[
+              // Read only datasource
+              return undefined;
+          ]]></Delete>
+	</Database>
+</DataSource>

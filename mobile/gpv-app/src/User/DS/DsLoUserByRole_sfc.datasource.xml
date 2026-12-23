@@ -1,0 +1,43 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: PermissionSetAssignment + SetupEntityAccess + Custom_Permission_User_Role_Mapping__c replaced with InternalOrgUnitUser -->
+<!-- MIGRATION: User_Role_Name__c filter converted to LIKE matching against semicolon-delimited InternalOrgUnitUser.UserRole field -->
+<DataSource name="DsLoUserByRole" backendSystem="sfc" businessObjectClass="LoUserByRole" readOnly="true" external="true" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="UserId" />
+    <DerivedAttribute name="name" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      var targetRole = "";
+      if (Utils.isDefined(jsonQuery.usrRoleId)) {
+        targetRole = Utils.convertForDBParam(jsonQuery.usrRoleId, "DomPKey");
+      }
+
+      if (!targetRole) {
+        return Utils.replaceMacrosParam("SELECT '' AS pKey, '' AS name WHERE 1=0", {});
+      }
+
+      // Match role in semicolon-delimited UserRole field, e.g. 'RetailUser;Supervisor'
+      // Covers: exact, at-start, in-middle, at-end positions
+      var sqlStmt =
+        "SELECT DISTINCT" +
+        "  InternalOrgUnitUser.UserId AS pKey," +
+        "  '' AS name" +
+        " FROM InternalOrgUnitUser" +
+        " WHERE InternalOrgUnitUser.IsDeleted <> '1'" +
+        "  AND (" +
+        "    InternalOrgUnitUser.UserRole = #targetRole#" +
+        "    OR InternalOrgUnitUser.UserRole LIKE #targetRole# || ';%'" +
+        "    OR InternalOrgUnitUser.UserRole LIKE '%;' || #targetRole# || ';%'" +
+        "    OR InternalOrgUnitUser.UserRole LIKE '%;' || #targetRole#" +
+        "  )";
+
+      var sqlParams = { targetRole: targetRole };
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+    ]]></Load>
+  </Database>
+</DataSource>

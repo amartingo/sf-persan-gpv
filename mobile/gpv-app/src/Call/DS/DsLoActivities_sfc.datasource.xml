@@ -1,0 +1,227 @@
+<DataSource name="DsLoActivities" backendSystem="sfc" objectClass="LoActivities" readOnly="true" external="true" editableEntity="AssessmentTaskDefinition" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="AssessmentTaskDefinition" column="Id" />
+    <!-- M2C_TODO_ACTIVITY_DISPLAY_IN_COCKPIT: Job_Definition_List_Template__c.Classification__c is deprecated, Returning 'No_Classification' -->
+    <DerivedAttribute name="icon" value="''" />
+    <!-- MIGRATION: Description_#Language#__c collapses to Description in Core (language variant deprecated) -->
+    <Attribute name="slogan" table="AssessmentTaskDefinition" column="Description" />
+    <Attribute name="validFrom" table="AssessmentTaskDefinition" column="ValidFrom" />
+    <Attribute name="validThru" table="AssessmentTaskDefinition" column="ValidTo" />
+    <!-- MIGRATION: Visit_Template__c → VisitSpec, Description_#Language#__c → Description -->
+    <Attribute name="callType" table="VisitSpec" column="Description" />
+    <!-- MIGRATION: Job_Definition_List_Template__c → AsmtTskDefTmpl, Description_#Language#__c → Description -->
+    <Attribute name="activityTemplate" table="AsmtTskDefTmpl" column="Description" />
+    <DerivedAttribute name="alertIcon" value="''" />
+    <!-- MIGRATION: Promotion__c → Promotion (Date_From__c → StartDate, Date_Thru__c → EndDate) -->
+    <Attribute name="promotionDateFrom" table="Promotion" column="StartDate" />
+    <Attribute name="promotionDateThru" table="Promotion" column="EndDate" />
+    <!-- MIGRATION: Job_Definition_List__c.Promotion__c → AssessmentTaskDefinition.PromotionId -->
+    <Attribute name="promotionId" table="AssessmentTaskDefinition" column="PromotionId" />
+    <!-- MIGRATION: Promotion__c.Slogan_#Language#__c → Promotion.DisplayName (language field deprecated) -->
+    <Attribute name="promotionSlogan" table="Promotion" column="DisplayName" />
+    <DerivedAttribute name="promotionIcon" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTaskDefinition" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+    var newParams = jsonQuery;
+
+    var cardDate = "";
+    var limitDueToFormFactor = "";
+    var prmPromotionPKey = ""
+    const SECONDS_PER_DAY = 24 * 60 * 60;
+    // M2C_TODO_ACTIVITY_DISPLAY_IN_COCKPIT: Job_Definition_List_Template__c.Display_In_Cockpit__c not available in Core.
+    //   addCond = "AND AsmtTskDefTmpl.DisplayInCockpit = '1' ";
+    var addCond = "";
+
+    if (Utils.isDefined(newParams.cardDate)){
+      cardDate = Utils.convertForDBParam(newParams.cardDate, 'DomDate');
+    }
+    if (Utils.isDefined(newParams.limitDueToFormFactor)){
+        limitDueToFormFactor = newParams.limitDueToFormFactor;
+    }
+    if (Utils.isDefined(newParams.prmPromotionPKey)){
+      prmPromotionPKey = Utils.convertForDBParam(newParams.prmPromotionPKey, 'DomKey');
+      // MIGRATION: Job_Definition_List__c.Promotion__c → AssessmentTaskDefinition.PromotionId
+      addCond = " AND AssessmentTaskDefinition.PromotionId = #prmPromotionPKey# ";
+    }
+
+    var sqlParams = {cardDate, SECONDS_PER_DAY, limitDueToFormFactor, prmPromotionPKey};
+
+	var sqlStmt = "";
+    sqlStmt += "SELECT DISTINCT ";
+
+    sqlStmt += "AssessmentTaskDefinition.Id as pKey, ";
+	sqlStmt += "AssessmentTaskDefinition.PromotionId as promotionId, ";
+	sqlStmt += "Promotion.StartDate as promotionDateFrom, ";
+	sqlStmt += "Promotion.EndDate as promotionDateThru, ";
+	sqlStmt += "Promotion.DisplayName as promotionSlogan, ";
+	sqlStmt += "CASE WHEN (AssessmentTaskDefinition.PromotionId <> ' ' AND Promotion.DisplayName <> ' ')  THEN 'Promotion' ELSE '' END as promotionIcon, ";
+    //M2C_TODO_ACTIVITY_DISPLAY_IN_COCKPIT: Job_Definition_List_Template__c.Classification__c is deprecated, Returning 'No_Classification'
+    sqlStmt += "'No_Classification' as icon, ";
+    sqlStmt += "AssessmentTaskDefinition.Description as slogan, ";
+    sqlStmt += "AssessmentTaskDefinition.ValidFrom as validFrom, ";
+    sqlStmt += "AssessmentTaskDefinition.ValidTo as validThru, ";
+  	sqlStmt += "VisitSpec.Description as callType, ";
+    sqlStmt += "CASE WHEN (AssessmentTaskDefinition.ValidTo - #cardDate#) / #SECONDS_PER_DAY# <= 7 THEN 'RedIcon' WHEN (AssessmentTaskDefinition.ValidTo - #cardDate#) / #SECONDS_PER_DAY# <= 14 THEN 'YellowIcon' ELSE '' END as alertIcon, ";
+    sqlStmt += "AsmtTskDefTmpl.Description as activityTemplate ";
+	sqlStmt += "FROM AssessmentTaskDefinition ";
+	sqlStmt += "INNER JOIN AssessmentTask ON AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+	sqlStmt += "AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+	sqlStmt += "AND AssessmentTask.IsDeleted <> '1' ";
+	sqlStmt += "AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += "INNER JOIN VisitSpec ON AssessmentTaskDefinition.VisitSpecId = VisitSpec.Id ";
+	sqlStmt += "AND VisitSpec.IsDeleted <> '1' ";
+    sqlStmt += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND VisitSpec.UsageType = 'Retail' ";
+	sqlStmt += "INNER JOIN AsmtTskDefTmpl ON AssessmentTaskDefinition.AsmtTskDefTmplId = AsmtTskDefTmpl.Id ";
+	sqlStmt += "AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+    sqlStmt += "AND AsmtTskDefTmpl.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+	sqlStmt += "LEFT OUTER JOIN Promotion ON  AssessmentTaskDefinition.PromotionId = Promotion.Id ";
+	sqlStmt += "AND Promotion.IsActive = '1' ";
+    sqlStmt += "AND Promotion.Status = 'Committed' ";
+	sqlStmt += "AND Promotion.BusinessUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += "AND #compareAsDate('Promotion.StartDate', 'Date','<=' , #cardDate# , 'Date')# ";
+    sqlStmt += "AND #compareAsDate('Promotion.EndDate', 'Date','>=' , #cardDate# , 'Date')# ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND Promotion.UsageType = 'TRADEPROMOTION' ";
+	sqlStmt += "WHERE ";
+	sqlStmt += "AssessmentTaskDefinition.ValidTo >=  #cardDate# ";
+    // MIGRATION: Approval_State__c <> 'Canceled' filter dropped — Core does not persist canceled task definitions
+	sqlStmt += "AND AssessmentTask.EndTime >=  #cardDate# ";
+	sqlStmt += "AND AssessmentTask.Status NOT IN ('Completed','Cancelled') ";
+	// MIGRATION: Exclude task types handled by dedicated screens (matches DsLoActivitiesOfCall_sf, DsLoOpenJobLists_sf, DsLuJobList_sf)
+	sqlStmt += "AND AssessmentTask.TaskType NOT IN ('SafetyCheck','VehicleCheck','AssetAudit','AccountTask','PictureAudit') ";
+	sqlStmt += "AND AssessmentTask.AssignedToId = '#UserPKey#' ";
+	sqlStmt += "AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += addCond;
+
+	sqlStmt += "UNION ";
+
+	sqlStmt += "SELECT DISTINCT ";
+    sqlStmt += "AssessmentTaskDefinition.Id as pKey, ";
+	sqlStmt += "AssessmentTaskDefinition.PromotionId as promotionId, ";
+	sqlStmt += "Promotion.StartDate as promotionDateFrom, ";
+	sqlStmt += "Promotion.EndDate as promotionDateThru, ";
+	sqlStmt += "Promotion.DisplayName as promotionSlogan, ";
+	sqlStmt += "CASE WHEN (AssessmentTaskDefinition.PromotionId <> ' ' AND Promotion.DisplayName <> ' ')  THEN 'Promotion' ELSE '' END as promotionIcon, ";
+    //M2C_TODO_ACTIVITY_DISPLAY_IN_COCKPIT: Job_Definition_List_Template__c.Classification__c is deprecated, Returning 'No_Classification'
+    sqlStmt += "'No_Classification' as icon, ";
+    sqlStmt += "AssessmentTaskDefinition.Description as slogan, ";
+    sqlStmt += "AssessmentTaskDefinition.ValidFrom as validFrom, ";
+    sqlStmt += "AssessmentTaskDefinition.ValidTo as validThru, ";
+  	sqlStmt += "VisitSpec.Description as callType, ";
+    sqlStmt += "CASE WHEN (AssessmentTaskDefinition.ValidTo - #cardDate#) / #SECONDS_PER_DAY# <= 7 THEN 'RedIcon' WHEN (AssessmentTaskDefinition.ValidTo -#cardDate#) / #SECONDS_PER_DAY# <= 14 THEN 'YellowIcon' ELSE '' END as alertIcon, ";
+    sqlStmt += "AsmtTskDefTmpl.Description as activityTemplate ";
+	sqlStmt += "FROM AssessmentTaskDefinition ";
+	sqlStmt += "INNER JOIN VisitSpec ON AssessmentTaskDefinition.VisitSpecId = VisitSpec.Id ";
+	sqlStmt += "AND VisitSpec.IsDeleted <> '1' ";
+    sqlStmt += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND VisitSpec.UsageType = 'Retail' ";
+    sqlStmt += "AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+	sqlStmt += "INNER JOIN AsmtTskDefTmpl ON AssessmentTaskDefinition.AsmtTskDefTmplId = AsmtTskDefTmpl.Id ";
+	sqlStmt += "AND AsmtTskDefTmpl.IsDeleted <> '1' ";
+    sqlStmt += "AND AsmtTskDefTmpl.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND AsmtTskDefTmpl.UsageType = 'Retail' ";
+	sqlStmt += "LEFT JOIN AsmtTskDefAcct ON AsmtTskDefAcct.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+	sqlStmt += "LEFT OUTER JOIN Promotion ON  AssessmentTaskDefinition.PromotionId = Promotion.Id ";
+	sqlStmt += "AND Promotion.IsActive = '1' ";
+    sqlStmt += "AND Promotion.Status = 'Committed' ";
+	sqlStmt += "AND Promotion.BusinessUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += "AND #compareAsDate('Promotion.StartDate', 'Date','<=' , #cardDate# , 'Date')# ";
+    sqlStmt += "AND #compareAsDate('Promotion.EndDate', 'Date','>=' , #cardDate# , 'Date')# ";
+	// MIGRATION: Added usage type filter
+	sqlStmt += "AND Promotion.UsageType = 'TRADEPROMOTION' ";
+    // MIGRATION: Job_Definition_List_Account_Set__c → AsmtTskDefActionableList, Account_Set_Account__c → ActionableListMember
+    sqlStmt += "LEFT OUTER JOIN  ";
+    sqlStmt += "   ( ";
+    sqlStmt += "      AsmtTskDefActionableList  ";
+    sqlStmt += "      JOIN ";
+    sqlStmt += "      ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND  ";
+    sqlStmt += "                            ActionableListMember.IsDeleted <> '1' and ";
+    sqlStmt += "                            AsmtTskDefActionableList.IsDeleted <> '1' ";
+    sqlStmt += "   )  on AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId and AsmtTskDefActionableList.IsDeleted <> '1'    ";
+    // MIGRATION: Account_Manager__c → AccountTeamMemberPeriod
+    sqlStmt += "LEFT JOIN AccountTeamMemberPeriod ON (AsmtTskDefAcct.AccountId = AccountTeamMemberPeriod.AccountId OR ActionableListMember.ReferenceRecordId = AccountTeamMemberPeriod.AccountId) ";
+    sqlStmt +=   "AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+    sqlStmt +=   "AND AccountTeamMemberPeriod.EndDate >= #cardDate# ";
+    sqlStmt +=   "AND AccountTeamMemberPeriod.UserId = '#UserPKey#' ";
+	// MIGRATION: Added usage type filter
+	sqlStmt +=   "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+    sqlStmt +=   "AND AccountTeamMemberPeriod.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += "WHERE AssessmentTaskDefinition.IsStandardTask = '1' ";
+	sqlStmt += "AND AssessmentTaskDefinition.IsActive = '1' ";
+    // MIGRATION: Approval_State__c <> 'Canceled' filter dropped — Core does not persist canceled task definitions
+    // MIGRATION: Exclude task types handled by dedicated screens (no AssessmentTask join in branch 2 — filter on definition's TaskType)
+	sqlStmt += "AND AssessmentTaskDefinition.TaskType NOT IN ('SafetyCheck','VehicleCheck','AssetAudit','AccountTask','PictureAudit') ";
+	sqlStmt += "AND AssessmentTaskDefinition.ValidTo >= #cardDate# ";
+	sqlStmt += "AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+	sqlStmt += "AND ( ";
+
+    // Case 1: BusinessFunction (Default_Management_Type) is empty - show to all users
+    // MIGRATION: Job_Definition_List__c.Default_Management_Type__c → AssessmentTaskDefinition.BusinessFunction
+	sqlStmt += "  AssessmentTaskDefinition.BusinessFunction = ' ' ";
+
+    // Case 2: ShouldIncludeSpecAcct = No - user must have matching management type (any customer)
+    // MIGRATION: Consider_Account__c → ShouldIncludeSpecAcct, Management_Type__c → RoleInTerritory2
+	sqlStmt += "  OR (AssessmentTaskDefinition.BusinessFunction <> ' ' ";
+	sqlStmt += "      AND AssessmentTaskDefinition.ShouldIncludeSpecAcct = '0' ";
+	sqlStmt += "      AND EXISTS ( ";
+	sqlStmt += "        SELECT NULL FROM AccountTeamMemberPeriod AS AM ";
+	sqlStmt += "        WHERE AM.EndDate >= #cardDate# ";
+	sqlStmt += "        AND AM.IsDeleted <> '1' ";
+	sqlStmt += "        AND AM.RoleInTerritory2 = AssessmentTaskDefinition.BusinessFunction ";
+	sqlStmt += "        AND AM.UserId = '#UserPKey#' ";
+		// MIGRATION: Added usage type filter
+		sqlStmt += "        AND AM.UsageType = 'Trade' ";
+	sqlStmt += "      ) ";
+	sqlStmt += "  ) ";
+
+    // Case 3: ShouldIncludeSpecAcct = Yes - user must have matching management type for specific customer/account set
+	sqlStmt += "  OR (AssessmentTaskDefinition.BusinessFunction <> ' ' ";
+	sqlStmt += "      AND AssessmentTaskDefinition.ShouldIncludeSpecAcct = '1' ";
+	sqlStmt += "      AND AccountTeamMemberPeriod.RoleInTerritory2 = AssessmentTaskDefinition.BusinessFunction ";
+	sqlStmt += "      AND ( ";
+
+    // Direct account assignment (not excluded)
+    // MIGRATION: Job_Definition_List_Account__c.Account__c → AsmtTskDefAcct.AccountId, Excluded__c → IsExcluded
+	sqlStmt += "        (AsmtTskDefAcct.AccountId IS NOT NULL ";
+	sqlStmt += "         AND AsmtTskDefAcct.IsDeleted <> '1' ";
+	sqlStmt += "         AND AsmtTskDefAcct.IsExcluded <> '1') ";
+
+    // Or account set assignment (no direct exclusion)
+	sqlStmt += "        OR (AsmtTskDefActionableList.ActionableListId IS NOT NULL ";
+	sqlStmt += "            AND (AsmtTskDefAcct.AccountId IS NULL ";
+	sqlStmt += "                 OR AsmtTskDefAcct.IsExcluded <> '1')) ";
+	sqlStmt += "      ) ";
+	sqlStmt += "  ) ";
+	sqlStmt += ") ";
+	sqlStmt += addCond;
+	sqlStmt += "ORDER BY AssessmentTaskDefinition.ValidTo ASC, AssessmentTaskDefinition.Description ASC ";
+	sqlStmt += "LIMIT #limitDueToFormFactor# ";
+
+   return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+      ]]></Load>
+    <Update><![CDATA[
+        // Intended to be empty
+        return undefined;
+      ]]></Update>
+    <Insert><![CDATA[
+        // Intended to be empty
+        return undefined;
+      ]]></Insert>
+    <Delete><![CDATA[
+        // Intended to be empty
+        return undefined;
+      ]]></Delete>
+  </Database>
+</DataSource>

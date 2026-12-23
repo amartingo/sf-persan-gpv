@@ -1,0 +1,38 @@
+<DataSource name="DsLoSalesFolderPromotion" backendSystem="sfc" businessObjectClass="LoSalesFolderPromotion" external="false" editableEntity="PresentationPage" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: pKey/prmPKey Sell_Sheet__c → PresentationPage.Id; join Sales_Folder_Sell_Sheet__c → PresentationLinkedPage; OrderCriterion Sort__c → DisplayOrder -->
+    <Attribute name="pKey" table="PresentationPage" column="Id" />
+    <Attribute name="prmPKey" table="PresentationPage" column="Id" />
+    <!-- MIGRATION: sloganText Description_#Language#__c → PresentationPage.Description -->
+    <Attribute name="sloganText" table="PresentationPage" column="Description" />
+    <DerivedAttribute name="dateFrom" value="' '" />
+    <DerivedAttribute name="dateThru" value="' '" />
+    <DerivedAttribute name="groupText" value="' '" />
+    <!-- MIGRATION: annotationText Note__c → PresentationPage.AdditionalInformation -->
+    <Attribute name="annotationText" table="PresentationPage" column="AdditionalInformation" />
+  </Attributes>
+  <Entities>
+    <Entity name="PresentationPage" alias="" idAttribute="Id" />
+    <Entity name="PresentationLinkedPage" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="PresentationLinkedPage.PresentationPageId" comparator="eq" rightSideType="Attribute" rightSideValue="PresentationPage.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+ PresentationLinkedPage.PresentationId = #prmSalesFolderPKey#
+ AND PresentationPage.UsageType = 'Retail'
+ AND PresentationPage.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+]]></QueryCondition>
+  <!-- MIGRATION: OrderCriteria changed — legacy entity Sales_Folder_Sell_Sheet__c.Sort__c → Core entity PresentationLinkedPage.DisplayOrder -->
+  <OrderCriteria>
+    <OrderCriterion entity="PresentationLinkedPage" attribute="DisplayOrder = '0'" direction="ASC" />
+    <OrderCriterion entity="PresentationLinkedPage" attribute="DisplayOrder" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="prmSalesFolderPKey" type="TEXT"/>
+  </Parameters>
+</DataSource>

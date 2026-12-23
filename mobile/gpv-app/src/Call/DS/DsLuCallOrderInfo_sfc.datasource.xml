@@ -1,0 +1,18 @@
+<Datasource objectClass="LuCallOrderInfo" name="DsLuCallOrderInfo" backendSystem="sfc" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      // M2C_TODO_ORDER: Orders not yet supported in Core — stub returns one row of zeros.
+      // Revisit once Order is available in Core: rebuild the original aggregation
+      // (orders count, items, totalValue, openOrders, openDeliveries, currency)
+      // against the Core Order entity, replacing this constant SELECT.
+      var sqlStmt = "SELECT '0' AS orders, " +
+                    "'0' AS items, " +
+                    "'0' AS totalValue, " +
+                    "'0' AS openOrders, " +
+                    "'0' AS openDeliveries, " +
+                    "'' AS currency " +
+                    "WHERE 1=1";
+      return sqlStmt;
+]]></Load>
+  </Database>
+</Datasource>

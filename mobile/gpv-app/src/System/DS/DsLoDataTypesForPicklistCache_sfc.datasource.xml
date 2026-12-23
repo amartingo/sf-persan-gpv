@@ -1,0 +1,38 @@
+<DataSource name="DsLoDataTypesForPicklistCache" backendSystem="sfc" businessObjectClass="LoDataTypesForPicklistCache" external="false" editableEntity="" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: pKey Data_Type_Option__c → AssessmentIndDefinedValue -->
+    <Attribute name="pKey" table="AssessmentIndDefinedValue" column="Id" />
+    <!-- MIGRATION: toggleId Data_Type__c → AssessmentIndicatorDefinition -->
+    <Attribute name="toggleId" table="AssessmentIndicatorDefinition" column="Name" />
+    <!-- MIGRATION: hasEmpty derived to 1 only when the AssessmentIndicatorDefinition has no KPI assigned
+         (AssessmentKpi is blank ' '); picklist questions tied to a KPI derive 0 (no empty option). -->
+    <DerivedAttribute name="hasEmpty" value="CASE WHEN TRIM(IFNULL(AssessmentIndicatorDefinition.AssessmentKpi, '')) = '' THEN '1' ELSE '0' END" />
+    <Attribute name="isDefault" table="AssessmentIndDefinedValue" column="IsDefault" />
+    <Attribute name="code" table="AssessmentIndDefinedValue" column="Value" />
+    <Attribute name="text" table="AssessmentIndDefinedValue" column="Description" />
+    <Attribute name="shortText" table="AssessmentIndDefinedValue" column="Description" />
+    <Attribute name="imageId" table="AssessmentIndDefinedValue" column="ImageName" />
+    <Attribute name="sortOrder" table="AssessmentIndDefinedValue" column="SequenceNumber" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentIndicatorDefinition" alias="" idAttribute="Id" />
+    <Entity name="AssessmentIndDefinedValue" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AssessmentIndicatorDefinition.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentIndDefinedValue.AssessmentIndicatorDefinitionId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+      AssessmentIndicatorDefinition.IsActive = '1'
+      AND AssessmentIndicatorDefinition.DataType = 'Picklist'
+      AND NOT EXISTS (SELECT null FROM Sync_Mobile_App_PL_Repo__c WHERE Mobile_App_Domain__c=AssessmentIndicatorDefinition.Name)
+      /* NOTE: General approach is to filter by InternalOrganizationUnitId whenever available in a table.
+         HOWEVER, this is an exception - the IOU filter must NOT be applied here because the
+         #INTERNALORGUNITID# macro is not resolvable at picklist cache loading time. The cache must
+         load BEFORE ApplicationContext.set('user') is called, which is the source of the IOU macro.
+         See BoUser.BeforeLoadAsync.bl.js line 83-98 for the load order constraint. */
+    ]]></QueryCondition>
+  <OrderCriteria />
+</DataSource>

@@ -1,0 +1,113 @@
+<DataSource name="DsLuJobDefinitionList" backendSystem="sfc" businessObjectClass="LuJobDefinitionList" external="true" readOnly="true" editableEntity="AssessmentTaskDefinition" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			var clbMetaPKey = "";
+			var bpaMainPKey = "";
+			var responsiblePKey = "";
+			var clbMainPKey = "";
+            var validFrom = "";
+            var validThru = "";
+            var prdMainPKey = "";  // Add product parameter
+
+			if(Utils.isDefined(jsonQuery.clbMetaPKey)){
+				clbMetaPKey = Utils.convertForDBParam(jsonQuery.clbMetaPKey, "DomPKey");
+			}
+			if(Utils.isDefined(jsonQuery.bpaMainPKey)){
+				bpaMainPKey = Utils.convertForDBParam(jsonQuery.bpaMainPKey, "DomPKey");
+			}
+			if(Utils.isDefined(jsonQuery.prdMainPKey)){  // Handle product parameter
+				prdMainPKey = Utils.convertForDBParam(jsonQuery.prdMainPKey, "DomPKey");
+			}
+			if (Utils.isDefined(jsonQuery.validFrom)){
+              validFrom = Utils.convertForDBParam(jsonQuery.validFrom,'DomDate');
+			}
+			if (Utils.isDefined(jsonQuery.validThru)){
+			  validThru = Utils.convertForDBParam(jsonQuery.validThru,'DomDate');
+			}
+			if(Utils.isDefined(jsonQuery.responsiblePKey)){
+				responsiblePKey = Utils.convertForDBParam(jsonQuery.responsiblePKey, "DomPKey");
+			}
+			if(Utils.isDefined(jsonQuery.clbMainPKey)){
+				clbMainPKey = Utils.convertForDBParam(jsonQuery.clbMainPKey, "DomPKey");
+			}
+
+			var sqlParams = {clbMetaPKey, bpaMainPKey, prdMainPKey, validFrom, validThru, responsiblePKey, clbMainPKey};
+
+          var sqlStmt = "SELECT ";
+          sqlStmt += "	GROUP_CONCAT(jobdefinitionlistpkey, ',') AS jDLPKeys ";
+          sqlStmt += "FROM ";
+          sqlStmt += "	( ";
+          sqlStmt += "			SELECT DISTINCT ";
+          sqlStmt += "				relevantJobDefList.pKey AS jobdefinitionlistpkey ";
+          sqlStmt += "			FROM ";
+          sqlStmt += "				( ";
+          sqlStmt += "					SELECT ";
+          // MIGRATION: Job_Definition_List__c -> AssessmentTaskDefinition
+          sqlStmt += "						AssessmentTaskDefinition.Id as pKey";
+          sqlStmt += "					FROM AssessmentTaskDefinition ";
+          // MIGRATION: Actionable List Junction Pair pattern — Job_Definition_List_Account__c -> AsmtTskDefAcct
+		  sqlStmt += "					LEFT OUTER JOIN AsmtTskDefAcct ON AssessmentTaskDefinition.Id = AsmtTskDefAcct.AssessmentTaskDefinitionId AND AsmtTskDefAcct.AccountId = #bpaMainPKey# ";
+		  sqlStmt += "					AND AsmtTskDefAcct.IsDeleted <> '1' ";
+          // MIGRATION: Actionable List Junction Pair pattern — Job_Definition_List_Account_Set__c -> AsmtTskDefActionableList
+          sqlStmt += "					LEFT OUTER JOIN AsmtTskDefActionableList ON AssessmentTaskDefinition.Id = AsmtTskDefActionableList.AssessmentTaskDefinitionId ";
+          sqlStmt += "					AND AsmtTskDefActionableList.IsDeleted <> '1' ";
+          // MIGRATION: Actionable List Junction Pair pattern — Account_Set_Account__c -> ActionableListMember
+          sqlStmt += "					LEFT OUTER JOIN ActionableListMember ON AsmtTskDefActionableList.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = #bpaMainPKey# ";
+          sqlStmt += "					AND ActionableListMember.IsDeleted <> '1' ";
+
+          sqlStmt += "					WHERE (1=1) ";
+          sqlStmt += "					AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+          sqlStmt += "					AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+          // MIGRATION: Visit_Template__c -> VisitSpecId
+          sqlStmt += "					AND AssessmentTaskDefinition.VisitSpecId = #clbMetaPKey# ";
+          // MIGRATION: Pattern 9 — Approval_State__c <> 'Canceled' -> IsActive = '1' (deprecated field; ATD validity)
+		  sqlStmt += "					AND AssessmentTaskDefinition.IsActive = '1' ";
+          // MIGRATION: Core consolidates Job_Definition_List__c, Account_Task_Definition__c, etc. into a single AssessmentTaskDefinition with a TaskType discriminator. Exclude non-job-list TaskTypes that did not exist in MP's dedicated Job_Definition_List__c.
+		  sqlStmt += "					AND AssessmentTaskDefinition.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit') ";
+
+		  // Add product-specific filtering to only return relevant job definition lists
+		  if(Utils.isDefined(prdMainPKey) && prdMainPKey !== ""){
+		    sqlStmt += "					AND EXISTS (";
+		    // MIGRATION: Job_Definition_List_Product__c -> AsmtTskDefProdt
+		    sqlStmt += "						SELECT 1 FROM AsmtTskDefProdt jdlp ";
+		    sqlStmt += "						WHERE jdlp.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+		    sqlStmt += "						AND jdlp.ProductId = #prdMainPKey# ";
+		    sqlStmt += "						AND jdlp.IsDeleted <> '1'";
+		    sqlStmt += "					) ";
+		  }
+
+		  sqlStmt += "						AND ( ";
+		  // MIGRATION: 3-way account scoping rewritten to AsmtTskDefAcct / AsmtTskDefActionableList / ActionableListMember
+		  sqlStmt += "                            AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '0' AND AsmtTskDefAcct.IsDeleted <> '1' ";
+		  sqlStmt += "                            OR AsmtTskDefAcct.AccountId IS NULL AND AsmtTskDefActionableList.ActionableListId IS NULL ";
+		  sqlStmt += "                            OR ActionableListMember.ReferenceRecordId = #bpaMainPKey# AND NOT IFNULL(AsmtTskDefAcct.AccountId = #bpaMainPKey# AND AsmtTskDefAcct.IsExcluded = '1' AND AsmtTskDefAcct.IsDeleted <> '1', 0) ";
+		  sqlStmt += "                           ) ";
+
+          sqlStmt += "					AND  ( ";
+          // MIGRATION: Standard_Jobs__c -> IsStandardTask, Active__c -> IsActive, Valid_From__c/Valid_Thru__c -> ValidFrom/ValidTo
+		  sqlStmt += "                       ( AssessmentTaskDefinition.IsStandardTask = '1' ";
+		  sqlStmt += "                          AND AssessmentTaskDefinition.IsActive = '1' ";
+		  sqlStmt += "                          AND #compareAsDate('AssessmentTaskDefinition.ValidFrom', 'Date','<=' ,#validFrom#, 'Date')# ";
+		  sqlStmt += "                          AND #compareAsDate('AssessmentTaskDefinition.ValidTo', 'Date','>=' ,#validThru#, 'Date')# ";
+          sqlStmt +=                         "OR ";
+          // MIGRATION: Job_List__c -> AssessmentTask, Manager__c -> AssignedToId, Visit__c -> ParentId, Account__c -> PartyReferenceRecordId
+          sqlStmt += "                       (AssessmentTaskDefinition.IsStandardTask = '0' ";
+          sqlStmt += "                          AND EXISTS (SELECT Id from AssessmentTask where ";
+          sqlStmt += "                                       AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id ";
+          sqlStmt += "                                       AND AssessmentTask.IsDeleted <> '1' ";
+          // MIGRATION: Same TaskType exclusion on the AssessmentTask side — the consolidated table can hold non-job-list TaskTypes; keep the EXISTS scoped to job-list rows only.
+          sqlStmt += "                                       AND AssessmentTask.TaskType NOT IN ('SafetyCheck', 'VehicleCheck', 'AssetAudit', 'AccountTask', 'PictureAudit') ";
+          sqlStmt += "                                       AND AssessmentTask.AssignedToId = #responsiblePKey# ";
+          sqlStmt += "                                       AND #compareAsDate('AssessmentTask.StartTime', 'DateTime', '<=',#validFrom#, 'Date')# ";
+          sqlStmt += "                                       AND #compareAsDate('AssessmentTask.EndTime', 'DateTime', '>=',#validThru#, 'Date')# ";
+          sqlStmt += "                                       AND (AssessmentTask.ParentId = #clbMainPKey# OR AssessmentTask.ParentId = ' ') ";
+          sqlStmt += "                                       AND AssessmentTask.PartyReferenceRecordId = #bpaMainPKey# ))) ";
+          sqlStmt += "				)) relevantJobDefList ";
+		  sqlStmt += "	) ";
+
+          return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+		]]></Load>
+  </Database>
+</DataSource>

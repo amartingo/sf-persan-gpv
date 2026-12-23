@@ -1,0 +1,17 @@
+<DataSource name="DsLuNotificationCount" backendSystem="sfc" businessObjectClass="LuNotificationCount" readOnly="true" external="false" editableEntity="Task" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Task" column="Id" />
+    <DerivedAttribute name="notificationCount" value="Count(*)" />
+  </Attributes>
+  <Entities>
+    <Entity name="Task" alias="" idAttribute="Id" />
+    <!-- MIGRATION: RecordType join removed — replaced by Task.Type = 'UserNotification' filter (Pattern 12) -->
+  </Entities>
+  <QueryCondition><![CDATA[
+  Task.Type = 'UserNotification'
+  AND Task.Status <> 'Completed'
+  AND Task.OwnerId = '#UserSfId#'
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters />
+</DataSource>

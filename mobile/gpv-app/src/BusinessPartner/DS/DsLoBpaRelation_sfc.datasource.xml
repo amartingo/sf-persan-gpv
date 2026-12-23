@@ -1,0 +1,110 @@
+<DataSource name="DsLoBpaRelation" backendSystem="sfc" businessObjectClass="LoBpaRelation" external="true" distinct="false" readOnly="true" editableEntity="AccountAccountRelation" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: entity Account_Relationship__c → AccountAccountRelation; join via PartyRoleRelation replaces Relationship_Type__c filters -->
+    <Attribute name="pKey" table="AccountAccountRelation" column="Id" />
+    <DerivedAttribute name="relation" value="''" />
+    <Attribute name="name" table="Account" column="Name" />
+    <Attribute name="main" table="AccountAccountRelation" column="IsPrimaryRelationship" />
+    <!-- MIGRATION: relationId Related_Account__c → Account.AccountNumber (RelatedAccountId join) -->
+    <Attribute name="relationId" table="Account" column="AccountNumber" />
+    <Attribute name="city" table="Account" column="ShippingCity" />
+    <DerivedAttribute name="imageId" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="AccountAccountRelation" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			var customerPKey = "";
+			var deliveryRecipient = "";
+			var payer = "";
+			var wholesaler = "";
+			var billTo = "";
+
+			if(Utils.isDefined(jsonQuery.customerPKey)) {
+				customerPKey = Utils.convertForDBParam(jsonQuery.customerPKey, "DomPKey");
+			}
+
+			deliveryRecipient = Utils.convertForDBParam(Localization.resolve("Customer_RelationList_Delivery_Recipient", "DomText"));
+			payer = Utils.convertForDBParam(Localization.resolve("Customer_RelationList_Payer", "DomText"));
+			wholesaler = Utils.convertForDBParam(Localization.resolve("Customer_RelationList_Wholesaler", "DomText"));
+			billTo = Utils.convertForDBParam(Localization.resolve("Customer_RelationList_Bill_To", "DomText"));
+
+			var sqlParams = {customerPKey, deliveryRecipient, payer, wholesaler, billTo};
+
+			var sqlStmt = "SELECT AccountAccountRelation.Id AS pKey, #deliveryRecipient# AS relation, Account.Name AS name, AccountAccountRelation.IsPrimaryRelationship AS main, Account.AccountNumber AS relationId, Account.ShippingCity as city, ";
+			sqlStmt += " CASE WHEN AccountAccountRelation.IsPrimaryRelationship = '1' then 'Bool_True' ELSE ' ' END AS 'imageId' ";
+			sqlStmt += "FROM AccountAccountRelation ";
+			sqlStmt += "INNER JOIN PartyRoleRelation ON PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId ";
+			sqlStmt += "AND PartyRoleRelation.IsDeleted <> '1' ";
+			sqlStmt += "INNER JOIN Account ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+			sqlStmt += "AND Account.IsDeleted <> '1' ";
+			sqlStmt += "WHERE PartyRoleRelation.RoleRelationshipType = 'DeliveryRecipientShippingAddress' ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND AccountAccountRelation.AccountId = #customerPKey# ";
+			sqlStmt += "AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += "AND AccountAccountRelation.IsDeleted <> '1' ";
+
+			sqlStmt += "UNION ";
+
+			sqlStmt += "SELECT AccountAccountRelation.Id AS pKey, #payer# AS relation, Account.Name AS name, AccountAccountRelation.IsPrimaryRelationship AS main, Account.AccountNumber AS relationId, Account.ShippingCity as city, ";
+			sqlStmt += " CASE WHEN AccountAccountRelation.IsPrimaryRelationship = '1' then 'Bool_True' ELSE ' ' END AS 'imageId' ";
+			sqlStmt += "FROM AccountAccountRelation ";
+			sqlStmt += "INNER JOIN PartyRoleRelation ON PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId ";
+			sqlStmt += "AND PartyRoleRelation.IsDeleted <> '1' ";
+			sqlStmt += "INNER JOIN Account ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+			sqlStmt += "AND Account.IsDeleted <> '1' ";
+			sqlStmt += "WHERE PartyRoleRelation.RoleRelationshipType = 'PayerPaymentSource' ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND AccountAccountRelation.AccountId = #customerPKey# ";
+			sqlStmt += "AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += "AND AccountAccountRelation.IsDeleted <> '1' ";
+
+			sqlStmt += "UNION ";
+
+			sqlStmt += "SELECT AccountAccountRelation.Id AS pKey, #wholesaler# AS relation, Account.Name AS name, AccountAccountRelation.IsPrimaryRelationship AS main, Account.AccountNumber AS relationId, Account.ShippingCity as city, ";
+			sqlStmt += " CASE WHEN AccountAccountRelation.IsPrimaryRelationship = '1' then 'Bool_True' ELSE ' ' END AS 'imageId' ";
+			sqlStmt += "FROM AccountAccountRelation ";
+			sqlStmt += "INNER JOIN PartyRoleRelation ON PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId ";
+			sqlStmt += "AND PartyRoleRelation.IsDeleted <> '1' ";
+			sqlStmt += "INNER JOIN Account ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+			sqlStmt += "AND Account.IsDeleted <> '1' ";
+			// MIGRATION: wholesaler branch Account_Extension__c.Broker_Role_Valid_From__c/Thru__c → AccountRole.Role='Broker' + StartDate/EndDate
+			sqlStmt += "INNER JOIN AccountRole ON Account.Id = AccountRole.AccountId ";
+			sqlStmt += "AND AccountRole.Role = 'Broker' ";
+			// MIGRATION: Added usage type filter
+			sqlStmt += "AND AccountRole.UsageType = 'Retail' ";
+			sqlStmt += "AND #compareAsDate('AccountRole.StartDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('AccountRole.EndDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND AccountRole.IsDeleted <> '1' ";
+			sqlStmt += "WHERE PartyRoleRelation.RoleRelationshipType = 'WholesalerDistributionPartner' ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND AccountAccountRelation.AccountId = #customerPKey# ";
+			sqlStmt += "AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += "AND AccountRole.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += "AND AccountAccountRelation.IsDeleted <> '1' ";
+
+			sqlStmt += "UNION ";
+
+			sqlStmt += "SELECT AccountAccountRelation.Id AS pKey, #billTo# AS relation, Account.Name AS name, AccountAccountRelation.IsPrimaryRelationship AS main, Account.AccountNumber AS relationId, Account.ShippingCity as city, ";
+			sqlStmt += " CASE WHEN AccountAccountRelation.IsPrimaryRelationship = '1' then 'Bool_True' ELSE ' ' END AS 'imageId' ";
+			sqlStmt += "FROM AccountAccountRelation ";
+			sqlStmt += "INNER JOIN PartyRoleRelation ON PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId ";
+			sqlStmt += "AND PartyRoleRelation.IsDeleted <> '1' ";
+			sqlStmt += "INNER JOIN Account ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+			sqlStmt += "AND Account.IsDeleted <> '1' ";
+			sqlStmt += "WHERE PartyRoleRelation.RoleRelationshipType = 'BillToBillingAddress' ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND AccountAccountRelation.AccountId = #customerPKey# ";
+			sqlStmt += "AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt += "AND AccountAccountRelation.IsDeleted <> '1' ";
+
+			return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+		]]></Load>
+  </Database>
+</DataSource>

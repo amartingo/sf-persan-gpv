@@ -1,0 +1,39 @@
+<DataSource name="DsLoBpaRole" businessObjectClass="LoBpaRole" backendSystem="sfc" external="false" editableEntity="AccountRole" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="AccountRole" column="Id" />
+    <Attribute name="customerPKey" table="AccountInternalOrgUnit" column="AccountId" />
+    <!-- MIGRATION: validFrom per-role *_Role_Valid_From__c → AccountRole.StartDate -->
+    <Attribute name="validFrom" table="AccountRole" column="StartDate" />
+    <!-- MIGRATION: validThru per-role *_Role_Valid_Thru__c → AccountRole.EndDate -->
+    <Attribute name="validThru" table="AccountRole" column="EndDate" />
+    <DerivedAttribute name="salesOrg" value="'#SALESORG#'" />
+    <DerivedAttribute name="bpaRoleMetaPKey" value="' '" />
+    <!-- MIGRATION: category — 8 PivotItem blocks removed → single AccountRole CASE; Account_Extension__c → AccountInternalOrgUnit + AccountRole -->
+    <DerivedAttribute name="category" value="CASE AccountRole.Role WHEN 'DeliveryRecipient' THEN 'deliveryrecipient' WHEN 'OrderingAccount' THEN 'order' WHEN 'PlanningAccount' THEN 'customer' WHEN 'Broker' THEN 'broker' WHEN 'Payer' THEN 'payer' WHEN 'BillingAccount' THEN 'billto' WHEN 'PlanningPromotion' THEN 'promotion' WHEN 'PromotionParticipant' THEN 'promotion' WHEN 'RetailStore' THEN 'store' WHEN 'BudgetHolder' THEN 'billto' ELSE ' ' END" />
+  </Attributes>
+  <Entities>
+    <Entity name="AccountInternalOrgUnit" alias="" idAttribute="Id" />
+    <Entity name="AccountRole" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AccountRole.InternalOrganizationUnitId" comparator="eq"
+                     rightSideType="Attribute" rightSideValue="AccountInternalOrgUnit.InternalOrganizationUnitId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+       AccountInternalOrgUnit.AccountId = #customerPKey#
+       AND AccountRole.AccountId = AccountInternalOrgUnit.AccountId
+       AND #compareAsDate('AccountRole.StartDate', 'Date','<=',#TodayAsDate#, 'Date')#
+       AND #compareAsDate('AccountRole.EndDate', 'Date','>=',#TodayAsDate#, 'Date')#
+       AND (AccountRole.IsDeleted <> '1' OR AccountRole.IsDeleted IS NULL)
+       AND AccountRole.UsageType = 'Retail'
+       AND AccountRole.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+            ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="customerPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

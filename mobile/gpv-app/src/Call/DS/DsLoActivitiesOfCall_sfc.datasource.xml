@@ -1,0 +1,87 @@
+<!--
+  MIGRATION: DsLoActivitiesOfCall_sf — Core Data Model (2026-05-20)
+
+  PURPOSE:
+  This datasource feeds the "Activities" section in the Visit Info tab (Call::InfoTabProcess → loadActivities).
+  It provides a list of assessment tasks assigned to a visit, displayed with their description and date range.
+
+  UI BINDINGS (Call_InfoTabUI.userinterface.xml):
+    - .text          → Activity title (e.g. "Empower Cola Now! - Evaluate Promo")
+    - .validFrom     → Activity start date (DateTimeAttribute, date part)
+    - .validFromTime → Activity start time (DateTimeAttribute, time part)
+    - .validThru     → Activity end date (DateTimeAttribute, date part)
+    - .validThruTime → Activity end time (DateTimeAttribute, time part)
+    Separator " - " is a hardcoded label between validFrom and validThru.
+
+  DATA FLOW:
+    1. User taps "Info" on a visit card → CardVisits_contextMenuItemSelected (selected="Info")
+    2. Decision chain: contextMenu_CustomerOnDevice_Decision → cardVisits_ContextMenu_Result_Decision → cardVisits_VisitInfo
+    3. Process: Call::InfoTabProcess → LOAD action "loadActivities" → loads LoActivitiesOfCall via this datasource
+    4. Parameter #clbMainPKey# = Visit.Id (the pKey of the current visit from BoCall)
+
+  RELATIONSHIP TO STORE CHECK (BoJobManager / DsLoQuestions_sf):
+    - Store Check uses a DIFFERENT path: BoJobManager.loQuestions loaded by DsLoQuestions_sf.datasource.xml
+    - DsLoQuestions_sf queries AssessmentTask → AssessmentTaskIndDefinition → AssessmentIndicatorDefinition → RetailVisitKpi
+    - The "Activities for Today" card (LoActivitiesForStoreCockpit) is a hardcoded navigation menu, NOT from DB
+    - Store Check date params (validFrom, timeFrom) originate from Visit.PlannedVisitStartTime via BoCall → BoJobManager
+
+  ENTITY MAPPING:
+    Job_List__c              → AssessmentTask
+    Job_Definition_List__c   → AssessmentTaskDefinition
+
+  FIELD MAPPING:
+    Job_List__c.Id                              → AssessmentTask.Id (pKey)
+    Job_List__c.Valid_From__c                   → AssessmentTask.StartTime (DateTimeAttribute → validFrom + validFromTime)
+    Job_List__c.Valid_Thru__c                   → AssessmentTask.EndTime (DateTimeAttribute → validThru + validThruTime)
+    Job_Definition_List__c.Description_#Lang#   → AssessmentTaskDefinition.Description (text, no language variant in core)
+    Job_List__c.Job_Definition_List__c          → AssessmentTask.AssessmentTaskDefinitionId (join FK)
+    Job_List__c.Visit__c                        → AssessmentTask.ParentId (filter by visit)
+
+  FILTER (TaskType exclusion):
+    AssessmentTask.TaskType NOT IN ('PictureAudit', 'AssetAudit', 'SafetyCheck', 'VehicleCheck', 'AccountTask')
+    These task types are handled by dedicated screens and should not appear in the Visit Info activities list.
+
+  NOTE ON DATE VALUES:
+    StartTime/EndTime are mapped as DateTimeAttribute (splits into date + time parts).
+    If validFrom/validThru display as empty ("-") in the UI, it means AssessmentTask.StartTime/EndTime
+    are null or 0 in app.db3. These are optional fields on the standard AssessmentTask object.
+-->
+<DataSource name="DsLoActivitiesOfCall" backendSystem="sfc" businessObjectClass="LoActivitiesOfCall" distinct="false" readOnly="true" external="false" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Job_List__c.Id → AssessmentTask.Id -->
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- MIGRATION: Job_List__c.Valid_From__c → AssessmentTask.StartTime -->
+    <DateTimeAttribute dateName="validFrom" timeName="validFromTime" table="AssessmentTask" column="StartTime" />
+    <!-- MIGRATION: Job_List__c.Valid_Thru__c → AssessmentTask.EndTime -->
+    <DateTimeAttribute dateName="validThru" timeName="validThruTime" table="AssessmentTask" column="EndTime" />
+    <!-- MIGRATION: Job_Definition_List__c.Description_#Language#__c → AssessmentTaskDefinition.Description (no language variant in core) -->
+    <Attribute name="text" table="AssessmentTaskDefinition" column="Description" />
+  </Attributes>
+  <Entities>
+    <!-- MIGRATION: Job_List__c → AssessmentTask -->
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+    <!-- MIGRATION: Job_Definition_List__c → AssessmentTaskDefinition -->
+    <Entity name="AssessmentTaskDefinition" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <!-- MIGRATION: Job_List__c.Job_Definition_List__c = Job_Definition_List__c.Id → AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id -->
+          <Condition leftSideValue="AssessmentTask.AssessmentTaskDefinitionId" comparator="eq" rightSideType="Attribute" rightSideValue="AssessmentTaskDefinition.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Job_List__c.Visit__c → AssessmentTask.ParentId (ParentId holds the Visit Id in core) -->
+  <QueryCondition><![CDATA[
+			AssessmentTask.ParentId = #clbMainPKey#
+			AND AssessmentTask.TaskType NOT IN ('PictureAudit', 'AssetAudit', 'SafetyCheck', 'VehicleCheck', 'AccountTask')
+			AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+			AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+		]]></QueryCondition>
+  <OrderCriteria>
+    <!-- MIGRATION: Job_Definition_List__c.Description_#Language#__c → AssessmentTaskDefinition.Description -->
+    <OrderCriterion entity="AssessmentTaskDefinition" attribute="Description" direction="ASC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="clbMainPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

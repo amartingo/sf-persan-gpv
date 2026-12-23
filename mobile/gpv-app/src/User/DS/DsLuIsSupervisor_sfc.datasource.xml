@@ -1,0 +1,21 @@
+<!-- MIGRATION: Replaced PermissionSetAssignment + SetupEntityAccess + Custom_Permission_User_Role_Mapping__c -->
+<!-- MIGRATION: Now uses InternalOrgUnitUser.UserRole (multiselect picklist) to check Supervisor role -->
+<!-- MIGRATION: pKey was PermissionSetAssignment.Id, now InternalOrgUnitUser.Id -->
+<!-- MIGRATION: Condition User_Role_Name__c = 'Supervisor' replaced by LIKE pattern on UserRole -->
+<DataSource name="DsLuIsSupervisor" backendSystem="sfc" businessObjectClass="LuIsSupervisor" external="false" readOnly="true" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="Id" />
+  </Attributes>
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" />
+  </Entities>
+  <QueryCondition><![CDATA[
+        InternalOrgUnitUser.UserId = #usrPKey#
+        AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true
+        AND ';' || InternalOrgUnitUser.UserRole || ';' LIKE '%;Supervisor;%'
+     ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="usrPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

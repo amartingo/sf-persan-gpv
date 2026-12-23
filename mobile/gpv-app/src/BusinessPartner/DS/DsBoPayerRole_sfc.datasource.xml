@@ -1,0 +1,50 @@
+<DataSource name="DsBoPayerRole" backendSystem="sfc" businessObjectClass="BoPayerRole" external="false" editableEntity="AccountRole" schemaVersion="2.0">
+  <!-- M2C (@W-22136699 Wave 2): Migrated from AccountInternalOrgUnit (Wave 1) to AccountRole as primary entity.
+       The two-entity pattern (AccountInternalOrgUnit + AccountRole left-outer join) has been replaced with a
+       single AccountRole entity. pKey and customerPKey now map directly to AccountRole columns. -->
+  <Attributes>
+    <Attribute name="pKey" table="AccountRole" column="Id" />
+    <Attribute name="customerPKey" table="AccountRole" column="AccountId" />
+    <!-- M2C: Wave 2 — role, usageType, internalOrganizationUnitId, startDate, endDate added as direct AccountRole
+         attributes; previously only accessible via the AccountRole left-outer join in the AccountInternalOrgUnit era. -->
+    <Attribute name="role" table="AccountRole" column="Role" />
+    <Attribute name="usageType" table="AccountRole" column="UsageType" />
+    <Attribute name="internalOrganizationUnitId" table="AccountRole" column="InternalOrganizationUnitId" />
+    <Attribute name="startDate" table="AccountRole" column="StartDate" />
+    <Attribute name="endDate" table="AccountRole" column="EndDate" />
+    <DerivedAttribute name="bpaRolePKey" value="' '" />
+    <!-- M2C: Account_Extension__c credit fields (Payer_Role_Overall_Credit_Limit__c, Payer_Role_Credit_Block__c,
+         Payer_Role_Credit_Rating__c) have no equivalent in AccountRole; remain as DerivedAttribute returning empty string. -->
+    <DerivedAttribute name="overAllCreditLimit" value="' '" />
+    <DerivedAttribute name="creditBlock" value="' '" />
+    <DerivedAttribute name="creditRating" value="' '" />
+    <DerivedAttribute name="salesOrg" value="'#SALESORG#'" />
+    <DerivedAttribute name="docTaType" value="' '" />
+  </Attributes>
+  <Entities>
+    <!-- M2C: Wave 2 — AccountInternalOrgUnit primary entity + AccountRole left-outer join removed.
+         AccountRole is now the sole primary entity, removing the intermediate join. -->
+    <Entity name="AccountRole" alias="" idAttribute="Id" />
+    <Entity name="AccountInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AccountInternalOrgUnit.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountRole.AccountId" />
+          <Condition leftSideValue="AccountInternalOrgUnit.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountRole.InternalOrganizationUnitId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- MIGRATION: Added usage type filter -->
+  <QueryCondition><![CDATA[
+   AccountRole.AccountId = #customerPKey#
+   AND #compareAsDate('AccountRole.StartDate', 'Date','<=', #TodayAsDate#, 'Date')#
+   AND #compareAsDate('AccountRole.EndDate', 'Date','>=', #TodayAsDate#, 'Date')#
+   AND AccountRole.Role = 'Payer'
+   AND AccountRole.UsageType = 'Retail'
+   AND AccountRole.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+        ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="customerPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

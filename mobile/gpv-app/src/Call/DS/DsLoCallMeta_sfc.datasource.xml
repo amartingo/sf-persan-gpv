@@ -1,0 +1,99 @@
+<!-- MIGRATION: Visit_Template__c → VisitSpec -->
+<!-- MIGRATION: Active__c → ValidFrom/ValidTo date range (not 1:1) -->
+<!-- MIGRATION: Description_#Language#__c → Description (language variant → base field) -->
+<!-- MIGRATION: Custom_Permission_User_Role_Mapping__c + SetupEntityAccess + PermissionSetAssignment join chain removed (deprecated) -->
+<!-- MIGRATION: User role filtering replaced with recursive CTE over InternalOrgUnitUser.UserRole (same pattern as DsLoRolesOfCurrentUser) -->
+<!-- MIGRATION: tmgMainPKey if-branch removed — Tour_Object_Reference__c fully deprecated; tmgMainPKey was always "" (assignment commented out) -->
+<DataSource name="DsLoCallMeta" backendSystem="sfc" businessObjectClass="LoCallMeta" external="true" distinct="false" readOnly="true" editableEntity="VisitSpec" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="VisitSpec" column="Id" />
+    <Attribute name="id" table="VisitSpec" column="Name" />
+    <!-- MIGRATION: Active__c → ValidFrom (not 1:1); active filter uses ValidFrom/ValidTo in WHERE -->
+    <Attribute name="active" table="VisitSpec" column="ValidFrom" />
+    <Attribute name="metaType" table="VisitSpec" column="VisitCategory" />
+    <Attribute name="creationPlatform" table="VisitSpec" column="CreationDeviceType" />
+    <Attribute name="companyRequired" table="VisitSpec" column="IsAccountRequired" />
+    <Attribute name="sort" table="VisitSpec" column="DisplayOrder" />
+    <!-- MIGRATION: Description_#Language#__c → Description (language variant collapsed to base field) -->
+    <Attribute name="text" table="VisitSpec" column="Description" />
+  </Attributes>
+  <Entities>
+    <Entity name="VisitSpec" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+var companyRequired = "";
+
+if (Utils.isDefined(jsonQuery.companyRequired)){
+    companyRequired = jsonQuery.companyRequired;
+}
+
+// MIGRATION: user role filtering — replaced Custom_Permission_User_Role_Mapping__c join chain
+// with InternalOrgUnitUser.UserRole split via recursive CTE (same pattern as DsLoRolesOfCurrentUser)
+
+var sqlParams = {companyRequired};
+
+// MIGRATION: tmgMainPKey branch removed — Tour_Object_Reference__c fully deprecated;
+// tmgMainPKey was always "" since ApplicationContext.get('currentTourPKey') assignment was commented out.
+// Only the non-tour branch is retained, simplified to unconditional.
+var sqlStmt =
+    "WITH RECURSIVE split(role, rest) AS (" +
+    "  SELECT" +
+    "    CASE WHEN INSTR(UserRole, ';') > 0" +
+    "         THEN SUBSTR(UserRole, 1, INSTR(UserRole, ';') - 1)" +
+    "         ELSE UserRole END," +
+    "    CASE WHEN INSTR(UserRole, ';') > 0" +
+    "         THEN SUBSTR(UserRole, INSTR(UserRole, ';') + 1)" +
+    "         ELSE '' END" +
+    "  FROM (" +
+    "    SELECT InternalOrgUnitUser.UserRole" +
+    "    FROM InternalOrgUnitUser" +
+    "    WHERE InternalOrgUnitUser.UserId = '#userSfId#'" +
+    "      AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true" +
+    "      AND InternalOrgUnitUser.IsDeleted <> '1'" +
+    "    LIMIT 1" +
+    "  )" +
+    "  WHERE UserRole IS NOT NULL AND UserRole != ''" +
+    "  UNION ALL" +
+    "  SELECT" +
+    "    CASE WHEN INSTR(rest, ';') > 0" +
+    "         THEN SUBSTR(rest, 1, INSTR(rest, ';') - 1)" +
+    "         ELSE rest END," +
+    "    CASE WHEN INSTR(rest, ';') > 0" +
+    "         THEN SUBSTR(rest, INSTR(rest, ';') + 1)" +
+    "         ELSE '' END" +
+    "  FROM split" +
+    "  WHERE rest != ''" +
+    ") " +
+    "SELECT DISTINCT VisitSpec.Id AS pKey, VisitSpec.Name AS id, " +
+    "VisitSpec.ValidFrom AS active, " +
+    "VisitSpec.VisitCategory AS metaType, VisitSpec.CreationDeviceType AS creationPlatform, " +
+    "VisitSpec.IsAccountRequired AS companyRequired, VisitSpec.DisplayOrder AS sort, VisitSpec.Description AS text " +
+    "FROM VisitSpec " +
+    // MIGRATION: deprecated join chain replaced — role match via CTE split of InternalOrgUnitUser.UserRole
+    "INNER JOIN split ON ';' || VisitSpec.UserRoles || ';' LIKE '%;' || split.role || ';%' " +
+    "WHERE split.role != '' " +
+    "AND VisitSpec.IsDeleted <> '1' " +
+    // MIGRATION: Active__c='1' → ValidFrom/ValidTo epoch comparison via framework compareAsDate macro
+    "AND #compareAsDate('VisitSpec.ValidFrom', 'Date', '<=', #TodayAsDate#, 'Date')# " +
+    "AND #compareAsDate('VisitSpec.ValidTo', 'Date', '>=', #TodayAsDate#, 'Date')# " +
+    "AND VisitSpec.VisitCategory <> 'GroupwareCall' " +
+    "AND VisitSpec.VisitCategory <> 'PublicHoliday' " +
+    "AND VisitSpec.VisitCategory <> 'DeliveryVisit' " +
+    "AND VisitSpec.CreationDeviceType IN ('Both', 'Mobility') " +
+    "AND ( #companyRequired# <> '1' OR VisitSpec.IsAccountRequired <> 'Not required') " +
+    // MIGRATION: Sales_Org__c='#SALESORG#' → org unit scoping via InternalOrgUnitUser
+    // #SALESORG# is a code macro; InternalOrganizationUnitId is a SF Id — use subquery instead
+    "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#'" +
+    "AND VisitSpec.UsageType = 'Retail' " +
+    "ORDER BY VisitSpec.DisplayOrder ASC ";
+
+return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+		]]></Load>
+    <Update><![CDATA[
+     return undefined;
+		]]></Update>
+  </Database>
+</DataSource>

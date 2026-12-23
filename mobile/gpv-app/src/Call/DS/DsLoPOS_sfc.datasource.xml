@@ -1,0 +1,74 @@
+<Datasource objectClass="LoPOS" backendSystem="sfc" businessObjectClass="LoPOS" external="true" distinct="false" editableEntity="" readOnly="true" schemaVersion="2.0">
+  <!-- M2C_TODO_INSTORELOCATION_REPLACE - (Revisit in R266 when new POS table is available) -->
+  <Attributes>
+    <DerivedAttribute name="clbMainPKey" value="''" />
+    <DerivedAttribute name="count" value="0" />
+    <DerivedAttribute name="surveyCount" value="0" />
+    <DerivedAttribute name="questionCount" value="0" />
+    <DerivedAttribute name="isPOS" value="'1'" />
+    <DerivedAttribute name="questionsInitialized" value="'0'" />
+    <DerivedAttribute name="surveysInitialized" value="'0'" />
+    <DerivedAttribute name="isPOSCheck" value="'0'" />
+    <DerivedAttribute name="posContentPKey" value="' '" />
+    <DerivedAttribute name="posContentProductCount" value="'0'" />
+    <DerivedAttribute name="isKubsch" value="'0'" />
+    <DerivedAttribute name="posId" value="''" />
+    <DerivedAttribute name="pKey" value="''" />
+    <DerivedAttribute name="bpaMainPKey" value="''" />
+    <DerivedAttribute name="metaType" value="''" />
+    <DerivedAttribute name="name" value="''" />
+    <DerivedAttribute name="imageId" value="''" />
+    <DerivedAttribute name="posMetaPKey" value="''" />
+  </Attributes>
+  <Entities>
+    <!-- M2C_TODO_INSTORELOCATION_REPLACE - (Revisit in R266 when new POS table is available) -->
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+        jsonQuery = Utils.convertDsParamsOldToNew(jsonQuery);
+
+        var validFrom = "";
+        var validThru = "";
+        var bpaMainPKey = "";
+
+        if(Utils.isDefined(jsonQuery.bpaMainPKey)) {
+            bpaMainPKey= Utils.convertForDBParam(jsonQuery.bpaMainPKey, "DomPKey");
+        }
+
+        if(Utils.isDefined(jsonQuery.validFrom)) {
+            validFrom= Utils.convertForDBParam(jsonQuery.validFrom, "DomDate");
+        }
+        if(Utils.isDefined(jsonQuery.validThru)) {
+            validThru= Utils.convertForDBParam(jsonQuery.validThru, "DomDate");
+        }
+
+        var sqlParams = {bpaMainPKey, validFrom, validThru};
+
+        // M2C_TODO_INSTORELOCATION_REPLACE - (Revisit in R266 when new POS table is available) 
+        // Returns empty result set - POS tabs hidden on Question/Survey screens.
+        // The synthetic 'Store' row added in BoJobManager.LoadAndSetPrerequisites.bl.js still ensures
+        // the 'Store' tab is visible. Restore once replacement entities land and POS questions are re-enabled.
+        var sqlStmt = "";
+        sqlStmt += "SELECT ";
+        sqlStmt += "'' AS pKey, ";
+        sqlStmt += "'' AS posId, ";
+        sqlStmt += "'' AS name, ";
+        sqlStmt += "'' AS bpaMainPKey, ";
+        sqlStmt += "'' AS metaType, ";
+        sqlStmt += "'' AS imageId, ";
+        sqlStmt += "0 AS count, ";
+        sqlStmt += "'1' AS isPOS, ";
+        sqlStmt += "'0' AS questionsInitialized, ";
+        sqlStmt += "'0' AS surveysInitialized, ";
+        sqlStmt += "'0' AS isPOSCheck, ";
+        sqlStmt += "' ' AS posContentPKey, ";
+        sqlStmt += "'0' AS posContentProductCount, ";
+        sqlStmt += "'0' AS isKubsch, ";
+        sqlStmt += "'' AS posMetaPKey ";
+        sqlStmt += "WHERE 0 = 1";
+
+        return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+        ]]></Load>
+  </Database>
+</Datasource>

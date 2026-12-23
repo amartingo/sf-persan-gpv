@@ -1,0 +1,123 @@
+<!-- MIGRATION: Visit_Template__c → VisitSpec -->
+<!-- MIGRATION: Substitution__c → AccountTeamMemberPeriod (self-referential; SubParent=substituted user on account, SubChild=substituting user) -->
+<!-- MIGRATION: Visit.Responsible__c → Visit.VisitorId; Visit.Tour__c → Visit.TourId; Visit.Visit_Template__c → Visit.VisitSpecId -->
+<!-- MIGRATION: Substitution__c.Active__c, Lead_Time__c, Follow_Up_Time__c removed (deprecated, no core equivalents) -->
+<Datasource name="DsLuCallCountByDate" objectClass="LuCallCountByDate" backendSystem="sfc" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+      var currentDate = Utils.convertForDBParam(Utils.convertDate2Ansi(Utils.createDateToday()), 'DomDate');
+      var tmgMainPKey = "";
+      var sqlStmt_calls = "";
+
+      if (Utils.isDefined(jsonQuery.cardDate)){
+        currentDate = Utils.convertForDBParam(jsonQuery.cardDate, 'DomDate');
+      }
+      //if (Utils.isDefined(ApplicationContext.get('currentTourPKey'))){
+			//	tmgMainPKey = ApplicationContext.get('currentTourPKey');
+			//}  
+      if (ApplicationContext.get('user').hasRole('TourUser') && Utils.isEmptyString(tmgMainPKey)){
+        tmgMainPKey = 'NoTourSelected';
+      }
+      
+      var sqlParams = {tmgMainPKey, currentDate};
+
+      if (ApplicationContext.get('user').hasRole('TourUser')){
+        sqlStmt_calls +=    "SELECT Count(*) AS callCount ";
+        sqlStmt_calls +=    "FROM Visit ";
+        // MIGRATION: Visit_Template__c → VisitSpec; Visit.Visit_Template__c → Visit.VisitSpecId
+        // MIGRATION: Added usage type filter
+        sqlStmt_calls +=    "JOIN VisitSpec ON Visit.VisitSpecId = VisitSpec.Id AND VisitSpec.UsageType = 'Retail' ";
+        sqlStmt_calls +=    "AND VisitSpec.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "WHERE (Visit.Status = '" + BLConstants.VISIT.STATUS_PLANNED + "' OR Visit.Status = '" + BLConstants.VISIT.STATUS_INPROGRESS + "') ";
+        sqlStmt_calls +=    "AND Visit.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        // MIGRATION: Visit.Tour__c → Visit.TourId; quoted as string (SF Record ID / 'NoTourSelected')
+        sqlStmt_calls +=    "AND Visit.TourId = '#tmgMainPKey#' ";
+      }
+      else
+      {
+        sqlStmt_calls +=    "SELECT ( ";
+        sqlStmt_calls +=    "SELECT Count(*) FROM Visit ";
+        // MIGRATION: Visit_Template__c → VisitSpec; Visit.Visit_Template__c → Visit.VisitSpecId
+        // MIGRATION: Added usage type filter
+        sqlStmt_calls +=    "JOIN VisitSpec ON Visit.VisitSpecId = VisitSpec.Id AND VisitSpec.UsageType = 'Retail' ";
+        sqlStmt_calls +=    "AND VisitSpec.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "WHERE Visit.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "AND (Visit.Status = '" + BLConstants.VISIT.STATUS_PLANNED + "' OR Visit.Status = '" + BLConstants.VISIT.STATUS_INPROGRESS + "') ";
+        sqlStmt_calls +=    "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=',#currentDate#, 'Date')# ";
+        sqlStmt_calls +=    "AND #compareAsDate('Visit.PlannedVisitEndTime', 'DateTime','>=',#currentDate#, 'Date')# ";
+        // MIGRATION: Visit.Responsible__c → Visit.VisitorId;
+        sqlStmt_calls +=    "AND Visit.VisitorId = '#UserPKey#' ";
+        sqlStmt_calls +=    "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt_calls +=    ") + ( ";
+        sqlStmt_calls +=    "SELECT Count(*) FROM Event ";
+        // MIGRATION: Visit_Template__c → VisitSpec; joined on Event.Type = VisitSpec.Name
+        // MIGRATION: Added usage type filter
+        sqlStmt_calls +=    "JOIN VisitSpec ON Event.Type = VisitSpec.Name AND VisitSpec.UsageType = 'Retail' ";
+        sqlStmt_calls +=    "AND VisitSpec.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "WHERE Event.IsDeleted <> '1' ";
+        sqlStmt_calls +=    "AND ";
+        sqlStmt_calls +=    "#compareAsDate('Event.StartDateTime', 'DateTime','<=',#currentDate#, 'Date')# ";
+        sqlStmt_calls +=    "AND #compareAsDate('Event.EndDateTime', 'DateTime','>=',#currentDate#, 'Date')# ";
+        sqlStmt_calls +=    "AND Event.OwnerId = '#UserPKey#' ";
+        sqlStmt_calls +=    "AND Event.WhatId = ' ' ";
+        sqlStmt_calls +=    "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+        sqlStmt_calls +=    "AND Event.AccountId = ' ') AS callCount ";
+      }
+      
+      // MIGRATION: Substitution__c → AccountTeamMemberPeriod (self-referential relationship)
+      // SubParent = account-level record for the substituted user (AccountId + UserId = substituted person)
+      // SubChild  = substitute's record pointing back to SubParent (SubstitutionId = SubParent.Id, UserId = me)
+      // Active__c removed (deprecated); Lead_Time__c / Follow_Up_Time__c removed (deprecated)
+      // Date window simplified to strict StartDate/EndDate on both records
+      var sqlStmt_sub_calls = "SELECT COUNT(*) AS callCount FROM Visit ";
+      // MIGRATION: Visit_Template__c → VisitSpec; Visit.Visit_Template__c → Visit.VisitSpecId
+      // MIGRATION: Added usage type filter
+      sqlStmt_sub_calls += "JOIN VisitSpec ON Visit.VisitSpecId = VisitSpec.Id AND VisitSpec.UsageType = 'Retail' ";
+      sqlStmt_sub_calls += "AND VisitSpec.IsDeleted <> '1' ";
+      // MIGRATION: Substitution__c SubMain → AccountTeamMemberPeriod SubParent
+      // SubParent.AccountId = account being covered; SubParent.UserId = substituted person (Visit.VisitorId)
+      sqlStmt_sub_calls += "JOIN AccountTeamMemberPeriod SubParent ";
+      sqlStmt_sub_calls += "ON SubParent.AccountId = Visit.AccountId ";
+      sqlStmt_sub_calls += "AND SubParent.UserId = Visit.VisitorId ";
+      sqlStmt_sub_calls += "AND SubParent.IsDeleted <> '1' ";
+      // MIGRATION: Added usage type filter
+      sqlStmt_sub_calls += "AND SubParent.UsageType = 'Trade' ";
+      // MIGRATION: Substitution__c SubBpaRel → AccountTeamMemberPeriod SubChild
+      // SubChild.SubstitutionId = SubParent.Id (replaces SubBpaRel.Substitution__c = SubMain.Id)
+      // SubChild.UserId = substituting user (me);
+      sqlStmt_sub_calls += "JOIN AccountTeamMemberPeriod SubChild ";
+      sqlStmt_sub_calls += "ON SubChild.SubstitutionId = SubParent.Id ";
+      sqlStmt_sub_calls += "AND SubChild.UserId = '#UserPKey#' ";
+      sqlStmt_sub_calls += "AND SubChild.IsDeleted <> '1' ";
+      // MIGRATION: Added usage type filter
+      sqlStmt_sub_calls += "AND SubChild.UsageType = 'Trade' ";
+      // MIGRATION: Valid_From__c/Valid_Thru__c − Lead_Time__c/Follow_Up_Time__c offsets → strict StartDate/EndDate
+      sqlStmt_sub_calls += "AND SubParent.StartDate <= #currentDate# ";
+      sqlStmt_sub_calls += "AND SubParent.EndDate >= #currentDate# ";
+      sqlStmt_sub_calls += "AND SubChild.StartDate <= #currentDate# ";
+      sqlStmt_sub_calls += "AND SubChild.EndDate >= #currentDate# ";
+      // MIGRATION: SubMain.Valid_From__c → SubParent.StartDate; SubMain.Valid_Thru__c → SubParent.EndDate
+      sqlStmt_sub_calls += "AND #compareAsDate('SubParent.StartDate', 'Date', '<=', 'Visit.PlannedVisitStartTime', 'DateTime')# ";
+      sqlStmt_sub_calls += "AND #compareAsDate('SubParent.EndDate', 'Date', '>=', 'Visit.PlannedVisitStartTime', 'DateTime')# ";
+      // MIGRATION: SubBpaRel.Valid_From__c → SubChild.StartDate; SubBpaRel.Valid_Thru__c → SubChild.EndDate
+      sqlStmt_sub_calls += "AND #compareAsDate('SubChild.StartDate', 'Date', '<=', 'Visit.PlannedVisitStartTime', 'DateTime')# ";
+      sqlStmt_sub_calls += "AND #compareAsDate('SubChild.EndDate', 'Date', '>=', 'Visit.PlannedVisitStartTime', 'DateTime')# ";
+      sqlStmt_sub_calls += "AND Visit.IsDeleted <> '1' ";
+      sqlStmt_sub_calls += "AND (Visit.Status = '" + BLConstants.VISIT.STATUS_PLANNED + "' OR Visit.Status = '" + BLConstants.VISIT.STATUS_INPROGRESS + "') ";
+      sqlStmt_sub_calls += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      sqlStmt_sub_calls += "AND SubParent.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      sqlStmt_sub_calls += "AND SubChild.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+
+      if (Utils.isEmptyString(tmgMainPKey)){
+        sqlStmt_sub_calls += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=',#currentDate#, 'Date')# ";
+        sqlStmt_sub_calls += "AND #compareAsDate('Visit.PlannedVisitEndTime', 'DateTime','>=',#currentDate#, 'Date')# ";
+      }
+
+      var sqlStmt = "SELECT SUM(callCount) AS callCount FROM (" + sqlStmt_calls + " UNION ALL " + sqlStmt_sub_calls + ")";
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+    ]]></Load>
+  </Database>
+</Datasource>

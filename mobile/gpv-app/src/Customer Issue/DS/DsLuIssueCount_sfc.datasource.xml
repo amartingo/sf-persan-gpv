@@ -1,0 +1,104 @@
+<DataSource name="DsLuIssueCount" backendSystem="sfc" objectClass="LuIssueCount" businessObjectClass="LuIssueCount" readOnly="true" external="true" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[     
+
+			var currentDate = Utils.convertForDBParam(Utils.convertDate2Ansi(Utils.createDateToday()), 'DomDate');
+
+			if (Utils.isDefined(jsonQuery.cardDate)){
+				currentDate = Utils.convertForDBParam(jsonQuery.cardDate, 'DomDate');
+			}
+			var jsonQueryCustomerOverview = {};
+			var params = [];
+
+			jsonQueryCustomerOverview.params = params;
+			jsonQueryCustomerOverview.addCond_LeadTimeFollowUpTime= " ((SubBpaRelValidFrom <= #currentDate# AND SubBpaRelValidThru >= #currentDate#) OR AccountTeamMemberPeriod.Id IS NOT NULL ) AND ";
+			jsonQueryCustomerOverview.params.push({"field" : "currentDate", "value" : currentDate}); 
+
+			var sqlParams = {currentDate};
+
+			var sqlStmt1 = "SELECT COUNT(*) AS issueCount ";
+			sqlStmt1 += "FROM (SELECT ";
+
+			sqlStmt1 += "1 ";
+			sqlStmt1 += "FROM ";
+			sqlStmt1 += "AssessmentTask ";
+			sqlStmt1 += "JOIN User as UsrResp ON ";
+			sqlStmt1 += "UsrResp.Id=AssessmentTask.AssignedToId ";
+			sqlStmt1 += "AND UsrResp.IsDeleted <> '1' ";
+			sqlStmt1 += "JOIN User as UsrOwner ON ";
+			sqlStmt1 += "UsrOwner.Id=AssessmentTask.AccountableId ";
+			sqlStmt1 += "AND UsrOwner.IsDeleted <> '1' ";
+			sqlStmt1 += "JOIN Account ON ";
+			sqlStmt1 += "Account.Id=AssessmentTask.PartyReferenceRecordId ";
+			sqlStmt1 += "AND Account.IsDeleted <> '1' ";
+			sqlStmt1 += "JOIN AssessmentTaskDefinition ON ";
+			sqlStmt1 += "AssessmentTask.AssessmentTaskDefinitionId=AssessmentTaskDefinition.Id ";
+			sqlStmt1 += "AND AssessmentTaskDefinition.IsDeleted <> '1' ";
+			// MIGRATION: Account_Task__c → AssessmentTask (TaskType='AccountTask')
+			sqlStmt1 += "And AssessmentTask.TaskType='AccountTask' ";
+			sqlStmt1 += "And AssessmentTaskDefinition.TaskType='AccountTask' ";
+
+			sqlStmt1 += "LEFT OUTER JOIN (";
+			sqlStmt1 += "SELECT ";
+			sqlStmt1 += "SubBpaRel.UserId AS SubBpaRelUsrMainPKey, ";
+			sqlStmt1 += "SubBpaRel.AccountId AS SubBpaRelBpaMainPKey, ";
+			sqlStmt1 += "SubMain.UserId AS SubMainUsrMainPKey, ";
+			sqlStmt1 += "CASE WHEN (SubBpaRel.StartDate > #currentDate# OR SubBpaRel.EndDate < #currentDate#) THEN '1' ELSE '0' END AS SubIsLeadFollowUpTime ";
+			// MIGRATION: Substitution__c → AccountTeamMemberPeriod (SubstitutionId self-join)
+			sqlStmt1 += "FROM AccountTeamMemberPeriod AS SubMain ";
+			sqlStmt1 += "JOIN AccountTeamMemberPeriod AS SubBpaRel ON SubMain.Id = SubBpaRel.SubstitutionId ";
+			sqlStmt1 += "AND SubBpaRel.IsDeleted <> '1' ";
+			sqlStmt1 += "WHERE SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt1 += "AND SubMain.IsDeleted <> '1' ";
+			sqlStmt1 += "AND #compareAsDate('SubBpaRel.StartDate', 'Date', '<=',#currentDate#, 'Date')# ";
+			sqlStmt1 += "AND #compareAsDate('SubBpaRel.EndDate', 'Date', '>=',#currentDate#, 'Date')# ";
+			sqlStmt1 += "AND #compareAsDate('SubMain.StartDate', 'Date', '<=',#currentDate#, 'Date')# ";
+			sqlStmt1 += "AND #compareAsDate('SubMain.EndDate', 'Date', '>=',#currentDate#, 'Date')# ";
+			sqlStmt1 += ") Sub ON ";
+			sqlStmt1 += "AssessmentTask.PartyReferenceRecordId = Sub.SubBpaRelBpaMainPKey AND AssessmentTask.AssignedToId = Sub.SubMainUsrMainPKey ";
+			sqlStmt1 += "AND (AssessmentTask.Status NOT IN ('NotStarted', 'InProgress') ";
+			sqlStmt1 += "OR (AssessmentTask.Status IN ('NotStarted', 'InProgress')  AND AssessmentTask.CreatedById <> '#UserPKey#') OR (AssessmentTask.CreatedById = '#UserPKey#')) ";
+
+			sqlStmt1 += "WHERE ";
+			sqlStmt1 += "AssessmentTask.PartyReferenceRecordId IN ( ";
+			sqlStmt1 += "SELECT pKey FROM ( ";
+
+			//loadLoCustomerOverview
+			var loadLoCustomerOverview = Facade.myProxy.getLoadStatement("LoCustomerOverview", jsonQueryCustomerOverview);
+
+			var sqlStmt2 = " ) ) ";
+			sqlStmt2 += "AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt2 += "AND AssessmentTask.IsDeleted <> '1' ";
+			sqlStmt2 += "AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+
+			// MIGRATION: Phase__c → AssessmentTask.Status
+			sqlStmt2 += "AND #toggleMapping('AssessmentTask', 'Status')# IN ('NotStarted', 'InProgress') ";
+			sqlStmt2 += "AND AssessmentTask.DueDate <> '#MinDate#' ";
+			sqlStmt2 += "AND AssessmentTask.DueDate <= #currentDate# ";
+			sqlStmt2 += "AND ((AssessmentTask.AssignedToId = '#UserPKey#' AND (Sub.SubMainUsrMainPKey IS NULL OR Sub.SubIsLeadFollowUpTime = '1')) OR Sub.SubBpaRelUsrMainPKey = '#UserPKey#') ";
+			sqlStmt2 += " ) ";
+
+
+			var sqlStmt1Result = Utils.replaceMacrosParam(sqlStmt1, sqlParams);
+			var sqlStmt2Result = Utils.replaceMacrosParam(sqlStmt2, sqlParams);
+
+
+			var finalSql = sqlStmt1Result.sql + loadLoCustomerOverview.sql + sqlStmt2Result.sql;
+			var finalParams = sqlStmt1Result.params.concat(loadLoCustomerOverview.params).concat(sqlStmt2Result.params);
+
+			return {sql: finalSql, params: finalParams};
+		]]></Load>
+    <Update><![CDATA[ 
+			// Intended to be empty     
+			return undefined;     
+		]]></Update>
+    <Insert><![CDATA[     
+			// Intended to be empty     
+			return undefined;     
+		]]></Insert>
+    <Delete><![CDATA[      
+			// Intended to be empty     
+			return undefined;     
+		]]></Delete>
+  </Database>
+</DataSource>

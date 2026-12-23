@@ -1,0 +1,38 @@
+<!-- Datasource migrated from Account_Task_Template__c to AssessmentTaskDefinition -->
+<!-- Simple query pattern - no user role filtering (ASO context shows all templates) -->
+<DataSource name="DsLoSvcRequestMetaForASO" backendSystem="sfc" businessObjectClass="LoSvcRequestMetaForASO" external="false" editableEntity="AssessmentTaskDefinition" readOnly="true" schemaVersion="2.0">
+ <Attributes>
+    <!-- Account_Task_Template__c.Id → AssessmentTaskDefinition.Id -->
+    <Attribute name="pKey" table="AssessmentTaskDefinition" column="Id" />
+    <!-- Account_Task_Template__c.Sales_Org__c → InternalOrganizationUnit.OrganizationCode (joined via AssessmentTaskDefinition.InternalOrganizationUnitId) -->
+    <Attribute name="salesOrg" table="InternalOrganizationUnit" column="OrganizationCode" />
+    <!-- Hard-coded issueType for Customer Issue classification -->
+    <DerivedAttribute name="issueType" value="'CustomerIssue'" />
+    <!-- Hard-coded metaType for Issue classification -->
+    <DerivedAttribute name="metaType" value="'Issue'" />
+    <!-- M2C_TODO: Account_Task_Template__c.Sort__c → AssessmentTaskDefinition.DisplayOrder (commented in SQL, kept as derived attribute for BO compatibility) -->
+    <DerivedAttribute name="sort" value="0" />
+    <!-- Hard-coded isPrivate - all templates public by default -->
+    <DerivedAttribute name="isPrivate" value="'0'" />
+    <!-- M2C_TODO: businessModified attribute not mapped in core data model -->
+    <DerivedAttribute name="businessModified" value="''" />
+    <!-- Account_Task_Template__c.Description_#Language#__c → AssessmentTaskDefinition.Description -->
+    <Attribute name="text" table="AssessmentTaskDefinition" column="Description" />
+  </Attributes>
+ <Entities>
+  <Entity name="AssessmentTaskDefinition" alias="" idAttribute="Id" />
+  <Entity name="InternalOrganizationUnit" alias="">
+    <Join Type="left">
+      <SimpleJoin>
+        <Condition leftSideValue="AssessmentTaskDefinition.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+      </SimpleJoin>
+    </Join>
+  </Entity>
+ </Entities>
+ <QueryCondition><![CDATA[
+  AssessmentTaskDefinition.IsActive = '1'
+  AND AssessmentTaskDefinition.TaskType = 'AccountTask'
+  AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+ ]]></QueryCondition>
+  <Parameters />
+</DataSource>

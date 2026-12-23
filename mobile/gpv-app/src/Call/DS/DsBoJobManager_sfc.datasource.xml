@@ -1,0 +1,127 @@
+<Datasource name="DsBoJobManager" objectClass="BoJobManager" backendSystem="sfc" external="true" schemaVersion="2.0">
+  <Entities>
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      // Intended to be empty!
+      return undefined;
+			]]></Load>
+    <Update><![CDATA[
+      // Intended to be empty!
+      return undefined;
+			]]></Update>
+    <Insert><![CDATA[
+      // Intended to be empty!
+      return undefined;
+			]]></Insert>
+    <Delete><![CDATA[
+      // Intended to be empty!
+      return undefined;
+			]]></Delete>
+    <Custom>
+      <AssessmentTaskDefinitionTaskType>
+        <![CDATA[
+          // Returns TaskType for a single AssessmentTaskDefinition by Id.
+          // Used by BoJobManager.SaveAsync to populate AssessmentTask.TaskType
+          // when creating fallback ATs for questions with missing jobListPKey.
+          var atdPKey = Utils.convertForDBParam(jsonParams.atdPKey, 'DomPKey');
+          var sql = "SELECT TaskType FROM AssessmentTaskDefinition WHERE Id = #atdPKey# AND IsDeleted <> 1";
+          return Utils.replaceMacrosParam(sql, {atdPKey});
+        ]]>
+      </AssessmentTaskDefinitionTaskType>
+      <GetAssessmentIndValuesByVisit>
+        <![CDATA[
+          // Returns all AssessmentIndValue IDs whose parent RetailVisitKpi belongs to a given visit.
+          // Used by BoCall.Cancel and BoCall.SetDeleted to clean up AIV child records before RVKPI deletion.
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT AssessmentIndValue.Id FROM AssessmentIndValue JOIN RetailVisitKpi ON AssessmentIndValue.SourceObjectId = RetailVisitKpi.Id WHERE RetailVisitKpi.VisitId = #clbMainPKey# AND AssessmentIndValue.IsDeleted <> 1";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </GetAssessmentIndValuesByVisit>
+      <GetRetailVisitKpisByVisit>
+        <![CDATA[
+          // Returns all RetailVisitKpi IDs for a given visit.
+          // Used by BoCall.Cancel, BoCall.SetDeleted and BoJobManager.SaveAsync.
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT Id FROM RetailVisitKpi WHERE VisitId = #clbMainPKey# AND IsDeleted <> 1";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </GetRetailVisitKpisByVisit>
+      <GetAssessmentTasksWithStandardFlagByVisit>
+        <![CDATA[
+          // Returns AssessmentTask IDs with their IsStandardTask flag for demagnetization logic.
+          // Used by BoCall.Cancel to determine which tasks should be demagnetized (non-standard only).
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT AssessmentTask.Id, AssessmentTaskDefinition.IsStandardTask FROM AssessmentTask LEFT JOIN AssessmentTaskDefinition ON AssessmentTask.AssessmentTaskDefinitionId = AssessmentTaskDefinition.Id WHERE AssessmentTask.ParentId = #clbMainPKey# AND AssessmentTask.IsDeleted <> 1";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </GetAssessmentTasksWithStandardFlagByVisit>
+      <ExistingAssessmentTaskForVisit>
+        <![CDATA[
+          // Returns the AT Id for an ATD that already has an AssessmentTask for this visit.
+          // Used by BoJobManager.SaveAsync to reuse an existing AT instead of creating a duplicate.
+          var atdPKey     = Utils.convertForDBParam(jsonParams.atdPKey,     'DomPKey');
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT Id FROM AssessmentTask WHERE AssessmentTaskDefinitionId = #atdPKey# AND ParentId = #clbMainPKey# AND IsDeleted <> 1 LIMIT 1";
+          return Utils.replaceMacrosParam(sql, {atdPKey, clbMainPKey});
+        ]]>
+      </ExistingAssessmentTaskForVisit>
+      <ExistingOtherAssessmentTaskForVisit>
+        <![CDATA[
+          // Returns the AT Id of the shared "Other" AssessmentTask for this visit
+          // (the one that holds all manually-added questions). At most one per visit.
+          // Used by BoJobManager.SaveAsync to reuse an existing OTHER AT instead of creating a duplicate.
+          // The local sync framework normalises null FKs to ' ' on write, so match either NULL or ' '.
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT Id FROM AssessmentTask WHERE ParentId = #clbMainPKey# AND TaskType = 'Other' AND (AssessmentTaskDefinitionId IS NULL OR TRIM(AssessmentTaskDefinitionId) = '') AND IsDeleted <> 1 LIMIT 1";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </ExistingOtherAssessmentTaskForVisit>
+      <AtWithSiblingsForRvkpi>
+        <![CDATA[
+          // Anchored on a RetailVisitKpi being un-answered/deleted, returns its parent AssessmentTask,
+          // that task's IsStandardTask flag (from its AssessmentTaskDefinition), and one row per surviving
+          // (non-deleted) sibling RVKPI currently on that same AT — the target RVKPI itself included, since
+          // its DELETE is queued in the (still-uncommitted) transaction buffer and is not yet visible here.
+          // Used by BoJobManager.SaveAsync (uncheck path) to decide whether an AT that is about to lose its
+          // last answer should be deleted: the AT is a delete candidate only when it is standard
+          // (IsStandardTask = 1) AND has no surviving RVKPI once the caller subtracts the RVKPI ids it is
+          // deleting in this save. RvkpiId is LEFT-joined, so an AT whose only child is the target still
+          // returns exactly one row (RvkpiId = the target) carrying AtId + the standard flag. Answers being
+          // INSERTED for a sibling ATD question in this same save are NOT committed either, so they do not
+          // appear here; the caller protects those via the answered-this-save AT set (see the BL).
+          var rvkpiPKey = Utils.convertForDBParam(jsonParams.rvkpiPKey, 'DomPKey');
+          var sql = "SELECT at.Id AS AtId, atd.IsStandardTask AS IsStandardTask, sibling.Id AS RvkpiId FROM RetailVisitKpi target JOIN AssessmentTask at ON at.Id = target.AssessmentTaskId AND at.IsDeleted <> 1 LEFT JOIN AssessmentTaskDefinition atd ON at.AssessmentTaskDefinitionId = atd.Id AND atd.IsDeleted <> 1 LEFT JOIN RetailVisitKpi sibling ON sibling.AssessmentTaskId = at.Id AND sibling.IsDeleted <> 1 WHERE target.Id = #rvkpiPKey#";
+          return Utils.replaceMacrosParam(sql, {rvkpiPKey});
+        ]]>
+      </AtWithSiblingsForRvkpi>
+      <AtcdForRvkpiPicture>
+        <![CDATA[
+          // Anchored on a RetailVisitKpi being un-answered/deleted, returns the Id of every
+          // AssessmentTaskContentDocument (ATCD) that belongs to a picture attached to THAT RVKPI.
+          // A store-check picture links to the RVKPI via SF_FileLink.ParentId = RVKPI.Id, and its
+          // ATCD links to the file's ContentDocument — not to the RVKPI — so deleting the RVKPI
+          // cascade-removes the SF_FileLink but leaves the ATCD orphaned. Used by
+          // BoJobManager.SaveCoreQuestions (uncheck path) to delete those ATCDs alongside the RVKPI.
+          // Anchoring on SF_FileLink.ParentId (not AssessmentTaskId) means a sibling RVKPI that shares
+          // the same AssessmentTask keeps its own picture's ATCD. The ContentDocumentId join mirrors
+          // DsLoCallAttachments (match either SF_File.Id or SF_File.ContentDocumentId).
+          var rvkpiPKey = Utils.convertForDBParam(jsonParams.rvkpiPKey, 'DomPKey');
+          var sql = "SELECT atcd.Id AS Id FROM AssessmentTaskContentDocument atcd JOIN SF_File f ON (atcd.ContentDocumentId = f.Id OR atcd.ContentDocumentId = f.ContentDocumentId) JOIN SF_FileLink fl ON fl.FileId = f.Id WHERE fl.ParentId = #rvkpiPKey# AND atcd.IsDeleted <> 1";
+          return Utils.replaceMacrosParam(sql, {rvkpiPKey});
+        ]]>
+      </AtcdForRvkpiPicture>
+      <ExistingPictureAuditTaskForVisit>
+        <![CDATA[
+          // Returns the AT Id of the PictureAudit AssessmentTask for this visit.
+          // Used by LoCallAttachments.BeforeSaveAsync to reuse an existing AT
+          // instead of creating a duplicate. At most one PictureAudit per visit.
+          var clbMainPKey = Utils.convertForDBParam(jsonParams.clbMainPKey, 'DomPKey');
+          var sql = "SELECT Id FROM AssessmentTask WHERE ParentId = #clbMainPKey# AND TaskType = 'PictureAudit' AND IsDeleted <> 1 LIMIT 1";
+          return Utils.replaceMacrosParam(sql, {clbMainPKey});
+        ]]>
+      </ExistingPictureAuditTaskForVisit>
+    </Custom>
+  </Database>
+</Datasource>

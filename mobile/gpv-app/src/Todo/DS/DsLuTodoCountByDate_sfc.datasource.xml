@@ -1,0 +1,50 @@
+<DataSource name="DsLuTodoCountByDate" backendSystem="sfc" businessObjectClass="LuTodoCountByDate" external="true" editableEntity="Task" schemaVersion="2.0">
+  <Entities>
+    <Entity name="Task" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[ 
+
+var currentDate = Utils.convertForDBParam(Utils.convertDate2Ansi(Utils.createDateToday()), 'DomDate');
+if (Utils.isDefined(jsonQuery.dueDate)){
+ currentDate = Utils.convertForDBParam(jsonQuery.dueDate, 'DomDate');
+}
+
+var sqlParams = {currentDate};
+
+var sqlStmt = "SELECT COUNT(*) AS todoCount ";
+sqlStmt += "FROM ";
+
+sqlStmt += "Task ";
+// MIGRATION: RecordType join removed — replaced by Task.Type = 'UserTask' filter (Pattern 12)
+// MIGRATION: User_Accountable__c junction dropped — Owner resolved via Task.OwnerId (Pattern 15)
+sqlStmt += "JOIN User as Owner ON ";
+sqlStmt += "Owner.Id = Task.OwnerId ";
+sqlStmt += "LEFT JOIN User as Initiator ON ";
+sqlStmt += "Initiator.Id = Task.CreatedById ";
+sqlStmt += "WHERE ";
+sqlStmt += "Task.OwnerId = '#UserPKey#' ";
+// MIGRATION: Task.Status IN ('In Progress', 'Not Started', 'Waiting on someone else') -> Task.Status IN ('In Progress', 'Not Started'), As "Waiting on someone else" is not a valid status in Core
+sqlStmt += "AND Task.Status IN ('In Progress', 'Not Started') ";
+sqlStmt += "AND #compareAsDate('Task.ActivityDate', 'DateTime','<=' , #currentDate#, 'Date')#  ";
+sqlStmt += "AND Task.ActivityDate <> '#MinDate#' ";
+sqlStmt += "AND Task.IsDeleted <> 1 ";
+sqlStmt += "AND Task.Type = 'UserTask' ";
+
+return Utils.replaceMacrosParam(sqlStmt, sqlParams); 
+
+]]></Load>
+    <Update><![CDATA[ 
+// Intended to be empty     
+return undefined;     
+]]></Update>
+    <Insert><![CDATA[     
+// Intended to be empty     
+return undefined;     
+]]></Insert>
+    <Delete><![CDATA[      
+// Intended to be empty     
+return undefined;     
+]]></Delete>
+  </Database>
+</DataSource>

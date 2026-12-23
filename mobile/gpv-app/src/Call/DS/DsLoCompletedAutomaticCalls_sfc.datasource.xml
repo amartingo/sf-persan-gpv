@@ -1,0 +1,61 @@
+<DataSource name="DsLoCompletedAutomaticCalls" backendSystem="sfc" businessObjectClass="LoCompletedAutomaticCalls" external="true" editableEntity="Visit" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Visit" column="Id" />
+    <Attribute name="customerPKey" table="Visit" column="AccountId" />
+    <!-- MIGRATION: clbMetaPKey Visit_Template__c → Visit.VisitSpecId -->
+    <Attribute name="clbMetaPKey" table="Visit" column="VisitSpecId" />
+    <!-- MIGRATION: completedDate Completed_Date__c → Visit.ActualVisitEndTime -->
+    <Attribute name="completedDate" table="Visit" column="ActualVisitEndTime" />
+  </Attributes>
+  <Entities>
+    <Entity name="Visit" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+var responsiblePKey = "";
+var referenceDate = "";
+
+if(Utils.isDefined(jsonQuery.responsiblePKey)){
+  responsiblePKey = Utils.convertForDBParam(jsonQuery.responsiblePKey, "DomPKey");
+}
+if(Utils.isDefined(jsonQuery.referenceDate)){
+  referenceDate = Utils.convertForDBParam(jsonQuery.referenceDate, "DomDate");
+}
+
+var sqlParams = {responsiblePKey, referenceDate};
+
+var sqlStmt = " SELECT Visit.Id as pKey, ";
+sqlStmt += " Visit.AccountId as customerPKey, ";
+sqlStmt += " Visit.VisitSpecId as clbMetaPKey, ";
+sqlStmt += " Visit.ActualVisitEndTime as completedDate ";
+sqlStmt += " FROM Visit";
+// MIGRATION: Responsible__c → Visit.VisitorId
+sqlStmt += " WHERE (1=1) AND Visit.VisitorId = #responsiblePKey#";
+sqlStmt += " AND Visit.IsDeleted <> '1'";
+sqlStmt += " AND Visit.Status = '" + BLConstants.VISIT.STATUS_COMPLETED + "'";
+// MIGRATION: Creation_Mode__c → Visit.CreationMethod (operator changed)
+sqlStmt += " AND Visit.CreationMethod = 'Automatically'";
+sqlStmt += " AND #compareAsDate('Visit.ActualVisitEndTime', 'Date','<',#referenceDate#, 'Date')# ";
+sqlStmt += " AND Visit.ActualVisitEndTime <> ''";
+sqlStmt += " GROUP BY Visit.VisitSpecId,Visit.AccountId ";
+sqlStmt += " HAVING MAX(Visit.ActualVisitEndTime)";
+
+return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+]]></Load>
+    <Update><![CDATA[ 
+// Intended to be empty     
+return undefined;     
+]]></Update>
+    <Insert><![CDATA[     
+// Intended to be empty     
+return undefined;     
+
+]]></Insert>
+    <Delete><![CDATA[      
+// Intended to be empty     
+return undefined;     
+]]></Delete>
+  </Database>
+</DataSource>

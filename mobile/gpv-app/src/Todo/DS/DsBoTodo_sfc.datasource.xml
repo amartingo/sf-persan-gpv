@@ -1,0 +1,40 @@
+<DataSource name="DsBoTodo" backendSystem="sfc" businessObjectClass="BoTodo" external="false" editableEntity="Task" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Task" column="Id" />
+    <Attribute name="text" table="Task" column="Subject" />
+    <Attribute name="classification" table="Task" column="Type" />
+    <Attribute name="initiationDate" table="Task" column="CreatedDate" />
+    <Attribute name="dueDate" table="Task" column="ActivityDate" />
+    <DerivedAttribute name="priority" value="' '" />
+    <Attribute name="priorityCore" table="Task" column="Priority" />
+    <Attribute name="responsiblePKey" table="Task" column="OwnerId" />
+    <!-- MIGRATION: User_Accountable__c.User__c → Task.OwnerId (Pattern 15) -->
+    <Attribute name="ownerPKey" table="Task" column="OwnerId" />
+    <!-- MIGRATION: Task.User_Accountable__c deprecated — no Core equivalent (Pattern 15) -->
+    <DerivedAttribute name="userAccountable" value="' '" />
+    <Attribute name="initiatorPKey" table="Task" column="CreatedById" />
+    <Attribute name="issuePhase" table="Task" column="Status" />
+    <DerivedAttribute name="id" value="' '" />
+    <!-- MIGRATION: Task.RecordTypeId replaced by Task.Type = 'UserTask' (Pattern 12) -->
+    <DerivedAttribute name="svcRequestMetaPKey" value="' '" />
+    <DerivedAttribute name="actualStatePKey" value="' '" />
+    <DerivedAttribute name="nextStatePKey" value="' '" />
+    <DerivedAttribute name="wfeWorkflowPKey" value="' '" />
+    <DerivedAttribute name="metaType" value="'Issue'" />
+    <DerivedAttribute name="salesOrg" value="'#SALESORG#'" />
+    <DerivedAttribute name="todoId" value="' '" />
+  </Attributes>
+  <Entities>
+    <Entity name="Task" alias="" idAttribute="Id" />
+    <!-- MIGRATION: User_Accountable__c junction dropped (Pattern 15) -->
+    <!-- MIGRATION: RecordType join removed — replaced by Task.Type = 'UserTask' filter (Pattern 12) -->
+  </Entities>
+  <QueryCondition><![CDATA[
+  Task.Id = #pKey#
+  AND Task.Type = 'UserTask'
+  ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

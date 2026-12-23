@@ -1,0 +1,123 @@
+<Datasource name="DsLuProduct" objectClass="LuProduct" backendSystem="sfc" schemaVersion="2.0" readOnly="true" editableEntity="Product2">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+  jsonQuery = Utils.convertDsParamsOldToNew(jsonQuery);
+
+  var pKey = "";
+  if (Utils.isDefined(jsonQuery.pKey)) {
+    pKey = Utils.convertForDBParam(jsonQuery.pKey, "DomPKey");
+  }
+
+  // Localized "Misc" label for products with no Brand (reuses existing ClbManualQuestionGroupName label, "Misc.")
+  var miscBrandText = Utils.convertForDBParam(Localization.resolve("ClbManualQuestionGroupName", "DomText"));
+
+  var sqlParams = { pKey, miscBrandText };
+
+  var sqlStmt = "";
+
+  // MIGRATION: groupShortText / groupId now derived from ProductCategory hierarchy
+  // (Brand = 2nd level from top, OR the leaf itself if it is already a root-level category).
+  // Recursive CTE walks ProductCategory.ParentCategoryId upward. Mirrors DsLoJobProducts_sf so manually-added
+  // products land in the same Brand bucket as presetted products of the same SKU.
+  sqlStmt += "WITH RECURSIVE ProductBrandHierarchy AS ( ";
+  sqlStmt += "  SELECT ";
+  sqlStmt += "    Product2.Id AS ProductId, ";
+  sqlStmt += "    ProductCategory.Id AS CategoryId, ";
+  sqlStmt += "    ProductCategory.ParentCategoryId, ";
+  sqlStmt += "    ProductCategory.Name AS CategoryName, ";
+  sqlStmt += "    0 AS Level ";
+  sqlStmt += "  FROM Product2 ";
+  sqlStmt += "  INNER JOIN ProductCategoryProduct ON ProductCategoryProduct.ProductId = Product2.Id ";
+  sqlStmt += "  INNER JOIN ProductCategory ON ProductCategory.Id = ProductCategoryProduct.ProductCategoryId ";
+  sqlStmt += "  INNER JOIN ProductCatalogQual ON ProductCatalogQual.ProductCatalogId = ProductCategory.CatalogId ";
+  sqlStmt += "    AND ProductCatalogQual.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "    AND #compareAsDate('ProductCatalogQual.EffectiveFromDate', 'Date','<=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "    AND #compareAsDate('ProductCatalogQual.EffectiveToDate', 'Date','>=', #TodayAsDate#, 'Date')# ";
+  sqlStmt += "  WHERE Product2.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCategoryProduct.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCategory.IsDeleted <> '1' ";
+  sqlStmt += "    AND ProductCatalogQual.IsDeleted <> '1' ";
+  sqlStmt += "  UNION ALL ";
+  sqlStmt += "  SELECT pbh.ProductId, parent.Id, parent.ParentCategoryId, parent.Name, pbh.Level + 1 ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  INNER JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+  sqlStmt += "  AND parent.IsDeleted <> '1' ";
+  // Depth guard: prevents runaway recursion if the catalog ever contains a self-referential or cyclic ParentCategoryId.
+  // Keep aligned with DsLoJobProducts_sf — raise both in lockstep.
+  sqlStmt += "  WHERE pbh.Level < 20 ";
+  sqlStmt += "), ";
+  // Brand = the category whose parent is the catalog root (3+ level hierarchies),
+  // with a Level=0 fallback for the leaf-as-root case (product attached directly to a root-level category).
+  // The two branches are evaluated in order via COALESCE so root rows of deeper hierarchies cannot win over the brand row.
+  sqlStmt += "ProductBrand AS ( ";
+  sqlStmt += "  SELECT pbh.ProductId, ";
+  sqlStmt += "    COALESCE( ";
+  sqlStmt += "      MIN(CASE WHEN parent.Id IS NOT NULL ";
+  sqlStmt += "                AND (parent.ParentCategoryId IS NULL OR parent.ParentCategoryId = ' ' OR parent.ParentCategoryId = '') ";
+  sqlStmt += "               THEN pbh.CategoryName END), ";
+  sqlStmt += "      MIN(CASE WHEN pbh.Level = 0 ";
+  sqlStmt += "                AND (pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '') ";
+  sqlStmt += "               THEN pbh.CategoryName END) ";
+  sqlStmt += "    ) AS BrandName ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  LEFT JOIN ProductCategory parent ON parent.Id = pbh.ParentCategoryId ";
+  sqlStmt += "  AND parent.IsDeleted <> '1' ";
+  sqlStmt += "  GROUP BY pbh.ProductId ";
+  sqlStmt += "), ";
+  // MIGRATION: Product2.Category__c deprecated; Core derives categoryText from the root ProductCategory (parent of Brand).
+  sqlStmt += "ProductRootCategory AS ( ";
+  sqlStmt += "  SELECT pbh.ProductId, MIN(pbh.CategoryName) AS RootName ";
+  sqlStmt += "  FROM ProductBrandHierarchy pbh ";
+  sqlStmt += "  WHERE pbh.ParentCategoryId IS NULL OR pbh.ParentCategoryId = ' ' OR pbh.ParentCategoryId = '' ";
+  sqlStmt += "  GROUP BY pbh.ProductId ";
+  sqlStmt += ") ";
+
+  sqlStmt += "SELECT ";
+  sqlStmt += "  Product2.Id AS pKey, ";
+  sqlStmt += "  Product2.Id AS prdId, ";
+  // MIGRATION: Description_1_#Language#__c → Product2.Description
+  sqlStmt += "  Product2.Description AS text1, ";
+  // MIGRATION: Description_2_#Language#__c deprecated; not consumed by manual-add path
+  sqlStmt += "  ' ' AS text2, ";
+  // MIGRATION: Short_Description_#Language#__c → Product2.ShortDescription
+  sqlStmt += "  Product2.ShortDescription AS shortText, ";
+  // MIGRATION: groupId now mirrors DsLoJobProducts_sf prdGroupId. CHAR(255) (byte 0xFF) is not a legal UTF-8 lead
+  // byte, so no brand name in any locale can outsort it under SQLite's default BINARY collation — keeps the Misc
+  // bucket last regardless of language.
+  sqlStmt += "  IFNULL(ProductBrand.BrandName, CHAR(255) || '_misc') AS groupId, ";
+  // MIGRATION: groupShortText now mirrors DsLoJobProducts_sf prdGroupText. Localized 'Misc' fallback for products
+  // with no Brand.
+  sqlStmt += "  IFNULL(ProductBrand.BrandName, #miscBrandText#) AS groupShortText, ";
+  // MIGRATION: GTIN__c -> GlobalTradeItemNumber
+  sqlStmt += "  Product2.GlobalTradeItemNumber AS eAN, ";
+  // MIGRATION: Product2.Category__c deprecated; derived empty (matches DsLoJobProducts_sf, DsBoProduct_sf)
+  sqlStmt += "  '' AS category, ";
+  // MIGRATION: Core-only category text from root ProductCategory (parent of Brand); legacy ignores this column
+  sqlStmt += "  IFNULL(ProductRootCategory.RootName, '') AS categoryText, ";
+  // MIGRATION: Product_Type__c -> Family (precedent: DsBoProduct_sf, DsLoProductOverview_sf)
+  sqlStmt += "  Product2.Family AS productType, ";
+  // MIGRATION: Criterion_3_Product_Description__c deprecated
+  sqlStmt += "  ' ' AS criterion3ProductDescription, ";
+  // MIGRATION: Pieces_per_Smallest_Unit__c deprecated; pricing base-unit collapsed (DsLuProductBasePrice_sf precedent)
+  sqlStmt += "  '1' AS piecesPerSmallestUnitForBasePrice, ";
+  sqlStmt += "  '1' AS piecesPerSmallestUnit, ";
+  // MIGRATION: Product_Condition__c.Value__c deprecated
+  sqlStmt += "  '0' AS simplePricingBasePrice ";
+  sqlStmt += "FROM Product2 ";
+  // MIGRATION: Sales_Org__c filter migrated to ProductInternalOrgUnit, scoped directly by the resolved
+  // org-unit ID (precedent: DsLoProductOverview_sf, DsLoProductHierarchy_sf, and the CTE above).
+  sqlStmt += "INNER JOIN ProductInternalOrgUnit ON ProductInternalOrgUnit.ProductId = Product2.Id ";
+  sqlStmt += "  AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  sqlStmt += "  AND ProductInternalOrgUnit.LifecyclePhase = 'Active' ";
+  sqlStmt += "LEFT JOIN ProductBrand ON ProductBrand.ProductId = Product2.Id ";
+  sqlStmt += "LEFT JOIN ProductRootCategory ON ProductRootCategory.ProductId = Product2.Id ";
+  sqlStmt += "WHERE Product2.Id = #pKey# ";
+  sqlStmt += "  AND Product2.IsDeleted <> '1' ";
+  sqlStmt += "  AND ProductInternalOrgUnit.IsDeleted <> '1' ";
+
+  return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+    ]]></Load>
+  </Database>
+</Datasource>

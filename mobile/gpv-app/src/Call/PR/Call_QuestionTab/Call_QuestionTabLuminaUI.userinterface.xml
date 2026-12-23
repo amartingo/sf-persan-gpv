@@ -1,0 +1,163 @@
+<UIDescription name="Call::QuestionTabLuminaUI" schemaVersion="2.0">
+  <Page pagePattern="SingleSectionPage">
+    <PageHeader>
+      <Bindings>
+        <Binding target="title" binding="ProcessContext::MainBO.luCustomer.name" />
+        <!-- CW-REQUIRED: remove title binding -->
+      </Bindings>
+      <GuidedFlow dataSource="ProcessContext::ActivitiesList.Items[]">
+        <Bindings>
+          <Binding target="Text" type="Text" binding=".text" bindingMode="ONE_WAY" />
+          <Binding target="Image" type="Image" binding=".guidedFlowImage" bindingMode="ONE_WAY" imageType=".svg" />
+          <Binding target="Active" type="Bool" binding=".isActive" bindingMode="ONE_WAY" />
+        </Bindings>
+        <Events>
+          <ItemSelectedEvent event="guidedFlowItemSelected">
+            <Params>
+              <Param name="id" value=".id" />
+            </Params>
+          </ItemSelectedEvent>
+        </Events>
+      </GuidedFlow>
+      <!-- LUMINA-VS: BEGIN — Start/End Visit MenuItems -->
+      <MenuItems>
+        <MenuItem itemId="startCall" directlyVisible="true">
+          <Bindings>
+            <Resource target="Text" type="Label" id="startVisitId" defaultLabel="Start Visit" />
+            <Resource target="Icon" type="Image" id="TourStart_White" defaultImage="TourStart_White" />
+            <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+              <Parameters>
+                <Input name="token" type="Literal" value="btnStart" />
+              </Parameters>
+            </Binding>
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="StartVisit" />
+          </Events>
+        </MenuItem>
+        <MenuItem itemId="completeCall" directlyVisible="true" variant="secondary-destructive">
+          <Bindings>
+            <Resource target="Text" type="Label" id="EndVisitId" defaultLabel="End Visit" />
+            <Resource target="Icon" type="Image" id="StopGrey16Lumina" defaultImage="light/done2_24.png" />
+            <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+              <Parameters>
+                <Input name="token" type="Literal" value="btnComplete" />
+              </Parameters>
+            </Binding>
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="EndVisit" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+      <!-- LUMINA-VS: END -->
+    </PageHeader>
+    <HeaderLine>
+      <Bindings>
+        <Resource target="Text" type="Label" id="ActivitiesId" defaultLabel="Activities" />
+      </Bindings>
+      <ImageButton name="AddQuestion" showPortraitLabel="true">
+        <Bindings>
+          <Resource target="Text" type="Label" id="addQuestionId" defaultLabel="Add Question" />
+          <Resource target="Image" type="Image" id="PlusBlue" defaultImage="PlusBlue.svg" />
+          <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+            <Parameters>
+              <Input name="token" type="Literal" value="btnQuestionsAddQuestion" />
+            </Parameters>
+          </Binding>
+        </Bindings>
+        <Events>
+          <ButtonPressedEvent event="addQuestion" />
+        </Events>
+      </ImageButton>
+    </HeaderLine>
+    <Section sectionName="masterSection" sectionPattern="FilteredViewAreaSection">
+      <Area areaName="filterArea" areaPattern="FilterElementArea">
+        <ImageSelector name="POSSelector" type="FilterElement" dataSource="ProcessContext::MainBO.boJobManager.loPOS.ItemObjects[]" filter="true">
+          <Events>
+            <ItemSelectedEvent event="posSelected">
+              <Params>
+                <Param name="posId" value=".posId" />
+              </Params>
+            </ItemSelectedEvent>
+          </Events>
+          <Items>
+            <Bindings>
+              <Binding target="Image" type="Image" binding=".imageId" bindingMode="ONE_WAY" />
+              <Binding target="Text" type="Text" binding=".name" bindingMode="ONE_WAY" />
+              <!--<Binding target="Info" type="Text" binding=".questionCount" bindingMode="ONE_WAY" />-->
+            </Bindings>
+          </Items>
+        </ImageSelector>
+      </Area>
+      <Area areaName="viewArea" areaPattern="SingleElementArea">
+        <GroupedList name="QuestionsList" variant="v2" searchable="false" groupBy="jobDefinitionListText" hasBorder="true" flex="true" itemAnimation="leftToRight" dataSource="ProcessContext::MainBO.boJobManager.loQuestions.Items[]">
+          <Items name="Items" itemPattern="QuestionListItem">
+            <ItemListLayout>
+              <Tablet>
+                <Default>
+                  <Col height="1em" width="1.4em" layoutType="Image" bindingId="done" />
+                  <Col width="2em" height="0.1em" layoutType="Image itemRight" bindingId="nestedQuestionIcon" />
+                  <Col flex="1" layoutType="itemRegular14Default" bindingId="label" />
+                  <Col height="1em" width="8em" layoutType="itemSecondary" bindingId="cameraIcon" />
+                  <Col width="12em" layoutType="Dynamic itemRight" bindingId="question" />
+                </Default>
+              </Tablet>
+              <Phone>
+                <Default>
+                  <Col height="1em" width="1em" layoutType="Image" bindingId="done" />
+                  <Col height="0.1em" width="0.1em" layoutType="Image itemRight" bindingId="nestedQuestionIcon" />
+                  <Col height="0.1em" width="0.1em" layoutType="Image itemRight" bindingId="mandatoryIcon" />
+                  <Col>
+                    <Row>
+                      <Col flex="1" layoutType="itemNameSmall" bindingId="label" />
+                    </Row>
+                    <Row>
+                      <Col flex="1" layoutType="itemSecondary" bindingId="cameraIcon" />
+                      <Col flex="1" layoutType="Dynamic" bindingId="question" />
+                    </Row>
+                  </Col>
+                </Default>
+              </Phone>
+            </ItemListLayout>
+            <Bindings>
+              <Binding target="done" type="Combo" binding=".done" toggleId="JobDone" bindingMode="TWO_WAY" />
+              <Binding target="question" type="Dynamic" allowInitialValueEmpty="true" binding=".value" typeField="dataType" minBinding="minValue" maxBinding="maxValue" stepSizeBinding="stepSize" stepperEnabledBinding="useStepper" toggleId="toggleId" bindingMode="TWO_WAY" />
+              <Binding target="label" type="Text" binding=".questionText" bindingMode="ONE_WAY" isMandatoryBinding=".mandatory" />
+              <Binding target="mandatoryIcon" type="Image" binding=".mandatoryImageId" bindingMode="ONE_WAY" />
+              <Binding target="nestedQuestionIcon" type="Image" binding=".nestedQuestionIcon" bindingMode="ONE_WAY" />
+              <Binding target="cameraIcon" type="Button" binding=".cameraIcon" bindingMode="TWO_WAY" imageType=".svg" longPressMenuId="longPressMenuOption" badgeText=".pictureCount" />
+            </Bindings>
+            <LongPressMenu name="longPressMenuOption" dataSource="ProcessContext::contextMenuList">
+              <Items name="LongPressMenuItems">
+                <Bindings>
+                  <Binding target="Icon" type="Image" binding=".actionImg" imageType=".svg" />
+                  <Binding target="Text" type="Label" binding=".actionId" />
+                  <Binding type="Editable" target="Editable" binding=".actionEnabled" />
+                  <Binding type="Visible" target="Visible" binding=".actionVisible" />
+                </Bindings>
+              </Items>
+            </LongPressMenu>
+          </Items>
+          <Events>
+            <ListButtonPressedEvent event="buttonPressed">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+              </Params>
+            </ListButtonPressedEvent>
+            <LongPressMenuOpeningEvent event="openingEventHandler">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+              </Params>
+            </LongPressMenuOpeningEvent>
+            <LongPressMenuSelectedEvent event="selectedEventHandler">
+              <Params>
+                <Param name="pKey" value=".pKey" />
+              </Params>
+            </LongPressMenuSelectedEvent>
+          </Events>
+        </GroupedList>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

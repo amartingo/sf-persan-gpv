@@ -1,0 +1,46 @@
+<Datasource name="DsBpaHistSurveyAssortmentLookup" backendSystem="sf" objectClass="BpaHistSurveyAssortmentLookup" readOnly="true" external="true" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Custom>
+      <!-- Returns the Assortment.Id for the (account, visit-spec) pair if a history Assortment
+           already exists. Used by LoBpaHistSurveyProduct.BeforeSaveAsync — Tier 2 of the
+           find-or-create chain. -->
+      <FindHistoryAssortmentForVisit><![CDATA[
+        var bpaCustomerPKey = Utils.convertForDBParam(jsonParams.bpaCustomerPKey, "DomPKey");
+        var clbMetaPKey     = Utils.convertForDBParam(jsonParams.clbMetaPKey,     "DomPKey");
+        var sqlParams = {bpaCustomerPKey, clbMetaPKey};
+        var sqlStmt = "SELECT Assortment.Id AS Id ";
+        sqlStmt += " FROM Assortment ";
+        sqlStmt += " INNER JOIN StoreAssortment ON StoreAssortment.AssortmentId = Assortment.Id ";
+        sqlStmt += " WHERE Assortment.Type        = 'VisitSpecification' ";
+        sqlStmt += "   AND Assortment.VisitSpecId = #clbMetaPKey# ";
+        sqlStmt += "   AND StoreAssortment.AccountId = #bpaCustomerPKey# ";
+        sqlStmt += "   AND Assortment.IsDeleted      = '0' ";
+        sqlStmt += "   AND StoreAssortment.IsDeleted = '0' ";
+        sqlStmt += "   AND #compareAsDate('Assortment.StartDate',      'Date','le',#TodayAsDate#, 'Date')# ";
+        sqlStmt += "   AND #compareAsDate('Assortment.EndDate',        'Date','ge',#TodayAsDate#, 'Date')# ";
+        sqlStmt += "   AND #compareAsDate('StoreAssortment.StartDate', 'Date','le',#TodayAsDate#, 'Date')# ";
+        sqlStmt += "   AND #compareAsDate('StoreAssortment.EndDate',   'Date','ge',#TodayAsDate#, 'Date')# ";
+        sqlStmt += " LIMIT 1";
+        return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></FindHistoryAssortmentForVisit>
+      <!-- Returns the full create-Assortment context in one row: AssortmentSpec.Id for the active
+           VisitSpecification spec in the user's IOU + Account.Name + VisitSpec.Name. -->
+      <FindHistoryAssortmentCreationContext><![CDATA[
+        var iouId           = Utils.convertForDBParam(jsonParams.iouId,           "DomPKey");
+        var bpaCustomerPKey = Utils.convertForDBParam(jsonParams.bpaCustomerPKey, "DomPKey");
+        var clbMetaPKey     = Utils.convertForDBParam(jsonParams.clbMetaPKey,     "DomPKey");
+        var sqlParams = {iouId, bpaCustomerPKey, clbMetaPKey};
+        var sqlStmt = "SELECT AssortmentSpec.Id AS specId, ";
+        sqlStmt += "        (SELECT Name FROM Account   WHERE Id = #bpaCustomerPKey# ) AS accountName, ";
+        sqlStmt += "        (SELECT Name FROM VisitSpec WHERE Id = #clbMetaPKey#     ) AS visitSpecName ";
+        sqlStmt += " FROM AssortmentSpec ";
+        sqlStmt += " WHERE AssortmentSpec.AssortmentType             = 'VisitSpecification' ";
+        sqlStmt += "   AND AssortmentSpec.IsActive                   = '1' ";
+        sqlStmt += "   AND AssortmentSpec.IsDeleted                  = '0' ";
+        sqlStmt += "   AND AssortmentSpec.InternalOrganizationUnitId = #iouId# ";
+        sqlStmt += " LIMIT 1";
+        return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></FindHistoryAssortmentCreationContext>
+    </Custom>
+  </Database>
+</Datasource>

@@ -1,0 +1,51 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: PermissionSetAssignment + SetupEntityAccess + Custom_Permission_User_Role_Mapping__c replaced with InternalOrgUnitUser -->
+<!-- MIGRATION: User_Role_Name__c filter converted to LIKE matching against semicolon-delimited InternalOrgUnitUser.UserRole field -->
+<DataSource name="DsLuUserHasRoleById" backendSystem="sfc" businessObjectClass="LuUserHasRoleById" readOnly="true" external="true" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="Id" />
+  </Attributes>
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      var usrPKey = "";
+      var usrRole = "";
+      if (Utils.isDefined(jsonQuery.usrPKey)) {
+        usrPKey = Utils.convertForDBParam(jsonQuery.usrPKey, "DomPKey");
+      }
+      if (Utils.isDefined(jsonQuery.usrRole)) {
+        usrRole = Utils.convertForDBParam(jsonQuery.usrRole, "DomPKey");
+      }
+
+      if (!usrPKey || !usrRole) {
+        return Utils.replaceMacrosParam(
+          "SELECT '' AS pKey WHERE 1=0", {}
+        );
+      }
+
+      // Match role in semicolon-delimited UserRole field, e.g. 'RetailUser;Supervisor'
+      // Covers: exact, at-start, in-middle, at-end positions
+      var sqlStmt =
+        "SELECT InternalOrgUnitUser.Id AS pKey" +
+        " FROM InternalOrgUnitUser" +
+        " WHERE InternalOrgUnitUser.UserId = #usrPKey#" +
+        "   AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true" +
+        "   AND InternalOrgUnitUser.IsDeleted <> '1'" +
+        "   AND (" +
+        "     InternalOrgUnitUser.UserRole = #usrRole#" +
+        "     OR InternalOrgUnitUser.UserRole LIKE #usrRole# || ';%'" +
+        "     OR InternalOrgUnitUser.UserRole LIKE '%;' || #usrRole# || ';%'" +
+        "     OR InternalOrgUnitUser.UserRole LIKE '%;' || #usrRole#" +
+        "   )";
+
+      var sqlParams = {
+        usrPKey: usrPKey,
+        usrRole: usrRole
+      };
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+    ]]></Load>
+  </Database>
+</DataSource>

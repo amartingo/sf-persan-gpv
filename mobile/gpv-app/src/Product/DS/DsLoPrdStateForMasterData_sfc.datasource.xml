@@ -1,0 +1,52 @@
+<DataSource name="DsLoPrdStateForMasterData" backendSystem="sfc" businessObjectClass="LoPrdStateForMasterData" external="false" editableEntity="Product2" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce entities -->
+    <Attribute name="pKey" table="Product2" column="Id" />
+    <DerivedAttribute name="validFrom" value="''" />
+    <DerivedAttribute name="validThru" value="''" />
+    <DerivedAttribute name="prdStateType" value="''" />
+    <DerivedAttribute name="state" value="''" />
+    <PivotItems>
+      <!-- MIGRATION: Delivery phase dates migrated to ProductInternalOrgUnit -->
+      <PivotItem id="Delivery">
+        <Attribute name="validFrom" table="ProductInternalOrgUnit" column="DeliveryPhaseStartDate" />
+        <Attribute name="validThru" table="ProductInternalOrgUnit" column="DeliveryPhaseEndDate" />
+        <PivotConstant name="prdStateType" value="DLV" />
+        <PivotDerivedAttribute name="state" pivotName="Delivery_State" value="CASE WHEN #compareAsDate('ProductInternalOrgUnit.DeliveryPhaseStartDate', 'Date', 'le', #TodayAsDate#, 'Date')# AND #compareAsDate('ProductInternalOrgUnit.DeliveryPhaseEndDate', 'Date', 'ge', #TodayAsDate#, 'Date')# THEN 'Available' ELSE 'NotAvailable' END" />
+      </PivotItem>
+      <!-- MIGRATION: Field sales dates migrated to ProductInternalOrgUnit -->
+      <PivotItem id="Field">
+        <Attribute name="validFrom" table="ProductInternalOrgUnit" column="FieldSalesStartDate" />
+        <Attribute name="validThru" table="ProductInternalOrgUnit" column="FieldSalesEndDate" />
+        <PivotConstant name="prdStateType" value="FLD" />
+        <PivotDerivedAttribute name="state" pivotName="Field_State" value="CASE WHEN #compareAsDate('ProductInternalOrgUnit.FieldSalesStartDate', 'Date', 'le', #TodayAsDate#, 'Date')# AND #compareAsDate('ProductInternalOrgUnit.FieldSalesEndDate', 'Date', 'ge', #TodayAsDate#, 'Date')# THEN 'Available' ELSE 'NotAvailable' END" />
+      </PivotItem>
+      <!-- MIGRATION: KAM/Planning dates migrated to ProductInternalOrgUnit -->
+      <PivotItem id="KAM">
+        <Attribute name="validFrom" table="ProductInternalOrgUnit" column="PlanningStartDate" />
+        <Attribute name="validThru" table="ProductInternalOrgUnit" column="PlanningEndDate" />
+        <PivotConstant name="prdStateType" value="KAM" />
+        <PivotDerivedAttribute name="state" pivotName="KAM_State" value="CASE WHEN #compareAsDate('ProductInternalOrgUnit.PlanningStartDate', 'Date', 'le', #TodayAsDate#, 'Date')# AND #compareAsDate('ProductInternalOrgUnit.PlanningEndDate', 'Date', 'ge', #TodayAsDate#, 'Date')# THEN 'Available' ELSE 'NotAvailable' END" />
+      </PivotItem>
+    </PivotItems>
+  </Attributes>
+  <Entities>
+    <!-- Core Salesforce standard object -->
+    <Entity name="Product2" alias="" idAttribute="Id" />
+    <Entity name="ProductInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductInternalOrgUnit.ProductId" comparator="eq" rightSideType="Attribute" rightSideValue="Product2.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+     Product2.Id= #ProductPKey#
+     AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+     ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="ProductPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

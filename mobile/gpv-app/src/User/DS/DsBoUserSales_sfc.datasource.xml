@@ -1,0 +1,38 @@
+<DataSource name="DsBoUserSales" backendSystem="sfc" businessObjectClass="BoUserSales" external="false" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: Changed from Sales_Organization_User__c to InternalOrgUnitUser -->
+    <Attribute name="pKey" table="InternalOrgUnitUser" column="Id" />
+    <Attribute name="businessModified" table="InternalOrgUnitUser" column="LastModifiedDate" />
+    <DerivedAttribute name="salesOrg" value="'#SALESORG#'" />
+    <Attribute name="userPKey" table="InternalOrgUnitUser" column="UserId" />
+    <!-- MIGRATION: Maps to InternalOrgUnitUser.DefaultVisitSpecificationId with fallback -->
+    <Attribute name="clbMetaPKey" table="InternalOrgUnitUser" column="DefaultVisitSpecificationId" />
+    <!-- MIGRATION: Maps to InternalOrgUnitUser.DefaultAccountId -->
+    <Attribute name="bpaCustomerPKey" table="InternalOrgUnitUser" column="DefaultAccountId" />
+     <!-- Subselect time slot via OperatingHoursId; 08:00:00.000Z → H:mm (leading 0 trimmed) -->
+    <DerivedAttribute name="workBegins" value="IFNULL((SELECT CASE WHEN SUBSTR(TimeSlot.StartTime, 1, 2) LIKE '0_' THEN SUBSTR(TimeSlot.StartTime, 2, 4) ELSE SUBSTR(TimeSlot.StartTime, 1, 5) END FROM TimeSlot WHERE TimeSlot.OperatingHoursId = InternalOrgUnitUser.OperatingHoursId LIMIT 1), '9:00')" />
+    <!-- Avoid automatic date transformation as the fields are designed as 'Text' in SF -->
+    <DerivedAttribute name="workEnds" value="IFNULL((SELECT CASE WHEN SUBSTR(TimeSlot.EndTime, 1, 2) LIKE '0_' THEN SUBSTR(TimeSlot.EndTime, 2, 4) ELSE SUBSTR(TimeSlot.EndTime, 1, 5) END FROM TimeSlot WHERE TimeSlot.OperatingHoursId = InternalOrgUnitUser.OperatingHoursId LIMIT 1), '17:00')" />
+    <DerivedAttribute name="supervisorPKey" value="' '" />
+    <DerivedAttribute name="defaultManagementType" value="' '" />
+    <DerivedAttribute name="usrDocMetaPKey" value="' '" />
+  </Attributes>
+  <!-- MIGRATION: Replaced Sales_Organization entities with InternalOrganizationUnit and InternalOrgUnitUser -->
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+    <Entity name="InternalOrganizationUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="InternalOrgUnitUser.InternalOrganizationUnitId" comparator="eq" rightSideType="Attribute" rightSideValue="InternalOrganizationUnit.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+       InternalOrgUnitUser.UserId = #usrMainPKey#
+    ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters>
+    <Parameter name="usrMainPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

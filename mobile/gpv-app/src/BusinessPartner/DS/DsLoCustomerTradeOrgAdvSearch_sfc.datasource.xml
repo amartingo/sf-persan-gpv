@@ -1,0 +1,40 @@
+<DataSource name="DsLoCustomerTradeOrgAdvSearch" backendSystem="sfc" businessObjectClass="LoCustomerTradeOrgAdvSearch" external="false" distinct="true" editableEntity="AccountAccountRelation" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: pKey Account_Trade_Org_Hierarchy__c → AccountAccountRelation.AccountId (Parent_Account__c → AccountId, + PartyRoleRelation restructure) -->
+    <Attribute name="pKey" table="AccountAccountRelation" column="AccountId" />
+    <Attribute name="name" table="Account" column="Name" />
+  </Attributes>
+  <Entities>
+    <Entity name="AccountAccountRelation" alias="" idAttribute="Id" />
+    <Entity name="PartyRoleRelation" alias="" idAttribute="Id">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="PartyRoleRelation.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.PartyRoleRelationId" />
+          <Condition leftSideValue="PartyRoleRelation.RoleRelationshipType" comparator="eq" rightSideType="Literal" rightSideValue="'TradeOrgHierarchy'" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="AccountInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="AccountInternalOrgUnit.AccountId" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.AccountId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <Entity name="Account" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="Account.Id" comparator="eq" rightSideType="Attribute" rightSideValue="AccountAccountRelation.AccountId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+            #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=',#TodayAsDate#, 'Date')#
+            AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=',#TodayAsDate#, 'Date')#
+            AND AccountAccountRelation.HierarchyType = 'Parent'
+            AND AccountAccountRelation.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+     ]]></QueryCondition>
+  <OrderCriteria></OrderCriteria>
+  <Parameters></Parameters>
+</DataSource>

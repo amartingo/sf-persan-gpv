@@ -1,0 +1,783 @@
+<UIDescription name="Call::StoreCockpitTabLuminaUI" schemaVersion="2.0">
+  <Page pagePattern="SingleSectionPage">
+    <ViewVariables>
+      <ViewVariable name="currentTabName" value="StoreCockpit" />
+    </ViewVariables>
+    <PageHeader>
+      <Bindings>
+        <Resource target="title" type="Label" id="StoreCockpitId" defaultLabel="Store Cockpit" bindingMode="ONE_TIME" />
+      </Bindings>
+      <MenuItems>
+        <!-- Complete Call Button -->
+        <MenuItem itemId="completeCall" directlyVisible="true">
+          <Bindings>
+            <Resource target="Text" type="Label" id="completeCallId" defaultLabel="Complete Call" />
+            <Resource target="Icon" type="Image" id="Complete" defaultImage="Complete_PB" />
+            <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+              <Parameters>
+                <Input name="token" type="Literal" value="btnComplete" />
+              </Parameters>
+            </Binding>
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="completeCall" />
+          </Events>
+        </MenuItem>
+        <!-- Complete Call Button -->
+        <MenuItem itemId="startCall" directlyVisible="true">
+          <Bindings>
+            <Resource target="Text" type="Label" id="startVisitId" defaultLabel="Start Visit" />
+            <Resource target="Icon" type="Image" id="TourStart_White" defaultImage="TourStart_White" />
+            <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+              <Parameters>
+                <Input name="token" type="Literal" value="btnStart" />
+              </Parameters>
+            </Binding>
+          </Bindings>
+          <Events>
+            <ButtonPressedEvent event="StartCall" />
+          </Events>
+        </MenuItem>
+      </MenuItems>
+    </PageHeader>
+    <Section>
+      <Area areaName="mainArea" areaPattern="Card" columns="3">
+        <NavigationMenuContainer name="CockpitMenu">
+          <NavigationMenuItem name="PromotionCalendarMenuItem">
+            <Bindings>
+              <Resource id="Month" type="Image" target="Image" />
+              <Resource defaultLabel="Promotion Calendar" id="PromotionCalendarLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="PromotionCalendarMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartPromotionCalendarProcess" />
+            </Events>
+          </NavigationMenuItem>
+          <NavigationMenuItem name="PromotionsMenuItem">
+            <Bindings>
+              <Resource id="Promotion" type="Image" target="Image" />
+              <Resource defaultLabel="Promotions" id="PromotionsLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="PromotionsMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartPromotionsProcess" />
+            </Events>
+          </NavigationMenuItem>
+          <NavigationMenuItem name="SalesFolderMenuItem">
+            <Bindings>
+              <Resource id="NavSalesFolder" type="Image" target="Image" />
+              <Resource defaultLabel="Sales Folder" id="SalesFolderLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="SalesFolderMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartSalesFolderProcess" />
+            </Events>
+          </NavigationMenuItem>
+          <NavigationMenuItem name="NotesMenuItem">
+            <Bindings>
+              <Resource id="Note_LM" type="Image" target="Image" />
+              <Resource defaultLabel="Notes" id="NotesLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="NotesMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartNotesProcess" />
+            </Events>
+            <VisibilityRoles allRoles="true" />
+          </NavigationMenuItem>
+          <NavigationMenuItem name="CustomerMenuItem">
+            <Bindings>
+              <Resource id="UserTie_LM" type="Image" target="Image" />
+              <Resource defaultLabel="Customer Data" id="CustomerDataLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="CustomerMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartCustomersProcess" />
+            </Events>
+          </NavigationMenuItem>
+          <NavigationMenuItem name="OrdersMenuItem">
+            <Bindings>
+              <Resource id="Clipboard_LM" type="Image" target="Image" />
+              <Resource defaultLabel="Orders" id="OrdersLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="OrdersMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartOrdersProcess" />
+            </Events>
+          </NavigationMenuItem>
+          <NavigationMenuItem name="AssetsMenuItem">
+            <Bindings>
+              <Resource id="Fridge_LM" type="Image" target="Image" />
+              <Resource defaultLabel="Assets" id="AssetsLabelId" type="Label" target="Title" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getCockpitMenuVisibility">
+                <Parameters>
+                  <Input name="token" type="Literal" value="AssetsMenuItem" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Events>
+              <ButtonPressedEvent event="CockpitMenu_StartAssetSubProcess" />
+            </Events>
+            <VisibilityRoles allRoles="true" />
+          </NavigationMenuItem>
+          <!-- Quick Access + Analytics moved from cards into sidebar sections (FW pattern from W-22159737) -->
+          <NavigationMenuSection name="QuickLinksSection"
+              dataSource="ProcessContext::cardQuickAccess_List.Items[]"
+              collapsible="true">
+            <Bindings>
+              <Resource target="Title" type="Label" id="QuickLinksTitle" defaultLabel="Quick Links" />
+            </Bindings>
+            <Items>
+              <Bindings>
+                <Binding target="Text" type="Text" binding=".description" bindingMode="ONE_WAY" />
+                <Binding target="Image" type="Blob" binding=".mediaPath" fileTypeBinding=".fileType" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ItemSelectedEvent event="CardQuickAccess_itemSelected">
+                <Params>
+                  <Param name="schemeName" value=".schemeName" />
+                  <Param name="url" value=".url" />
+                </Params>
+              </ItemSelectedEvent>
+            </Events>
+          </NavigationMenuSection>
+          <NavigationMenuSection name="AnalyticsSection"
+              dataSource="ProcessContext::cardMobileLinks_List.Items[]"
+              collapsible="true">
+            <Bindings>
+              <Resource target="Title" type="Label" id="AnalyticsTitle" defaultLabel="Analytics" />
+              <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+                <Parameters>
+                  <Input name="cardName" type="Literal" value="CardMobileLinks" />
+                </Parameters>
+              </Binding>
+            </Bindings>
+            <Items>
+              <Bindings>
+                <Binding target="Text" type="Text" binding=".description" bindingMode="ONE_WAY" />
+                <Binding target="Image" type="Blob" binding=".mediaPath" fileTypeBinding=".fileType" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ItemSelectedEvent event="CardMobileLinks_itemSelected">
+                <Params>
+                  <Param name="schemeName" value=".schemeName" />
+                  <Param name="assetType" value=".assetType" />
+                  <Param name="assetId" value=".assetId" />
+                  <Param name="orgId" value=".orgId" />
+                  <Param name="loginHost" value=".loginHost" />
+                  <Param name="dashboardState" value=".dashboardState" />
+                </Params>
+              </ItemSelectedEvent>
+            </Events>
+          </NavigationMenuSection>
+        </NavigationMenuContainer>
+        <!--Store Information Card-->
+        <CardContainer name="CardStoreInfo" showCardContainerHeader="false" colSpan="3" height="dynamic">
+          <Bindings>
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardHeader_DataLoaded" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="true" />
+          <Events>
+            <LoadContainerData event="cardHeader_loadData" />
+          </Events>
+          <InfoControl name="InfoControl">
+            <InfoItem name="InfoItemStore">
+              <Bindings>
+                <Binding target="Icon" type="Blob" binding="ProcessContext::CustomerContactInfo.customerProfilePicture" fileTypeBinding="ProcessContext::CustomerContactInfo.customerPictureFileType" defaultImage="StoreCockpit" defaultImageType=".svg" />
+                <Binding target="Info1" type="itemSemiBold16Action" binding="ProcessContext::CustomerDetail.name" />
+                <Binding target="Info2" type="itemRegular14Weak" binding="ProcessContext::CustomerDetail.LoCustomerAddress.MainAddress.street" />
+              </Bindings>
+              <Events>
+                <PressedEvent event="cardHeader_showDetails" />
+              </Events>
+            </InfoItem>
+            <InfoItem name="InfoItemContact">
+              <Bindings>
+                <Binding target="Icon" type="Blob" binding="ProcessContext::CustomerContactInfo.contactProfilePicture" roundedEdge="true" fileTypeBinding="ProcessContext::CustomerContactInfo.contactPictureFileType" defaultImage="UserMale"  defaultImageType=".svg"/>
+                <Binding target="Info1" type="itemBold14Default" binding="ProcessContext::CustomerContactInfo.name" />
+                <Binding target="Info2" type="itemRegular14Weak" binding="ProcessContext::CustomerContactInfo.mainFunction" />
+              </Bindings>  
+              <Actions>
+                <ImageButton name="Mobile" variant="secondary" >
+                  <Bindings>
+                    <Resource target="Image" type="Image" id="PhoneLumina" />
+                  </Bindings>
+                  <Events>
+                    <ButtonPressedEvent event="StartCallMobileLumina" />
+                  </Events>
+                </ImageButton>
+                <ImageButton name="Call" variant="secondary" >
+                  <Bindings>
+                    <Resource target="Image" type="Image" id="CallLumina" />
+                  </Bindings>
+                  <Events>
+                    <ButtonPressedEvent event="StartCallPhoneLumina" />
+                  </Events>
+                </ImageButton>
+                <ImageButton name="Email" variant="secondary" >
+                  <Bindings>
+                    <Resource target="Image" type="Image" id="EmailLumina" />
+                    <Binding type="Visible" target="Visible" binding="ProcessContext::CustomerContactInfo.emailVisible" />
+                  </Bindings>
+                  <Events>
+                    <ButtonPressedEvent event="mailPressed" />
+                  </Events>
+                </ImageButton>
+              </Actions>
+            </InfoItem>
+          </InfoControl>
+        </CardContainer>
+        <RowHeader name="RowTasks">
+          <Bindings>
+            <Resource target="Title" type="Label" id="TasksSectionTitle" defaultLabel="Tasks for Today" />
+            <Binding type="Text" target="IsCollapsible" call="ProcessContext::CardController.isCardCollapsible" bindingMode="ONE_WAY">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="RowTasks" />
+              </Parameters>
+            </Binding>
+            <Binding target="CollapseState" type="Text" binding="ProcessContext::CardController.collapseState_RowTasks" bindingMode="TWO_WAY" />
+          </Bindings>
+        </RowHeader>
+        <!-- Card: Your Activities for today -->
+        <CardContainer name="CardActivities" showCardContainerHeader="false" colSpan="2" height="dynamic">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardActivities" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="ActivitiesCardTitle" defaultLabel="Your activities for today" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardActivities_DataLoaded" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="true" />
+          <Events>
+            <LoadContainerData event="CardActivities_loadData" />
+          </Events>
+          <CockpitList name="Activity" variant="v2" hasBorder="false" dataSource="ProcessContext::CardActivities_List.Items[]">
+            <Items name="Items" itemPattern="CardActivitiesItems">
+              <ItemListLayout>
+                <Default>
+                  <Col width="3.814em" height="3.814em" layoutType="Image" bindingId="image" />
+                  <Col flex="1" layoutType="itemSemiBold18Default" bindingId="text" />
+                </Default>
+              </ItemListLayout>
+              <Bindings>
+                <Binding target="image" type="Image" binding=".cardLuminaImage" bindingMode="ONE_WAY" />
+                <Binding target="text" type="Text" binding=".text" bindingMode="ONE_WAY" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ItemSelectedEvent event="CardActivities_itemSelected">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                  <Param name="id" value=".id" />
+                </Params>
+              </ItemSelectedEvent>
+            </Events>
+          </CockpitList>
+        </CardContainer>
+        <!-- Card: Last Visit Summary -->
+        <CardContainer name="CardCallNotes" height="fixed">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardCallNotes" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="LastVisitSummaryCardTitle" defaultLabel="Last Visit Summary" />
+            <Binding target="Information" type="Text" binding="ProcessContext::CardNotes_List.current.noteSubText" bindingMode="ONE_WAY" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardNotes_DataLoaded" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="true" />
+          <Events>
+            <LoadContainerData event="CardNotes_loadData" />
+          </Events>
+          <TextDisplay name="LastVisitSummaryText">
+            <Bindings>
+              <Binding target="Text" type="Text" binding="ProcessContext::CardNotes_List.current.text" bindingMode="ONE_WAY" />
+            </Bindings>
+          </TextDisplay>
+          <LinkBar>
+            <ImageButton name="AllNotesLink">
+              <Bindings>
+                <Resource target="Text" type="Label" id="ShowNotesLink" defaultLabel="All Notes" bindingMode="ONE_WAY" />
+                <Resource target="Image" type="Image" id="Note_HB" defaultImage="Note_HB" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardNotes_showAllNotes" />
+              </Events>
+            </ImageButton>
+          </LinkBar>
+        </CardContainer>
+        <RowHeader name="RowCockpitCards" layout="grid" columns="auto">
+          <Bindings>
+            <Resource target="Title" type="Label" id="RowCockpitCardsTitle" defaultLabel="Additional Info" />
+            <Binding target="IsCollapsible" type="Text" call="ProcessContext::CardController.isCardCollapsible" bindingMode="ONE_WAY">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="RowCockpitCards" />
+              </Parameters>
+            </Binding>
+            <Binding target="CollapseState" type="Text" binding="ProcessContext::CardController.collapseState_RowCockpitCards" bindingMode="TWO_WAY" />
+          </Bindings>
+        </RowHeader>
+        <!-- Card: Sell Ins -->
+        <CardContainer name="CardSellIns" height="dynamic">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardSellIns" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="SellInsCardTitle" defaultLabel="Sales Folder" />
+            <Binding target="Information" type="Text" binding="ProcessContext::CardSellIns_InformationText" bindingMode="ONE_WAY" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardSellIns_DataLoaded" bindingMode="ONE_WAY" />
+            <Binding target="DisplayedSubcomponentName" type="Text" binding="ProcessContext::CardSellIns_DisplayedSubcomponentName" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="true" />
+          <Events>
+            <LoadContainerData event="CardSellIns_loadData" />
+          </Events>
+          <NoDataMessage name="CardNoDataMessageUiPlugin">
+            <Bindings>
+              <Resource target="maintext" type="Label" id="CardSellIns_NoDataMessageMainText" defaultLabel="Nothing to sell-in for this customer" />
+              <Resource id="EmptySellIns" target="infoIcon" type="Image" />
+            </Bindings>
+          </NoDataMessage>
+          <CockpitList name="SellIns" hasBorder="false" dataSource="ProcessContext::CardSellIns_List.Items[]">
+            <Items name="Items" itemPattern="CardSellInsItems">
+              <ItemListLayout>
+                <Default>
+                  <Col width="3em" height="3em" layoutType="Image" bindingId="mediaPath" />
+                  <Col flex="1">
+                    <Row layoutType="itemIdentifierCockpit" bindingId="sloganText" />
+                    <Row layoutType="itemSecondaryCockpit" bindingId="dateText" />
+                  </Col>
+                </Default>
+                <Tablet>
+                  <Default>
+                    <Col width="3em" height="3em" layoutType="Image" bindingId="mediaPath" />
+                    <Col flex="1">
+                      <Row layoutType="itemIdentifierCockpit" bindingId="sloganText" />
+                      <Row layoutType="itemSecondaryCockpit" bindingId="dateText" />
+                    </Col>
+                  </Default>
+                  <Windows>
+                    <Col width="3em" height="3em" layoutType="Image" bindingId="mediaPath" />
+                    <Col width="20em">
+                      <Row layoutType="itemIdentifierCockpit" bindingId="sloganText" />
+                      <Row layoutType="itemSecondaryCockpit" bindingId="dateText" />
+                    </Col>
+                  </Windows>
+                </Tablet>
+                <Phone>
+                  <Default>
+                    <Col width="3em" height="3em" layoutType="Image" bindingId="mediaPath" />
+                    <Col flex="1">
+                      <Row layoutType="itemIdentifierCockpit" bindingId="sloganText" />
+                      <Row layoutType="itemSecondaryCockpit" bindingId="dateText" />
+                    </Col>
+                  </Default>
+                </Phone>
+              </ItemListLayout>
+              <Bindings>
+                <Binding target="sloganText" type="Text" binding=".sloganText" bindingMode="ONE_WAY" />
+                <Binding target="dateText" type="Text" binding=".dateText" bindingMode="ONE_WAY" />
+                <Binding target="mediaPath" type="Blob" binding=".mediaPath" fileTypeBinding=".fileType" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ItemSelectedEvent event="CardSellIns_itemSelected">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                  <Param name="sloganText" value=".sloganText" />
+                </Params>
+              </ItemSelectedEvent>
+            </Events>
+          </CockpitList>
+          <LinkBar>
+            <ImageButton name="PromotionsLink">
+              <Bindings>
+                <Resource target="Text" type="Label" id="ShowPromotionsLink" defaultLabel="Show Promotions" bindingMode="ONE_WAY" />
+                <Resource target="Image" type="Image" id="Promotion_HB" defaultImage="Promotion_HB" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardSellIns_showPromotions" />
+              </Events>
+            </ImageButton>
+            <ImageButton name="PromotionCalendarLink">
+              <Bindings>
+                <Resource target="Text" type="Label" id="ShowCalendarLink" defaultLabel="Show Calendar" bindingMode="ONE_WAY" />
+                <Resource target="Image" type="Image" id="Calendar" defaultImage="Calendar" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardSellIns_showPromotionCalendar" />
+              </Events>
+            </ImageButton>
+          </LinkBar>
+        </CardContainer>
+        <!-- W-24070049 [Lumina GA] Customer 360 Additional Info: Activity Performance, Pictures and Survey Exceptions cards removed per Shree (Pilot scope review) — these remain available on the Visit Summary (Complete Tab) cockpit, which renders the same cards via the shared BoStoreCockpitHelper. Shared BoStoreCockpitHelper.isCardVisible/isCardMaximizable cases and the CardActivityPerformance_*/CardLatestPicture_*/SurveyExceptions process wiring are intentionally left intact so Visit Summary is unaffected. -->
+        <!-- CardMobileLinks removed — replaced by NavigationMenuSection AnalyticsSection (W-22159737 pattern) -->
+        <!-- Order History Card -->
+        <CardContainer name="CardOrderHistory" height="dynamic">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardOrderHistory" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="OrderHistoryCardTitle" defaultLabel="Order History" />
+            <Binding target="Information" type="Text" binding="ProcessContext::CardOrderHistory_InformationText" bindingMode="ONE_WAY" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardOrderHistory_DataLoaded" bindingMode="ONE_WAY" />
+            <Binding target="DisplayedSubcomponentName" type="Text" binding="ProcessContext::CardOrderHistory_DisplayedSubcomponentName" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="false">
+            <Role name="RetailUser" />
+          </VisibilityRoles>
+          <Events>
+            <LoadContainerData event="CardOrderHistory_loadData" />
+          </Events>
+          <NoDataMessage name="CardNoDataMessageUiPlugin">
+            <Bindings>
+              <Resource target="maintext" type="Label" id="CardOrderHistory_NoDataMessageMainText" defaultLabel="No orders for this customer," />
+              <Resource target="subtext" type="Label" id="CardOrderHistory_NoDataMessageSubText" defaultLabel="why don’t you create one." />
+              <Resource id="NoDataOrderLumina" target="infoIcon" type="Image" />
+            </Bindings>
+          </NoDataMessage>
+          <ActionBar>
+            <ImageButton name="CreateNewOrder">
+              <Bindings>
+                <Resource target="Text" type="Label" id="CreateNewOrderId" defaultLabel="Create New Order" />
+                <Resource target="Image" type="Image" id="Plus" defaultImage="Plus" />
+                <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+                  <Parameters>
+                    <Input name="token" type="Literal" value="btnTakeNewOrder" />
+                  </Parameters>
+                </Binding>
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardOrderHistory_createNewOrderPressed" />
+              </Events>
+            </ImageButton>
+          </ActionBar>
+          <CockpitList name="OrderHistory" hasBorder="false" dataSource="ProcessContext::CardOrderHistory_OrderList.Items[]">
+            <Items name="Items" itemPattern="CardOrderHistoryItems">
+              <ItemListLayout>
+                <Default>
+                  <Col width="1em" height="1.6em" layoutType="Image" bindingId="OrderPhaseImage" />
+                  <Col width="5em">
+                    <Row>
+                      <Col colSpan="2">
+                        <Row layoutType="itemIdentifierCockpit" bindingId="OrderDate" />
+                      </Col>
+                    </Row>
+                    <Row>
+                      <Col width="1em" height="1em" layoutType="Image" bindingId="InfoIcon" />
+                      <Col width="4em">
+                        <Row layoutType="itemSecondaryCockpit" bindingId="DeliveryDate" />
+                      </Col>
+                    </Row>
+                    <Row layoutType="itemSecondaryCockpit" bindingId="PaymentMethod" />
+                  </Col>
+                  <Col width="4.1em">
+                    <Row layoutType="itemIdentifierCockpit" bindingId="GrossTotalValue" />
+                    <Row layoutType="itemSecondaryCockpit" bindingId="OrderType" />
+                    <Row layoutType="itemIdentifierCockpit" bindingId="PaidAmount" />
+                  </Col>
+                </Default>
+              </ItemListLayout>
+              <ContextMenu>
+                <Bindings>
+                  <Binding target="DataSource" binding="ProcessContext::CardOrderHistory_ContextMenuList.Items[]" bindingMode="ONE_WAY" />
+                </Bindings>
+                <Items name="ContextMenuItems">
+                  <Bindings>
+                    <Binding target="Icon" type="Image" binding=".actionImg" />
+                    <Binding target="Text" type="Label" binding=".actionId" />
+                    <Binding type="Editable" target="Editable" binding=".actionEnabled" />
+                  </Bindings>
+                </Items>
+              </ContextMenu>
+              <Bindings>
+                <Binding target="OrderPhaseImage" type="Image" binding=".orderPhaseImage" bindingMode="ONE_WAY" />
+                <Binding target="OrderDate" type="Date" binding=".commitDate" bindingMode="ONE_WAY" />
+                <Binding target="DeliveryDate" type="Date" binding=".deliveryDate" bindingMode="ONE_WAY" />
+                <Binding target="GrossTotalValue" type="Decimal" formatV2="10.2" binding=".grossTotalValue" bindingMode="ONE_WAY" />
+                <Binding target="OrderType" type="Text" binding=".orderType" bindingMode="ONE_WAY" />
+                <Binding target="PaymentMethod" type="Text" binding=".paymentMethodText" bindingMode="ONE_WAY" />
+                <Binding target="PaidAmount" type="Text" binding=".paidAmountText" bindingMode="ONE_WAY" />
+                <Resource id="Truck" target="InfoIcon" type="Image" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ItemSelectedEvent event="CardOrderHistory_itemSelected">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                </Params>
+              </ItemSelectedEvent>
+              <ContextOpeningEvent event="CardOrderHistory_contextMenuOpening">
+                <Params>
+                  <Param name="deletionAllowed" value=".deletionAllowed" />
+                  <Param name="phase" value=".phase" />
+                  <Param name="mobilityRelevant" value=".mobilityRelevant" />
+                  <Param name="sdoSubType" value=".sdoSubType" />
+                  <Param name="clbMainPKey" value=".clbMainPKey" />
+                  <Param name="responsiblePKey" value=".responsiblePKey" />
+                  <Param name="pKey" value=".pKey" />
+                  <Param name="syncStatus" value=".syncStatus" />
+                </Params>
+              </ContextOpeningEvent>
+              <ContextSelectedEvent event="CardOrderHistory_contextMenuItemSelected">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                </Params>
+              </ContextSelectedEvent>
+            </Events>
+          </CockpitList>
+          <LinkBar>
+            <ImageButton name="AllOrdersLink">
+              <Bindings>
+                <Resource target="Text" type="Label" id="AllOrdersLink" defaultLabel="All Orders" bindingMode="ONE_WAY" />
+                <Resource target="Image" type="Image" id="Clipboard_HB" defaultImage="Clipboard_HB" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardOrderHistory_showOrders" />
+              </Events>
+            </ImageButton>
+          </LinkBar>
+        </CardContainer>
+        <!-- Follow Up Visits Card -->
+        <CardContainer name="CardFollowUpVisits" height="dynamic">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardFollowUpVisits" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="FollowUpVisitsCardTitle" defaultLabel="Follow-Up Visits" />
+            <Binding target="Information" type="Text" binding="ProcessContext::FollowUpVisitsInfo" bindingMode="ONE_WAY" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardFollowUpVisits_DataLoaded" bindingMode="ONE_WAY" />
+            <Binding target="DisplayedSubcomponentName" type="Text" binding="ProcessContext::CardFollowUpVisits_DisplayedSubcomponentName" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="false">
+            <Role name="RetailUser" />
+          </VisibilityRoles>
+          <Events>
+            <LoadContainerData event="CardFollowUpVisits_loadData" />
+          </Events>
+          <NoDataMessage name="CardNoDataMessageUiPlugin">
+            <Bindings>
+              <Resource target="maintext" type="Label" id="CardFollowUpVisits_NoDataMessageMainText" defaultLabel="There are no additional visits planned for this customer, why dont you create one?" />
+              <Resource id="NoDataFollowupVisitsLumina" target="infoIcon" type="Image" />
+            </Bindings>
+          </NoDataMessage>
+          <ActionBar>
+            <ImageButton name="CreateFollowUpVisit">
+              <Bindings>
+                <Resource target="Text" type="Label" id="CreateFollowUpVisitId" defaultLabel="Create Follow-up Visit" />
+                <Resource target="Image" type="Image" id="Plus" defaultImage="Plus" />
+                <Binding type="Visible" target="Visible" call="ProcessContext::MainBO.getButtonVisibility">
+                  <Parameters>
+                    <Input name="token" type="Literal" value="btnFollowUpVisits" />
+                  </Parameters>
+                </Binding>
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardFollowUpVisits_createFollowUpVisitPressed" />
+              </Events>
+            </ImageButton>
+          </ActionBar>
+          <CockpitList name="FollowUpVisits" hasBorder="false" dataSource="ProcessContext::CardFollowUpVisits_List.Items[]">
+            <Items name="Items" itemPattern="CardFollowUpVisitsItems">
+              <ItemListLayout>
+                <Default>
+                  <Col width="1.2em" height="1.8em" layoutType="Image" bindingId="typeWithStatusImage" />
+                  <Col flex="1">
+                    <Row layoutType="itemIdentifierCockpit" bindingId="subject" />
+                    <Row>
+                      <Col width="0.5em" height="0.5em" layoutType="Image" bindingId="dateTimeIcon" />
+                      <Col width="1em" layoutType="itemSecondaryCockpit" bindingId="spacer" />
+                      <Col flex="1" layoutType="itemSecondaryCockpit" bindingId="dateFromTimeFrom" />
+                    </Row>
+                    <Row layoutType="itemSecondaryCockpit" bindingId="responsibleName" />
+                  </Col>
+                </Default>
+                <Tablet>
+                  <Default>
+                    <Col width="1.3em" height="1.7em" layoutType="Image" bindingId="typeWithStatusImage" />
+                    <Col flex="1">
+                      <Row layoutType="itemIdentifierCockpit" bindingId="subject" />
+                      <Row>
+                        <Col width="0.5em" height="0.5em" layoutType="Image" bindingId="dateTimeIcon" />
+                        <Col width="1em" layoutType="itemSecondaryCockpit" bindingId="spacer" />
+                        <Col flex="1" layoutType="itemSecondaryCockpit" bindingId="dateFromTimeFrom" />
+                      </Row>
+                      <Row layoutType="itemSecondaryCockpit" bindingId="responsibleName" />
+                    </Col>
+                  </Default>
+                </Tablet>
+                <Phone>
+                  <Default>
+                    <Col width="2em" height="1.4em" layoutType="Image" bindingId="typeWithStatusImage" />
+                    <Col flex="1">
+                      <Row layoutType="itemIdentifierCockpit" bindingId="subject" />
+                      <Row>
+                        <Col width="0.5em" height="0.5em" layoutType="Image" bindingId="dateTimeIcon" />
+                        <Col width="1em" layoutType="itemSecondaryCockpit" bindingId="spacer" />
+                        <Col flex="1" layoutType="itemSecondaryCockpit" bindingId="dateFromTimeFrom" />
+                      </Row>
+                      <Row layoutType="itemSecondaryCockpit" bindingId="responsibleName" />
+                    </Col>
+                  </Default>
+                </Phone>
+              </ItemListLayout>
+              <ContextMenu>
+                <Bindings>
+                  <Binding target="DataSource" binding="ProcessContext::CardFollowUpVisits_ContextMenuList.Items[]" bindingMode="ONE_WAY" />
+                </Bindings>
+                <Items name="ContextMenuItems">
+                  <Bindings>
+                    <Binding target="Icon" type="Image" binding=".actionImg" />
+                    <Binding target="Text" type="Label" binding=".actionId" />
+                    <Binding type="Visible" target="Visible" binding=".actionVisible" />
+                    <Binding type="Editable" target="Editable" binding=".actionEnabled" />
+                  </Bindings>
+                </Items>
+              </ContextMenu>
+              <Bindings>
+                <Resource target="spacer" type="Label" defaultLabel=" " />
+                <Resource target="dateTimeIcon" type="Image" id="ClockGrey16" defaultImage="ClockGrey16" bindingMode="ONE_WAY" />
+                <Binding target="typeWithStatusImage" type="Image" binding=".clbTypeStatusColored" bindingMode="ONE_WAY" />
+                <Binding target="subject" type="Text" binding=".subject" bindingMode="ONE_WAY" />
+                <Binding target="dateFromTimeFrom" type="Text" binding=".dateFromTimeFrom" bindingMode="ONE_WAY" />
+                <Binding target="responsibleName" type="Text" binding=".responsibleName" bindingMode="ONE_WAY" />
+              </Bindings>
+            </Items>
+            <Events>
+              <ContextOpeningEvent event="CardFollowUpVisits_contextMenuOpening">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                  <Param name="clbStatus" value=".clbStatus" />
+                  <Param name="deleteAllowed" value=".deleteAllowed" />
+                  <Param name="isStartVisitRqrToCheckIn" value=".isStartVisitRqrToCheckIn" />
+                  <Param name="dateFrom" value=".dateFrom" />
+                  <Param name="bpaMainPKey" value=".bpaMainPKey" />
+                  <Param name="responsiblePKey" value=".responsiblePKey" />
+                </Params>
+              </ContextOpeningEvent>
+              <ContextSelectedEvent event="CardFollowUpVisits_contextMenuItemSelected">
+                <Params>
+                  <Param name="pKey" value=".pKey" />
+                  <Param name="dateFrom" value=".dateFrom" />
+                  <Param name="timeFrom" value=".timeFrom" />
+                  <Param name="dateThru" value=".dateThru" />
+                  <Param name="timeThru" value=".timeThru" />
+                  <Param name="customerOnDevice" value=".customerOnDevice" />
+                </Params>
+              </ContextSelectedEvent>
+            </Events>
+          </CockpitList>
+        </CardContainer>
+        <!-- CardQuickAccess removed — replaced by NavigationMenuSection QuickLinksSection (W-22159737 pattern) -->
+        <!-- Card: Account Receivables -->
+        <CardContainer name="CardAccountReceivables" height="dynamic">
+          <Bindings>
+            <Binding type="Visible" target="Visible" call="ProcessContext::CardController.isCardVisible">
+              <Parameters>
+                <Input name="cardName" type="Literal" value="CardAccountReceivables" />
+              </Parameters>
+            </Binding>
+            <Resource target="Title" type="Label" id="AccountReceivablesCardTitle" defaultLabel="Account Receivables" />
+            <Binding target="Information" type="Text" binding="ProcessContext::AccountReceivablesInfo.info" bindingMode="ONE_WAY" />
+            <Binding target="IsReadyToLoad" type="Text" binding="ProcessContext::CardAccountReceivables_DataLoaded" bindingMode="ONE_WAY" />
+            <Binding target="DisplayedSubcomponentName" type="Text" binding="ProcessContext::CardAccountRecievables_DisplayedSubcomponentName" bindingMode="ONE_WAY" />
+          </Bindings>
+          <VisibilityRoles allRoles="true" />
+          <Events>
+            <LoadContainerData event="CardAccountReceivables_loadData" />
+          </Events>
+          <NoDataMessage name="CardNoDataMessageUiPlugin">
+            <Bindings>
+              <Resource target="maintext" type="Label" id="CardAccountReceivables_NoDataMessageMainText" defaultLabel="Good job, all paid" />
+              <Resource id="NoDataAccountReceivableLumina" target="infoIcon" type="Image" />
+            </Bindings>
+          </NoDataMessage>
+          <CockpitList name="AccountReceivables" hasBorder="false" dataSource="ProcessContext::CardAccountReceivables_List.Items[]">
+            <Items name="Items" itemPattern="CardAccountRecievablesItems">
+              <ItemListLayout>
+                <Default>
+                  <Col width="9em">
+                    <Row layoutType="itemIdentifier itemLeft" bindingId="ExternalIdInvoiceInfo" />
+                    <Row>
+                      <Col flex="1" layoutType="itemSecondaryCockpit itemLeft" bindingId="ReceiptDateLabel" />
+                      <Col flex="1" layoutType="itemSecondaryCockpit itemLeft" bindingId="ReceiptDateText" />
+                    </Row>
+                    <Row>
+                      <Col flex="1" layoutType="itemSecondaryCockpit itemLeft" bindingId="DueDateLabel" />
+                      <Col flex="1" layoutType="itemSecondaryCockpit itemLeft" bindingId="DueDateText" />
+                    </Row>
+                  </Col>
+                  <Col width="4em">
+                    <Row layoutType="itemSecondaryCockpit itemRight" bindingId="AmountLabel" />
+                    <Row layoutType="itemIdentifier itemRight" bindingId="Amount" />
+                    <Row layoutType="itemSecondaryCockpit itemRight" bindingId="AmountOpenLabel" />
+                    <Row layoutType="itemIdentifier itemRight" bindingId="AmountOpen" />
+                  </Col>
+                  <Col width="1.5em" height="1.5em" layoutType="Image" bindingId="AccountReceivableIcon" />
+                </Default>
+              </ItemListLayout>
+              <Bindings>
+                <Binding target="Amount" type="Decimal" binding=".amount" formatV2="10.2" bindingMode="ONE_WAY" />
+                <Binding target="AmountOpen" type="Decimal" binding=".amountOpen" formatV2="10.2" bindingMode="ONE_WAY" />
+                <Binding target="AccountReceivableIcon" type="Image" binding=".accountReceivableIcon" bindingMode="ONE_WAY" />
+                <Binding target="ExternalIdInvoiceInfo" type="Text" binding=".externalIdInvoiceInfo" bindingMode="ONE_WAY" />
+                <Binding target="DueDateText" type="Text" binding=".dueDateText" bindingMode="ONE_WAY" />
+                <Binding target="ReceiptDateText" type="Text" binding=".receiptDateText" bindingMode="ONE_WAY" />
+                <Resource target="AmountLabel" type="Label" defaultLabel="Amount" id="AmountLabelId" />
+                <Resource target="AmountOpenLabel" type="Label" defaultLabel="Open" id="AmountOpenLabelId" />
+                <Resource target="DueDateLabel" type="Label" defaultLabel="Due Date" id="DueDateLabelId" />
+                <Resource target="ReceiptDateLabel" type="Label" defaultLabel="Receipt Date" id="ReceiptDateLabelId" />
+              </Bindings>
+            </Items>
+          </CockpitList>
+          <LinkBar>
+            <ImageButton name="AllAccountRecivablesLink">
+              <Bindings>
+                <Resource target="Text" type="Label" id="ShowAccountReceivablesLink" defaultLabel="All Account Receivables" bindingMode="ONE_WAY" />
+                <Resource target="Image" type="Image" id="Account_Receivables" defaultImage="Account_Receivables" />
+                <Binding type="Editable" target="Editable" binding="ProcessContext::AccountReceivablesInfo.editable" />
+              </Bindings>
+              <Events>
+                <ButtonPressedEvent event="CardAccountReceivables_showDetails" />
+              </Events>
+            </ImageButton>
+          </LinkBar>
+        </CardContainer>
+      </Area>
+    </Section>
+  </Page>
+</UIDescription>

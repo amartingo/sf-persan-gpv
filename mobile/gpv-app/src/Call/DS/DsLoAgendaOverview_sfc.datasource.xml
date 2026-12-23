@@ -1,0 +1,730 @@
+<Datasource name="DsLoAgendaOverview" backendSystem="sfc" objectClass="LoAgendaOverview" businessObjectClass="LoAgendaOverview" readOnly="true" external="true" editableEntity="Visit" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Visit" column="Id" />
+    <Attribute name="dateFrom" table="Visit" column="PlannedVisitStartTime" />
+    <Attribute name="timeFrom" table="Visit" column="PlannedVisitStartTime" />
+    <Attribute name="dateThru" table="Visit" column="PlannedVisitEndTime" />
+    <Attribute name="timeThru" table="Visit" column="PlannedVisitEndTime" />
+    <!-- MIGRATION: Visit.IsAllDayEvent → Visit.IsAllDayEvent -->
+    <Attribute name="allDay" table="Visit" column="IsAllDayEvent" />
+    <Attribute name="name" table="Account" column="Name" />
+    <Attribute name="bpaMainPKey" table="Account" column="Id" />
+    <!-- MIGRATION: Visit.VisitorId → Visit.VisitorId -->
+    <Attribute name="responsiblePKey" table="Visit" column="VisitorId" />
+    <!-- MIGRATION: VisitSpec.VisitCategory → VisitSpec.VisitCategory -->
+    <Attribute name="clbMetaType" table="VisitSpec" column="VisitCategory" />
+    <!-- MIGRATION: Visit.Description → Visit.Description -->
+    <Attribute name="subject" table="Visit" column="Description" />
+    <Attribute name="clbStatus" table="Visit" column="Status" />
+    <Attribute name="clbTypeStatus" table="Visit" column="Status" />
+    <Attribute name="clbTypeStatusColored" table="Event" column="Type" />
+    <Attribute name="latitude" table="Account" column="ShippingLatitude" />
+    <Attribute name="longitude" table="Account" column="ShippingLongitude" />
+    <Attribute name="address" table="Account" column="ShippingCity" />
+    <!-- MIGRATION: Visit_Template__c.Delete_Allowed__c deprecated → DerivedAttribute '0' -->
+    <!-- MIGRATION: Visit_Template__c.Is_Start_Visit_Rqr_To_Check_In__c deprecated → DerivedAttribute '0' -->
+    <!-- MIGRATION: VisitSpec.MobileDisplayColorType → VisitSpec.MobileDisplayColorType -->
+    <Attribute name="color" table="VisitSpec" column="MobileDisplayColorType" />
+    <!-- MIGRATION: VisitSpec.IsAccountRequired → VisitSpec.IsAccountRequired -->
+    <Attribute name="companyRequired" table="VisitSpec" column="IsAccountRequired" />
+    <!-- MIGRATION: VisitSpec.Id → VisitSpec.Id -->
+    <Attribute name="clbMetaPKey" table="VisitSpec" column="Id" />
+    <!-- MIGRATION: Visit.CreationMethod → Visit.CreationMethod -->
+    <Attribute name="creationMode" table="Visit" column="CreationMethod" />
+    <Attribute name="initiatorPKey" table="Visit" column="CreatedById" />
+    <DerivedAttribute name="deleteAllowed" value="'1'" />
+    <DerivedAttribute name="isStartVisitRqrToCheckIn" value="'1'" />
+    <DerivedAttribute name="responsibleName" value="User.Name" />
+    <DerivedAttribute name="customerOnDevice" value="'1'" />
+    <DerivedAttribute name="tourContextId" value="''" />
+    <DerivedAttribute name="toolTipText" value="''" />
+    <DerivedAttribute name="mapPinId" value="''" />
+    <DerivedAttribute name="mapPinImage" value="''" />
+    <DerivedAttribute name="hasOrder" value="'0'" />
+    <DerivedAttribute name="clbStatusCount" value="0" />
+    <DerivedAttribute name="mainAddress" value="''" />
+    <!-- MIGRATION: SF_File.Usage__c → SF_File.Purpose; value supplied by the correlated blob subquery in <Load>, ' ' is the fallback -->
+    <DerivedAttribute name="mediaPath" value="' '" />
+    <DerivedAttribute name="fileType" value="' '" />
+  </Attributes>
+  <!-- MIGRATION: Added VisitSpec entity (formerly Visit_Template__c) -->
+  <Entities>
+    <Entity name="Visit" alias="" idAttribute="Id" />
+    <Entity name="VisitSpec" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      
+      var clbMainPKey;
+      var clbStatus;
+      var dateFromStart;
+      var dateFromEnd;
+      var responsibleUserPKey;
+      var tmgMainPKey = "";
+      var cardMode;
+      var currentLongitude = 0; 
+      var currentLatitude = 0;
+      var followUpCardMode;
+      var callCustomer;
+
+      if(Utils.isDefined(jsonQuery.pKey)){
+		clbMainPKey = Utils.convertForDBParam(jsonQuery.pKey, "DomPKey");
+	  }
+      if(Utils.isDefined(jsonQuery.responsibleUserPKey)){
+		responsibleUserPKey = Utils.convertForDBParam(jsonQuery.responsibleUserPKey, "DomPKey");
+	  }      
+	  if(Utils.isDefined(jsonQuery.cardMode)){
+		cardMode = jsonQuery.cardMode;
+	  }
+      if(Utils.isDefined(jsonQuery.followUpCardMode)){
+        followUpCardMode = jsonQuery.followUpCardMode;
+      }
+      if(Utils.isDefined(jsonQuery.callCustomer)){
+        callCustomer = jsonQuery.callCustomer;
+      }
+      if(Utils.isDefined(jsonQuery.dateFromStart)){
+		if (jsonQuery.dateFromStart === "setDateForStartup") {
+          dateFromStart = Utils.convertForDBParam(Utils.createAnsiDateTimeToday() ,'DomDate');
+		} else if(Utils.isDefined(followUpCardMode)) {
+          dateFromStart = Utils.convertForDBParam(jsonQuery.dateFromStart, "DomDateTime");
+        } else {
+          dateFromStart = Utils.convertForDBParam(Utils.convertFullDate2Ansi(Utils.convertAnsiDate2Date(Utils.convertDate2Ansi(jsonQuery.dateFromStart))),'DomDate');
+        }
+      }
+	  if(Utils.isDefined(jsonQuery.dateFromEnd)){
+		dateFromEnd = Utils.convertForDBParam(Utils.convertFullDate2Ansi(Utils.convertAnsiDate2Date(Utils.convertDate2Ansi(jsonQuery.dateFromEnd))),'DomDate');
+	  }
+      if(Utils.isDefined(jsonQuery.ClbStatus)){
+		clbStatus = jsonQuery.ClbStatus;
+	  }
+	  if(Utils.isDefined(clbStatus)){
+	    //check if clbStatus hold several values and prepare for db
+	    var clbStatusArr = clbStatus.split(",");
+	    var clbStatusArrConvertedForDB = [];
+	    clbStatusArr.forEach(function(x){clbStatusArrConvertedForDB.push(Utils.convertForDB(x, "DomVisitStatus"))})
+	    clbStatus = clbStatusArrConvertedForDB.join(",");
+		clbStatus = Utils.getListParams(clbStatus);
+	  }
+
+	  //get Tour from Context
+	  //if (Utils.isDefined(ApplicationContext.get('currentTourPKey'))){
+	  //   tmgMainPKey = ApplicationContext.get('currentTourPKey');
+    //  }
+      var usrMainPKey = responsibleUserPKey;
+      if (Utils.isEmptyString(usrMainPKey)) {
+          usrMainPKey = ApplicationContext.get('user').getPKey();
+      }
+
+      if (ApplicationContext.get('user').hasRole('TourUser') && Utils.isEmptyString(tmgMainPKey)){
+	     tmgMainPKey = 'NoTourSelected';
+      }   
+     
+      if(Utils.isDefined(jsonQuery.currentLatitude)) {
+         currentLatitude = Utils.convertForDBParam(jsonQuery.currentLatitude, "DomDecimal");
+      }
+      if(Utils.isDefined(jsonQuery.currentLongitude)) {         
+         currentLongitude = Utils.convertForDBParam(jsonQuery.currentLongitude, "DomDecimal");
+      }
+
+      var sqlParams1 = {tmgMainPKey, usrMainPKey, clbMainPKey, callCustomer, currentLatitude, currentLongitude};
+	  var sqlParams2 = {tmgMainPKey, dateFromStart, dateFromEnd, usrMainPKey, clbMainPKey, currentLatitude, currentLongitude};
+
+      var sqlStmt1 = "";
+      var sqlStmt2 = "";
+      var sqlStmt3 = "";
+
+      //###########################
+      //###  Card - Visit Rate  ###
+      //###########################
+      if (Utils.isDefined(cardMode) && cardMode === "VisitRate") {
+        sqlStmt1 += "SELECT ClbStatus AS clbStatus, Count(PKey) AS clbStatusCount from( ";
+      }
+
+	  /*********************************
+	  ** Read customer related calls  **
+	  **********************************/
+       sqlStmt1 += "SELECT Visit.Id AS pKey ";
+       sqlStmt1 += ",Visit.PlannedVisitStartTime AS sortDateTime ";
+       /*################################################################################################################
+       ###  Conversion for dateFrom/dateThru                                                                         ####
+       ###  e.g.                                                                                                     ####
+       ###  Created call 30.03.  00:00 --> while DB save conversion in UTC  29.03. 22:00                             ####
+       ###  While reading the DateTime field from DB we have to shift to local time again because dateFrom/dateThru  ####
+       ###  are DomDate for which no automatic time shifting to local happens.                                       ####
+       ###  Additionally conversion to unixepoch  because FW needs integer value for conversion to DomDate           ####
+       ###  --> shift to local:  30.03.  00:00                                                                       ####
+       ###  --> after that FW converts to DomDate and removes the time                                               ####
+       ###  --> 30.03                                                                                                ####
+       #################################################################################################################*/
+       sqlStmt1 += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitStartTime')# AS dateFrom ";
+       sqlStmt1 += ",Visit.PlannedVisitStartTime AS timeFrom ";
+       sqlStmt1 += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitEndTime')# AS dateThru ";
+       sqlStmt1 += ",Visit.PlannedVisitEndTime AS timeThru ";
+       sqlStmt1 += ",Visit.IsAllDayEvent AS allDay "; 
+       sqlStmt1 += ",CASE ";
+       sqlStmt1 += "WHEN Account.Id IS NULL ";
+       sqlStmt1 += "THEN Visit.Description ";
+       sqlStmt1 += "ELSE Account.Name ";
+       sqlStmt1 += "END AS name ";
+       sqlStmt1 += ",CASE ";
+       sqlStmt1 += "WHEN Account.Id IS NULL ";
+       sqlStmt1 += "THEN ' ' ";
+       sqlStmt1 += "ELSE Account.Id ";
+       sqlStmt1 += "END AS bpaMainPKey ";
+       sqlStmt1 += ",Visit.VisitorId AS responsiblePKey ";
+       sqlStmt1 += ",User.Name AS responsibleName ";
+       sqlStmt1 += ",CASE ";
+       sqlStmt1 += "WHEN Account.Id IS NULL ";
+       sqlStmt1 += "AND Visit.AccountId <> ' ' ";
+       sqlStmt1 += "THEN '0' ";
+       sqlStmt1 += "ELSE '1' ";
+       sqlStmt1 += "END AS customerOnDevice ";
+       sqlStmt1 += ",CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END AS clbMetaType ";
+       sqlStmt1 += ",'1' AS deleteAllowed ";
+       sqlStmt1 += ",'1' AS isStartVisitRqrToCheckIn ";
+       sqlStmt1 += ",VisitSpec.MobileDisplayColorType AS color ";
+       sqlStmt1 += ",Visit.Description AS subject ";
+       sqlStmt1 += ",Visit.Status AS clbStatus ";
+       sqlStmt1 += ",'ClbTypeStatus_' || CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END || '_' || Visit.Status AS clbTypeStatus ";
+       sqlStmt1 += ",'ClbTypeStatus_' || CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END || '_' || Visit.Status || CASE WHEN TRIM(VisitSpec.MobileDisplayColorType) = '' OR VisitSpec.MobileDisplayColorType IS NULL THEN '' ELSE '_' || VisitSpec.MobileDisplayColorType END AS clbTypeStatusColored ";
+       sqlStmt1 += ",trim(Account.ShippingStreet) || ', ' || Account.ShippingCity AS address ";
+       sqlStmt1 += ",Account.ShippingStreet || ', ' || Account.ShippingPostalCode || ' ' || Account.ShippingCity || ', ' || Account.ShippingState as mainAddress ";
+       sqlStmt1 += ",Account.ShippingLatitude AS latitude ";
+       sqlStmt1 += ",Account.ShippingLongitude AS longitude ";
+       sqlStmt1 += ",VisitSpec.IsAccountRequired AS companyRequired "; 
+       sqlStmt1 += ",VisitSpec.Id AS clbMetaPKey "; 
+	   sqlStmt1 += ",Visit.CreationMethod AS creationMode "; 
+	   sqlStmt1 += ",Visit.CreatedById AS initiatorPKey ";
+	   // Store logo (SF_File Purpose='Icon' on the Account) for the Lumina Home visit list only.
+	   // The correlated blob subquery is expensive, so only emit it for the plain Home agenda
+	   // (no cardMode, not followUpCardMode); other callers (VisitRate/UnsuccessfulVisits/follow-up/map)
+	   // don't render the icon and get a cheap ' ' literal, keeping the UNION column count stable.
+	   // MIGRATION: SF_File.Usage__c → SF_File.Purpose (core standard field)
+	   if (!Utils.isDefined(cardMode) && !Utils.isDefined(followUpCardMode)) {
+	      sqlStmt1 += ",CASE WHEN Account.Id IS NULL THEN ' ' ELSE COALESCE(( SELECT SF_File.VersionData FROM SF_FileLink JOIN SF_File ON SF_FileLink.FileId = SF_File.Id WHERE SF_FileLink.ParentId = Account.Id AND SF_FileLink.IsDeleted <> '1' AND SF_File.Purpose = 'Icon' AND SF_File.IsDeleted <> '1' ORDER BY SF_File.CreatedDate DESC, SF_File.Id DESC LIMIT 1 ), ' ') END AS mediaPath ";
+	      sqlStmt1 += ",CASE WHEN Account.Id IS NULL THEN ' ' ELSE COALESCE(( SELECT replace( SF_File.PathOnClient, rtrim(SF_File.PathOnClient,replace(SF_File.PathOnClient, '.', '')),'') FROM SF_FileLink JOIN SF_File ON SF_FileLink.FileId = SF_File.Id WHERE SF_FileLink.ParentId = Account.Id AND SF_FileLink.IsDeleted <> '1' AND SF_File.Purpose = 'Icon' AND SF_File.IsDeleted <> '1' ORDER BY SF_File.CreatedDate DESC, SF_File.Id DESC LIMIT 1 ), ' ') END AS fileType ";
+	   } else {
+	      sqlStmt1 += ",' ' AS mediaPath ";
+	      sqlStmt1 += ",' ' AS fileType ";
+	   }
+
+	   if (!Utils.isEmptyString(tmgMainPKey)){
+          // MIGRATION: Added usage type filter
+          sqlStmt1 += ",( SELECT T.Name FROM Tour T WHERE T.Id = #tmgMainPKey# AND T.UsageType = 'Retail' ) AS tourContextId ";
+       } else {
+	      sqlStmt1 += ",'' AS tourContextId ";
+       }
+
+       if (Utils.isDefined(cardMode)) {
+         // M2C_TODO_ORDER: Order not yet migrated to core 
+         // if(cardMode === 'UnsuccessfulVisits')sqlStmt1 += ", CASE WHEN \"Order\".Id IS NULL THEN '0' ELSE '1' END AS hasOrder ";
+         if(cardMode === 'UnsuccessfulVisits')sqlStmt1 += ",  ' ' AS hasOrder ";
+       }else{
+         sqlStmt1 += ",  ' ' AS hasOrder ";
+       }
+
+       sqlStmt1 += "FROM Visit, User ";
+       sqlStmt1 += "JOIN VisitSpec ON Visit.VisitSpecId = VisitSpec.Id ";
+       sqlStmt1 += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+       sqlStmt1 += "LEFT OUTER JOIN Account ON (Visit.AccountId = Account.Id) ";
+
+	   if (Utils.isDefined(cardMode)) {
+	     if(cardMode === 'UnsuccessfulVisits'){
+           // M2C_TODO_ORDER: Order not yet migrated to core
+           // sqlStmt1 += "LEFT OUTER JOIN \"Order\" ON(Visit.Id = \"Order\".VisitId AND \"Order\".Status = 'Released') ";
+         }
+	   }
+
+       sqlStmt1 += "WHERE Visit.Status <> 'Unscheduled' ";
+       sqlStmt1 += "AND Visit.VisitorId = User.Id ";
+	   sqlStmt1 += "AND Visit.IsDeleted = '0' ";
+	   // MIGRATION: Added usage type filter
+	   sqlStmt1 += "AND VisitSpec.UsageType = 'Retail' ";
+
+      if(!Utils.isDefined(followUpCardMode)) {
+        sqlStmt1 += "AND Visit.VisitorId = #usrMainPKey# ";
+      }
+
+      if (Utils.isDefined(clbMainPKey)) {
+          sqlStmt1 += "AND Visit.Id = #clbMainPKey# ";
+      }
+
+      if(Utils.isDefined(callCustomer)) {
+        //load current call customer visits for follow up visits card
+        sqlStmt1 += "AND Visit.AccountId = #callCustomer# ";
+      }
+
+      if (Utils.isDefined(clbStatus)) {
+          sqlStmt1 += "AND Visit.Status IN( ";
+ 		  //clbStatus
+		  sqlStmt2 += ") ";
+      }
+
+	  if (Utils.isDefined(cardMode)) {
+	    //if card mode is set what means Unsuccessfil Visits or Visit rate customer has to be filled
+	    sqlStmt2 += "AND Visit.AccountId <> ' ' ";
+
+	    //for unsuccessful visit report only consider calls for which it is possible to create orders
+	    if(cardMode === 'UnsuccessfulVisits'){
+	      if (!Utils.isEmptyString(tmgMainPKey))sqlStmt2 += "AND VisitSpec.MobilityUserGuidanceType = 'Delivery' ";
+	      else sqlStmt2 += "AND VisitSpec.MobilityUserGuidanceType = 'Sales' ";
+	    }
+	  }
+
+      if (!Utils.isEmptyString(tmgMainPKey)) {
+    	sqlStmt2 += "AND Visit.TourId = #tmgMainPKey# ";
+      }
+
+      if (Utils.isDefined(dateFromStart) && Utils.isEmptyString(tmgMainPKey)) {
+        if(Utils.isDefined(followUpCardMode)){
+          //Note: Here we need no compareAsDate Macro because in followUpCardMode the date is already converted to DB format (UTC milliseconds) and DB value is stored in UTC milliseconds too
+          sqlStmt2 += "AND Visit.PlannedVisitStartTime > #dateFromStart# ";
+        } else {
+          sqlStmt2 += "AND (( #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','>=' ,#dateFromStart#, 'Date')# ";
+          sqlStmt2 += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=' ,#dateFromEnd#, 'Date')#) ";
+          sqlStmt2 += "OR (";
+          sqlStmt2 += "#compareAsDate(#dateFromStart#, 'Date','>=' ,'Visit.PlannedVisitStartTime', 'DateTime')# ";
+          sqlStmt2 += "AND #compareAsDate(#dateFromStart#, 'Date','<=' ,'Visit.PlannedVisitEndTime', 'DateTime')#)) "; 
+        }
+      } 
+
+      if(Utils.isDefined(followUpCardMode)){
+        //sort follow up visits by call start time ascending order
+        sqlStmt2 += " ORDER BY Visit.PlannedVisitStartTime ASC ";
+	  }
+
+    //below queries are not needed for follow up visits card since these are related to substitution and non-customer calls
+    if(!Utils.isDefined(followUpCardMode)){
+  
+      sqlStmt2 += "UNION ";
+  
+      /**********************************************************
+      ** Read customer related calls in case of a substitution **
+      ***********************************************************/
+      sqlStmt2 += "SELECT Visit.Id AS pKey ";
+      sqlStmt2 += ",Visit.PlannedVisitStartTime AS sortDateTime ";
+      /*################################################################################################################
+      ###  Conversion for dateFrom/dateThru                                                                         ####
+      ###  e.g.                                                                                                     ####
+      ###  Created call 30.03.  00:00 --> while DB save conversion in UTC  29.03. 22:00                             ####
+      ###  While reading the DateTime field from DB we have to shift to local time again because dateFrom/dateThru  ####
+      ###  are DomDate for which no automatic time shifting to local happens.                                       ####
+      ###  Additionally conversion to unixepoch  because FW needs integer value for conversion to DomDate           ####
+      ###  --> shift to local:  30.03.  00:00                                                                       ####
+      ###  --> after that FW converts to DomDate and removes the time                                               ####
+      ###  --> 30.03                                                                                                ####
+      #################################################################################################################*/
+      sqlStmt2 += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitStartTime')# AS dateFrom ";
+      sqlStmt2 += ",Visit.PlannedVisitStartTime AS timeFrom ";
+      sqlStmt2 += ",#dateAsUnixepochLocaltime('Visit.PlannedVisitEndTime')# AS dateThru ";
+      sqlStmt2 += ",Visit.PlannedVisitEndTime AS timeThru ";
+      sqlStmt2 += ",Visit.IsAllDayEvent AS allDay ";
+      sqlStmt2 += ",CASE ";
+      sqlStmt2 += "WHEN Account.Id IS NULL ";
+      sqlStmt2 += "THEN Visit.Description ";
+      sqlStmt2 += "ELSE Account.Name ";
+      sqlStmt2 += "END AS name ";
+      sqlStmt2 += ",CASE ";
+      sqlStmt2 += "WHEN Account.Id IS NULL ";
+      sqlStmt2 += "THEN ' ' ";
+      sqlStmt2 += "ELSE Account.Id ";
+      sqlStmt2 += "END AS bpaMainPKey ";
+      sqlStmt2 += ",Visit.VisitorId AS responsiblePKey "; 
+      sqlStmt2 += ",'' AS responsibleName ";
+      sqlStmt2 += ",CASE ";
+      sqlStmt2 += "WHEN Account.Id IS NULL ";
+      sqlStmt2 += "AND Visit.AccountId <> ' ' ";
+      sqlStmt2 += "THEN '0' ";
+      sqlStmt2 += "ELSE '1' ";
+      sqlStmt2 += "END AS customerOnDevice ";
+      sqlStmt2 += ",CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END AS clbMetaType ";
+      sqlStmt2 += ",'1' AS deleteAllowed ";
+      sqlStmt2 += ",'1' AS isStartVisitRqrToCheckIn ";
+      sqlStmt2 += ",VisitSpec.MobileDisplayColorType AS color ";
+      sqlStmt2 += ",Visit.Description AS subject ";
+      sqlStmt2 += ",Visit.Status AS clbStatus ";
+      sqlStmt2 += ",'ClbTypeStatus_' || CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END || '_' || Visit.Status AS clbTypeStatus ";
+      sqlStmt2 += ",'ClbTypeStatus_' || CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END || '_' || Visit.Status || CASE WHEN TRIM(VisitSpec.MobileDisplayColorType) = '' OR VisitSpec.MobileDisplayColorType IS NULL THEN '' ELSE '_' || VisitSpec.MobileDisplayColorType END AS clbTypeStatusColored ";
+      sqlStmt2 += ",trim(Account.ShippingStreet) || ', ' || Account.ShippingCity AS address ";
+      sqlStmt2 += ",Account.ShippingStreet || ', ' || Account.ShippingPostalCode || ' ' || Account.ShippingCity || ', ' || Account.ShippingState as mainAddress ";
+      sqlStmt2 += ",Account.ShippingLatitude AS latitude ";
+      sqlStmt2 += ",Account.ShippingLongitude AS longitude ";
+      sqlStmt2 += ",VisitSpec.IsAccountRequired AS companyRequired ";
+      sqlStmt2 += ",VisitSpec.Id AS clbMetaPKey "; 
+  	sqlStmt2 += ",Visit.CreationMethod AS creationMode "; 
+  	sqlStmt2 += ",Visit.CreatedById AS initiatorPKey ";
+  	// Store logo — mirror sqlStmt1: real blob subquery only on the plain Home agenda path.
+  	// MIGRATION: SF_File.Usage__c → SF_File.Purpose (core standard field)
+  	if (!Utils.isDefined(cardMode) && !Utils.isDefined(followUpCardMode)) {
+  	  sqlStmt2 += ",CASE WHEN Account.Id IS NULL THEN ' ' ELSE COALESCE(( SELECT SF_File.VersionData FROM SF_FileLink JOIN SF_File ON SF_FileLink.FileId = SF_File.Id WHERE SF_FileLink.ParentId = Account.Id AND SF_FileLink.IsDeleted <> '1' AND SF_File.Purpose = 'Icon' AND SF_File.IsDeleted <> '1' ORDER BY SF_File.CreatedDate DESC, SF_File.Id DESC LIMIT 1 ), ' ') END AS mediaPath ";
+  	  sqlStmt2 += ",CASE WHEN Account.Id IS NULL THEN ' ' ELSE COALESCE(( SELECT replace( SF_File.PathOnClient, rtrim(SF_File.PathOnClient,replace(SF_File.PathOnClient, '.', '')),'') FROM SF_FileLink JOIN SF_File ON SF_FileLink.FileId = SF_File.Id WHERE SF_FileLink.ParentId = Account.Id AND SF_FileLink.IsDeleted <> '1' AND SF_File.Purpose = 'Icon' AND SF_File.IsDeleted <> '1' ORDER BY SF_File.CreatedDate DESC, SF_File.Id DESC LIMIT 1 ), ' ') END AS fileType ";
+  	} else {
+  	  sqlStmt2 += ",' ' AS mediaPath ";
+  	  sqlStmt2 += ",' ' AS fileType ";
+  	}
+
+      if (!Utils.isEmptyString(tmgMainPKey))
+      {
+          // MIGRATION: Added usage type filter
+          sqlStmt2 += ",( SELECT T.Name FROM Tour T WHERE T.Id = #tmgMainPKey# AND T.UsageType = 'Retail' ) AS tourContextId ";
+      }
+      else
+      {
+          sqlStmt2 += ",'' AS tourContextId ";
+      }
+  
+      if (Utils.isDefined(cardMode))
+      {
+          // M2C_TODO_ORDER: Order not yet migrated to core
+          // if (cardMode === 'UnsuccessfulVisits') sqlStmt2 += ", CASE WHEN \"Order\".Id IS NULL THEN '0' ELSE '1' END AS hasOrder ";
+          if (cardMode === 'UnsuccessfulVisits') sqlStmt2 += ",  ' ' AS hasOrder ";
+      }
+      else
+      {
+          sqlStmt2 += ",  ' ' AS hasOrder ";
+      }
+  
+      sqlStmt2 += "FROM Visit ";
+      sqlStmt2 += "JOIN VisitSpec ON Visit.VisitSpecId = VisitSpec.Id ";
+      sqlStmt2 += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      sqlStmt2 += "LEFT OUTER JOIN Account ON (Visit.AccountId = Account.Id) ";
+      // MIGRATION: Substitution__c replaced with AccountTeamMemberPeriod (self-referential SubstitutionId)
+      // Parent record = substituted user, Child record (with SubstitutionId) = substituting user
+      sqlStmt2 += "INNER JOIN AccountTeamMemberPeriod SubParent ";
+      sqlStmt2 += "ON SubParent.AccountId = Visit.AccountId ";
+      sqlStmt2 += "AND SubParent.UserId = Visit.VisitorId ";
+      sqlStmt2 += "AND SubParent.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      sqlStmt2 += "INNER JOIN AccountTeamMemberPeriod SubChild ";
+      sqlStmt2 += "ON SubChild.SubstitutionId = SubParent.Id ";
+      sqlStmt2 += "AND SubChild.UserId = #usrMainPKey# ";
+  
+      if (Utils.isDefined(cardMode))
+      {
+          // M2C_TODO_ORDER: Order not yet migrated to core
+          // if (cardMode === 'UnsuccessfulVisits') sqlStmt2 += "LEFT OUTER JOIN \"Order\" ON(Visit.Id = \"Order\".VisitId AND \"Order\".Status = 'Released') ";
+      }
+  
+      sqlStmt2 += "WHERE Visit.Status <> 'Unscheduled' ";
+      sqlStmt2 += "AND Visit.IsDeleted = '0' ";
+      // MIGRATION: Added usage type filter
+      sqlStmt2 += "AND VisitSpec.UsageType = 'Retail' ";
+      sqlStmt2 += "AND SubParent.UsageType = 'Trade' ";
+      sqlStmt2 += "AND SubChild.UsageType = 'Trade' ";
+
+      if (Utils.isDefined(clbMainPKey))
+      {
+          sqlStmt2 += "AND Visit.Id = #clbMainPKey# ";
+      }
+  
+      if (Utils.isDefined(clbStatus))
+      {
+          sqlStmt2 += "AND Visit.Status IN( ";
+   		//clbStatus
+          sqlStmt3 += ") ";
+      }
+  
+      if (Utils.isDefined(cardMode))
+      {
+          //if card mode is set what means Unsuccessfil Visits or Visit rate customer has to be filled
+          sqlStmt3 += "AND Visit.AccountId <> ' ' ";
+  
+          //for unsuccessful visit report only consider calls for which it is possible to create orders
+          if (cardMode === 'UnsuccessfulVisits'){
+              if (!Utils.isEmptyString(tmgMainPKey)){
+                  sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Delivery' ";
+              }
+              else{
+                  sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Sales' ";
+              }
+          }
+      }
+  
+      if (!Utils.isEmptyString(tmgMainPKey)){
+          sqlStmt3 += "AND Visit.TourId = #tmgMainPKey# ";
+      }
+  
+      if (Utils.isDefined(dateFromStart)){
+          // MIGRATION: Simplified date filtering - no Lead_Time__c/Follow_Up_Time__c arithmetic
+          sqlStmt3 += "AND SubParent.StartDate <= #dateFromEnd# ";
+          sqlStmt3 += "AND SubParent.EndDate >= #dateFromStart# ";
+          sqlStmt3 += "AND SubChild.StartDate <= #dateFromEnd# ";
+          sqlStmt3 += "AND SubChild.EndDate >= #dateFromStart# ";
+
+          if (Utils.isEmptyString(tmgMainPKey))
+          {
+              sqlStmt3 += "AND (( #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','>=' ,#dateFromStart#, 'Date')# ";
+              sqlStmt3 += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=' ,#dateFromEnd#, 'Date')#) ";
+              sqlStmt3 += "OR (";
+              sqlStmt3 += "#compareAsDate(#dateFromStart#, 'Date','>=' ,'Visit.PlannedVisitStartTime', 'DateTime')# ";
+              sqlStmt3 += "AND #compareAsDate(#dateFromStart#, 'Date','<=' ,'Visit.PlannedVisitEndTime', 'DateTime')#)) ";
+          }
+      }
+  
+  	  sqlStmt3 += "UNION ";
+  	  
+  	  /*************************************
+  	  ** Read non-customer related calls  **
+  	  **************************************/
+  	  sqlStmt3 += "SELECT Event.Id AS pKey ";
+  	  sqlStmt3 += ",Event.StartDateTime AS sortDateTime ";
+        sqlStmt3 += ",#dateAsUnixepochLocaltime('Event.StartDateTime')# AS dateFrom ";
+        sqlStmt3 += ",Event.StartDateTime AS timeFrom ";
+        sqlStmt3 += ",#dateAsUnixepochLocaltime('Event.EndDateTime')# AS dateThru ";
+        sqlStmt3 += ",Event.EndDateTime AS timeThru ";
+  	  sqlStmt3 += ",Event.IsAllDayEvent AS allDay ";
+  	  sqlStmt3 += ",Event.Subject AS name ";
+  	  sqlStmt3 += ",' ' AS bpaMainPKey ";
+  	  sqlStmt3 += ",Event.OwnerId AS responsiblePKey ";
+      sqlStmt3 += ",'' AS responsibleName ";
+  	  sqlStmt3 += ",'1' AS customerOnDevice ";
+        sqlStmt3 += ",CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END AS clbMetaType ";
+        sqlStmt3 += ",'1' AS deleteAllowed ";
+        sqlStmt3 += ",'1' AS isStartVisitRqrToCheckIn ";
+        sqlStmt3 += ",VisitSpec.MobileDisplayColorType AS color ";
+        sqlStmt3 += ",Event.Subject AS subject ";
+        sqlStmt3 += ",'Planned' AS clbStatus ";                           
+        sqlStmt3 += ",'ClbTypeStatus_' || CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END || '_' || 'Planned' AS clbTypeStatus ";
+        sqlStmt3 += ",'ClbTypeStatus_' || CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END || '_' || 'Planned' || CASE WHEN TRIM(VisitSpec.MobileDisplayColorType) = '' OR VisitSpec.MobileDisplayColorType IS NULL THEN '' ELSE '_' || VisitSpec.MobileDisplayColorType END AS clbTypeStatusColored ";
+        sqlStmt3 += ",' ' AS address ";
+        sqlStmt3 += ",' ' AS mainAddress ";
+        sqlStmt3 += ",0 AS latitude ";
+        sqlStmt3 += ",0 AS longitude ";
+        sqlStmt3 += ",VisitSpec.IsAccountRequired AS companyRequired "; 
+        sqlStmt3 += ",VisitSpec.Id AS clbMetaPKey "; 
+  	  sqlStmt3 += ",' ' AS creationMode ";
+  	  sqlStmt3 += ",Event.CreatedById AS initiatorPKey ";
+  	  sqlStmt3 += ",' ' AS mediaPath ";
+  	  sqlStmt3 += ",' ' AS fileType ";
+
+  	  if (!Utils.isEmptyString(tmgMainPKey))
+        {
+          // MIGRATION: Added usage type filter
+          sqlStmt3 += ",( SELECT T.Name FROM Tour T WHERE T.Id = #tmgMainPKey# AND T.UsageType = 'Retail' ) AS tourContextId ";
+        }
+  	  else
+        {
+  	    sqlStmt3 += ",'' AS tourContextId ";
+        }
+  
+  	  if (Utils.isDefined(cardMode))
+        {
+  	    // M2C_TODO_ORDER: Order not yet migrated to core
+  	    // if(cardMode === 'UnsuccessfulVisits')sqlStmt3 += ", CASE WHEN \"Order\".Id IS NULL THEN '0' ELSE '1' END AS hasOrder ";
+  	    if(cardMode === 'UnsuccessfulVisits')sqlStmt3 += ",  ' ' AS hasOrder ";
+  	  }
+  	  else
+        {
+  	    sqlStmt3 += ",  ' ' AS hasOrder ";
+  	  }
+  
+        sqlStmt3 += "FROM Event ";
+        sqlStmt3 += "JOIN VisitSpec ON Event.Type = VisitSpec.Name ";
+        sqlStmt3 += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+  	  sqlStmt3 += "AND Event.OwnerId = #usrMainPKey# ";
+        if (Utils.isDefined(clbMainPKey)) {
+            sqlStmt3 += "AND Event.Id = #clbMainPKey# ";
+        }
+  
+        if (Utils.isDefined(dateFromStart)) {
+            sqlStmt3 += "AND (( #compareAsDate('Event.StartDateTime', 'DateTime','>=' ,#dateFromStart#, 'Date')# ";
+            sqlStmt3 += "AND #compareAsDate('Event.StartDateTime', 'DateTime','<=' ,#dateFromEnd#, 'Date')#)";
+            sqlStmt3 += "OR (";
+            sqlStmt3 += "#compareAsDate(#dateFromStart#, 'Date','>=' ,'Event.StartDateTime', 'DateTime')# ";
+            sqlStmt3 += "AND #compareAsDate(#dateFromStart# , 'Date','<=' ,'Event.EndDateTime', 'DateTime')#))";                     
+        } 
+  
+        sqlStmt3 += " AND Event.AccountId = ' ' AND Event.WhatId = ' ' ";
+  	  sqlStmt3 += " AND Event.IsDeleted = '0' ";
+  
+        if (Utils.isDefined(cardMode)) {
+  	      // M2C_TODO_ORDER: Order not yet migrated to core
+          // if(cardMode === 'UnsuccessfulVisits')sqlStmt3 += "LEFT OUTER JOIN \"Order\" ON(Event.Id = \"Order\".VisitId AND \"Order\".Status = 'Released') ";
+        }
+  
+  	  sqlStmt3 += "WHERE (1=1) ";
+  	  // MIGRATION: Added usage type filter
+  	  sqlStmt3 += "AND VisitSpec.UsageType = 'Retail' ";
+
+  	  if (Utils.isDefined(cardMode)) {
+  	    //if card mode is set what means Unsuccessfil Visits or Visit rate customer has to be filled
+  	    sqlStmt3 += "AND Event.AccountId <> ' ' ";
+  	  
+  	    //for unsuccessful visit report only consider calls for which it is possible to create orders
+  	    if(cardMode === 'UnsuccessfulVisits'){
+  	      if (!Utils.isEmptyString(tmgMainPKey))
+            {
+              sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Delivery' ";
+            }
+  	      else 
+            {
+              sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Sales' ";
+            }
+  	    }
+  	  }
+  
+      sqlStmt3 += "UNION ";
+  
+      /***************************************************************
+      ** Read non-customer related calls in case of a substitution  **
+      ****************************************************************/
+      sqlStmt3 += "SELECT Event.Id AS pKey ";
+      sqlStmt3 += ",Event.StartDateTime AS sortDateTime ";
+      sqlStmt3 += ",#dateAsUnixepochLocaltime('Event.StartDateTime')# AS dateFrom ";
+      sqlStmt3 += ",Event.StartDateTime AS timeFrom ";
+      sqlStmt3 += ",#dateAsUnixepochLocaltime('Event.EndDateTime')# AS dateThru ";
+      sqlStmt3 += ",Event.EndDateTime AS timeThru ";
+      sqlStmt3 += ",Event.IsAllDayEvent AS allDay ";
+      sqlStmt3 += ",Event.Subject AS name ";
+      sqlStmt3 += ",' ' AS bpaMainPKey ";
+      sqlStmt3 += ",Event.OwnerId AS responsiblePKey ";
+      sqlStmt3 += ",'' AS responsibleName ";
+      sqlStmt3 += ",'1' AS customerOnDevice ";
+      sqlStmt3 += ",CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END AS clbMetaType ";
+      sqlStmt3 += ",'1' AS deleteAllowed ";
+      sqlStmt3 += ",'1' AS isStartVisitRqrToCheckIn ";
+      sqlStmt3 += ",VisitSpec.MobileDisplayColorType AS color ";
+      sqlStmt3 += ",Event.Subject AS subject ";
+      sqlStmt3 += ",'Planned' AS clbStatus ";
+      sqlStmt3 += ",'ClbTypeStatus_' || CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END || '_' || 'Planned' AS clbTypeStatus ";
+      sqlStmt3 += ",'ClbTypeStatus_' || CASE WHEN Event.Type = 'Visit' THEN 'Call' ELSE Event.Type END || '_' || 'Planned' || CASE WHEN TRIM(VisitSpec.MobileDisplayColorType) = '' OR VisitSpec.MobileDisplayColorType IS NULL THEN '' ELSE '_' || VisitSpec.MobileDisplayColorType END AS clbTypeStatusColored ";
+      sqlStmt3 += ",' ' AS address ";
+      sqlStmt3 += ",' ' AS mainAddress ";
+      sqlStmt3 += ",0 AS latitude ";
+      sqlStmt3 += ",0 AS longitude ";
+      sqlStmt3 += ",VisitSpec.IsAccountRequired AS companyRequired ";
+      sqlStmt3 += ",VisitSpec.Id AS clbMetaPKey "; 
+  	sqlStmt3 += ",' ' AS creationMode ";
+  	sqlStmt3 += ",Event.CreatedById AS initiatorPKey ";
+  	sqlStmt3 += ",' ' AS mediaPath ";
+  	sqlStmt3 += ",' ' AS fileType ";
+
+      if (!Utils.isEmptyString(tmgMainPKey))
+      {
+        // MIGRATION: Added usage type filter
+        sqlStmt3 += ",( SELECT T.Name FROM Tour T WHERE T.Id = #tmgMainPKey# AND T.UsageType = 'Retail' ) AS tourContextId ";
+      }
+      else
+      {
+        sqlStmt3 += ",'' AS tourContextId ";
+      }
+  
+      if (Utils.isDefined(cardMode))
+      {
+  	    // M2C_TODO_ORDER: Order not yet migrated to core
+        // if (cardMode === 'UnsuccessfulVisits') sqlStmt3 += ", CASE WHEN \"Order\".Id IS NULL THEN '0' ELSE '1' END AS hasOrder ";
+        if (cardMode === 'UnsuccessfulVisits') sqlStmt3 += ",  ' ' AS hasOrder ";
+      }
+      else
+      {
+        sqlStmt3 += ",  ' ' AS hasOrder ";
+      }
+  
+      sqlStmt3 += "FROM Event ";
+      sqlStmt3 += "JOIN VisitSpec ON Event.Type = VisitSpec.Name ";
+      sqlStmt3 += "AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      if (Utils.isDefined(clbMainPKey))
+      {
+        sqlStmt3 += "AND Event.Id = #clbMainPKey# ";
+      }
+  
+      if (Utils.isDefined(dateFromStart))
+      {
+        sqlStmt3 += "AND (( #compareAsDate('Event.StartDateTime', 'DateTime','>=' ,#dateFromStart#, 'Date')# ";
+        sqlStmt3 += "AND #compareAsDate('Event.StartDateTime', 'DateTime','<=' ,#dateFromEnd#, 'Date')#)";
+        sqlStmt3 += "OR (";
+        sqlStmt3 += "#compareAsDate(#dateFromStart#, 'Date','>=' ,'Event.StartDateTime', 'DateTime')# ";
+        sqlStmt3 += "AND #compareAsDate(#dateFromStart#, 'Date','<=' ,'Event.EndDateTime', 'DateTime')#))";
+      }
+  
+      sqlStmt3 += " AND Event.AccountId = ' ' AND Event.WhatId = ' ' ";
+      sqlStmt3 += " AND Event.IsDeleted = '0' ";
+  
+      if (Utils.isDefined(cardMode))
+      {
+        // M2C_TODO_ORDER: Order not yet migrated to core
+        // if (cardMode === 'UnsuccessfulVisits') sqlStmt3 += "LEFT OUTER JOIN \"Order\" ON(Event.Id = \"Order\".VisitId AND \"Order\".Status = 'Released') ";
+      }
+
+      // MIGRATION: Substitution__c replaced with AccountTeamMemberPeriod (self-referential SubstitutionId)
+      // Parent record = substituted user, Child record (with SubstitutionId) = substituting user
+      sqlStmt3 += "INNER JOIN AccountTeamMemberPeriod SubParent ";
+      sqlStmt3 += "ON SubParent.AccountId = Event.AccountId ";
+      sqlStmt3 += "AND SubParent.UserId = Event.OwnerId ";
+      sqlStmt3 += "AND SubParent.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+      sqlStmt3 += "INNER JOIN AccountTeamMemberPeriod SubChild ";
+      sqlStmt3 += "ON SubChild.SubstitutionId = SubParent.Id ";
+      sqlStmt3 += "AND SubChild.UserId = #usrMainPKey# ";
+  
+      sqlStmt3 += "WHERE (1=1) ";
+      // MIGRATION: Added usage type filter
+      sqlStmt3 += "AND VisitSpec.UsageType = 'Retail' ";
+      sqlStmt3 += "AND SubParent.UsageType = 'Trade' ";
+      sqlStmt3 += "AND SubChild.UsageType = 'Trade' ";
+
+      if (Utils.isDefined(cardMode))
+      {
+        //if card mode is set what means Unsuccessfil Visits or Visit rate customer has to be filled
+        sqlStmt3 += "AND Event.AccountId <> ' ' ";
+  
+        //for unsuccessful visit report only consider calls for which it is possible to create orders
+        if (cardMode === 'UnsuccessfulVisits')
+        {
+          if (!Utils.isEmptyString(tmgMainPKey))
+          {
+            sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Delivery' ";
+          }
+          else 
+          {
+            sqlStmt3 += "AND VisitSpec.MobilityUserGuidanceType = 'Sales' ";
+          }
+        }
+      }
+  
+      if (Utils.isDefined(dateFromStart))
+      {
+        // MIGRATION: Simplified date filtering - no Lead_Time__c/Follow_Up_Time__c arithmetic
+        sqlStmt3 += "AND SubParent.StartDate <= #dateFromEnd# ";
+        sqlStmt3 += "AND SubParent.EndDate >= #dateFromStart# ";
+        sqlStmt3 += "AND SubChild.StartDate <= #dateFromEnd# ";
+        sqlStmt3 += "AND SubChild.EndDate >= #dateFromStart# ";
+      }
+  
+  	  //###########################
+  	  //###  Card - Visit Rate  ###
+  	  //###########################
+  	  if (!Utils.isDefined(cardMode) || cardMode !== "VisitRate") {
+  	    sqlStmt3 += " ORDER BY Event.StartDateTime ASC ";
+  	  }
+  	  
+  	  if (Utils.isDefined(cardMode) && cardMode === "VisitRate") {
+  	    sqlStmt3 += ") GROUP BY ClbStatus";
+  	  }
+	}
+      var sqlStmt1Result = Utils.replaceMacrosParam(sqlStmt1, sqlParams1);
+      var sqlStmt2Result = Utils.replaceMacrosParam(sqlStmt2, sqlParams2);
+      var sqlStmt3Result = Utils.replaceMacrosParam(sqlStmt3, sqlParams2);
+
+      if (Utils.isDefined(clbStatus) && !Utils.isDefined(followUpCardMode)) {
+        var finalSql = sqlStmt1Result.sql + clbStatus.sql + sqlStmt2Result.sql + clbStatus.sql + sqlStmt3Result.sql;
+        var finalParams = sqlStmt1Result.params.concat(clbStatus.params).concat(sqlStmt2Result.params).concat(clbStatus.params).concat(sqlStmt3Result.params);
+      }
+      else if(Utils.isDefined(followUpCardMode)) {
+        // W-23049095: guard clbStatus when followUpCardMode runs without a ClbStatus filter.
+        var clbStatusSql = Utils.isDefined(clbStatus) ? clbStatus.sql : '';
+        var clbStatusParams = Utils.isDefined(clbStatus) ? clbStatus.params : [];
+        var finalSql = sqlStmt1Result.sql + clbStatusSql + sqlStmt2Result.sql;
+        var finalParams = sqlStmt1Result.params.concat(clbStatusParams).concat(sqlStmt2Result.params);
+	  }
+      else {
+        var finalSql = sqlStmt1Result.sql + sqlStmt2Result.sql + sqlStmt3Result.sql;
+        var finalParams = sqlStmt1Result.params.concat(sqlStmt2Result.params).concat(sqlStmt3Result.params);
+      }
+
+      return {sql: finalSql, params: finalParams};
+
+		]]></Load>
+    <Update><![CDATA[
+     return undefined;
+		]]></Update>
+  </Database>
+</Datasource>

@@ -1,0 +1,55 @@
+<!-- MIGRATION: Pattern 1 - User Role Filtering with recursive CTE applied -->
+<!-- MIGRATION: Splits InternalOrgUnitUser.UserRole (semicolon-delimited) and matches against AssessmentTaskDefinition.UserRoles -->
+<DataSource name="DsLuSvcRequestMetaValidForUser" backendSystem="sfc" businessObjectClass="LuSvcRequestMetaValidForUser" external="true" editableEntity="AssessmentTaskDefinition" schemaVersion="2.0">
+  <Attributes>
+    <DerivedAttribute name="validForUser" value="CASE WHEN (Count(*) = 0) THEN 0 ELSE 1 END" />
+  </Attributes>
+  <Entities>
+    <Entity name="AssessmentTaskDefinition" alias="" />
+  </Entities>
+  <QueryCondition><![CDATA[
+    AssessmentTaskDefinition.IsActive = 1
+    AND AssessmentTaskDefinition.Id = #svcRequestMetaPKey#
+    AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+   ]]></QueryCondition>
+  <OrderCriteria />
+  <Database platform="SQLite">
+    <Load><![CDATA[
+      var userSfId = Utils.convertForDBParam(ApplicationContext.get('user').getPKey(), "DomPKey");
+      var svcRequestMetaPKey = "";
+
+			if(Utils.isDefined(jsonQuery.svcRequestMetaPKey)) {
+				svcRequestMetaPKey = Utils.convertForDBParam(jsonQuery.svcRequestMetaPKey, "DomPKey");
+			}
+
+      var sqlStmt =
+        "WITH RECURSIVE split(role, rest) AS (" +
+        "  SELECT" +
+        "    CASE WHEN INSTR(UserRole, ';') > 0 THEN SUBSTR(UserRole, 1, INSTR(UserRole, ';') - 1) ELSE UserRole END," +
+        "    CASE WHEN INSTR(UserRole, ';') > 0 THEN SUBSTR(UserRole, INSTR(UserRole, ';') + 1) ELSE '' END" +
+        "  FROM (SELECT iou_u.UserRole FROM InternalOrgUnitUser iou_u" +
+        "    WHERE iou_u.UserId = #userSfId# AND iou_u.IsDfltMobIntrOrgUnit = true LIMIT 1)" +
+        "  WHERE UserRole IS NOT NULL AND UserRole != ''" +
+        "  UNION ALL" +
+        "  SELECT" +
+        "    CASE WHEN INSTR(rest, ';') > 0 THEN SUBSTR(rest, 1, INSTR(rest, ';') - 1) ELSE rest END," +
+        "    CASE WHEN INSTR(rest, ';') > 0 THEN SUBSTR(rest, INSTR(rest, ';') + 1) ELSE '' END" +
+        "  FROM split WHERE rest != ''" +
+        ") " +
+        "SELECT CASE WHEN COUNT(*) = 0 THEN 0 ELSE 1 END AS validForUser " +
+        "FROM AssessmentTaskDefinition t " +
+        "INNER JOIN split ON ';' || t.UserRoles || ';' LIKE '%;' || split.role || ';%' " +
+        "WHERE t.IsActive = '1' " +
+        "  AND t.Id = #svcRequestMetaPKey# " +
+        "  AND t.InternalOrganizationUnitId = '#INTERNALORGUNITID#' " +
+        "  AND split.role != '' ";
+
+      var sqlParams = { userSfId: userSfId, svcRequestMetaPKey: svcRequestMetaPKey };
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+    ]]></Load>
+  </Database>
+  <Parameters>
+    <Parameter name="svcRequestMetaPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

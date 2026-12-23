@@ -1,0 +1,60 @@
+<!-- M2C: Migrated from managed-package custom objects to Core standard objects (Date: 2026-04-29).
+     Entity migrations:
+       Visit_Template__c → VisitSpec (Core standard object)
+     Field migrations on Visit:
+       Responsible__c      → VisitorId (standard lookup field)
+       Subject__c          → Description (standard field)
+       Visit_Template__c   → VisitSpecId (standard lookup field)
+     Field migrations on VisitSpec (formerly Visit_Template__c):
+       Meta_Type__c        → VisitCategory (standard picklist)
+     Icon generation formula updated to use VisitSpec.VisitCategory instead of Visit_Template__c.Meta_Type__c.
+     Picklist value transformation: Call → Visit (see coreOrgSetup/scripts/retail/migration/picklist-value-mappings.csv).
+     No attribute removed (per migration rule). Derived values preserved. -->
+<DataSource name="DsLoCustomerCall" backendSystem="sfc" businessObjectClass="LoCustomerCall" external="false" editableEntity="Visit" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="clbStatus" table="Visit" column="Status" />
+    <!-- M2C: Visit.Responsible__c → Visit.VisitorId -->
+    <Attribute name="responsiblePKey" table="Visit" column="VisitorId" />
+    <!-- M2C: Visit.Subject__c → Visit.Description -->
+    <Attribute name="subject" table="Visit" column="Description" />
+    <DateTimeAttribute dateName="dateFrom" timeName="timeFrom" table="Visit" column="PlannedVisitStartTime" />
+    <Attribute name="timeThru" table="Visit" column="PlannedVisitEndTime" />
+    <DerivedAttribute name="responsibleName" type="String" value="User.LastName || ', ' || User.FirstName" />
+    <!-- M2C: Icon generation formula updated: Visit_Template__c.Meta_Type__c → VisitSpec.VisitCategory.
+         Picklist value "Call" renamed to "Visit" in Core, but we map it back to "Call" for icon lookup
+         to reuse existing ClbTypeStatus_Call_* icons. Other VisitCategory values (DeliveryVisit, VanSales, etc.) pass through unchanged. -->
+    <DerivedAttribute name="clbTypeStatus" type="String" value="'ClbTypeStatus_' || CASE WHEN VisitSpec.VisitCategory = 'Visit' THEN 'Call' ELSE VisitSpec.VisitCategory END || '_' || Visit.Status" />
+  </Attributes>
+  <Entities>
+    <Entity name="Visit" alias="" />
+    <Entity name="User" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <!-- M2C: join key Visit.Responsible__c → Visit.VisitorId -->
+          <Condition leftSideValue="User.Id" comparator="eq" rightSideType="Attribute" rightSideValue="Visit.VisitorId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- M2C: Visit_Template__c → VisitSpec, join key Visit.Visit_Template__c → Visit.VisitSpecId -->
+    <Entity name="VisitSpec" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="VisitSpec.Id" comparator="eq" rightSideType="Attribute" rightSideValue="Visit.VisitSpecId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <!-- M2C: Added usage type and internal org unit filters for Core data model -->
+  <QueryCondition><![CDATA[
+   Visit.Status <> 'Unscheduled'
+   AND Visit.AccountId = #bpaMainPKey#
+   AND VisitSpec.UsageType = 'Retail'
+   AND VisitSpec.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+  ]]></QueryCondition>
+  <OrderCriteria>
+    <OrderCriterion entity="Visit" attribute="PlannedVisitStartTime" direction="DESC" />
+  </OrderCriteria>
+  <Parameters>
+    <Parameter name="bpaMainPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

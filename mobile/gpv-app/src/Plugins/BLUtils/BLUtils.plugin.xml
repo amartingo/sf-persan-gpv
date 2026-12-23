@@ -1,0 +1,63 @@
+<Plugin name="BLUtils">
+  <Code language="text/javascript"><![CDATA[
+var BLUtils;
+(function (BLUtils) {
+
+
+/**
+ * Converts a time value from ISO-like format (e.g. "08:00:00.000Z") to ANSI HH:mm (e.g. "08:00").
+ * Core mode may deliver a single-digit hour (e.g. "8:00:00.000Z"), so the leading colon is not
+ * always at a fixed index; parse the leading H:mm / HH:mm and zero-pad the hour.
+ * @param {string} value - Time string, e.g. "08:00:00.000Z" or "8:00:00.000Z"
+ * @returns {string} HH:mm or the original value if not convertible
+ */
+BLUtils.convertSFTimeToAnsiTime = function (value) {
+    if (value == null || typeof value !== "string") {
+        return value;
+    }
+    var match = value.match(/^(\d{1,2}):(\d{2})/);
+    if (!match) {
+        return value;
+    }
+    return ("0" + match[1]).slice(-2) + ":" + match[2];
+};
+
+/**
+ * Converts a time value from ANSI HH:mm (e.g. "08:00") to ISO-like format (e.g. "08:00:00.000Z").
+ * @param {string} value - Time string in HH:mm format, e.g. "08:00"
+ * @returns {string} ISO-like time string or the original value if not convertible
+ */
+BLUtils.convertAnsiTimeToSFTime = function (value) {
+    if (value == null || typeof value !== "string" || value.length < 5 || value.charAt(2) !== ":") {
+        return value;
+    }
+    var hhmm = value.length === 5 ? value : value.substring(0, 5);
+    return hhmm + ":00.000Z";
+};
+
+/**
+ * Canonicalizes a NullableBoolean question/survey value to "true"/"false".
+ * The value arrives in several forms across its lifecycle:
+ *   - Toggle UI set:              "1" / "0"   (framework NullableBoolean widget code)
+ *   - Reloaded from DB (server):  "True" / "False"
+ *   - Reloaded from local INSERT: "true" / "false"
+ * Any case-insensitive "1"/"true" becomes "true"; everything else non-empty becomes
+ * "false". Empty/unanswered ("" / " " / null / undefined) is returned unchanged so
+ * callers that branch on Utils.isEmptyString (e.g. EvaluateQuestions conditional
+ * matching) still see an empty value. Callers that must persist a definite boolean
+ * (e.g. SaveAsync) coalesce the empty case to "false" at the call site.
+ * @param {*} value - Raw value from getValue()/getTargetValue()
+ * @returns {*} "true" | "false", or the original value when empty/unanswered
+ */
+BLUtils.normalizeNullableBoolean = function (value) {
+  if (Utils.isEmptyString(value)) {
+    return value;
+  }
+  if (value === "1" || (typeof value === "string" && value.toLowerCase() === "true")) {
+    return "true";
+  }
+  return "false";
+};
+})(BLUtils || (BLUtils = {}));
+]]></Code>
+</Plugin>

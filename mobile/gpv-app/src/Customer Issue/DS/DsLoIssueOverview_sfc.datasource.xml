@@ -1,0 +1,256 @@
+<DataSource name="DsLoIssueOverview" backendSystem="sfc" objectClass="LoIssueOverview" readOnly="true" external="true" editableEntity="AssessmentTask" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+		const secondsPerDay = 24 * 60 * 60;
+		var newParams = jsonQuery;
+		var currentDate = Utils.isDefined(newParams.cardDate) ? newParams.cardDate : Utils.convertForDBParam(Utils.convertDate2Ansi(Utils.createDateToday()), 'DomDate');
+
+		var addCondSearch = "";
+		var addCondOrderBy = "";
+		var cardDate = "";
+		var loadLoCustomerOverviewParams = [];
+		var minDate = "";
+		var currentUsrMainPKey = "";
+		var dateTimeToday = "";
+		var subIsLeadFollowUpTime = "";
+		var loadLoCustomerOverview = "";
+		var cond = "";
+
+		var text = "";
+		var svcMetaPKey = "";
+		var priority = "";
+		var classification = "";
+		var initiationDate = "";
+		var dueDate = "";
+		var issuePhase = "";
+		var initiatorPKey = "";
+		var ownerPKey = "";
+		var responsiblePKey = "";
+		var ownerBpaMainPKey = "";
+
+		if(Utils.isDefined(jsonQuery.loadLoCustomerOverview)){
+			loadLoCustomerOverview = jsonQuery.loadLoCustomerOverview;
+		}
+		if(Utils.isDefined(jsonQuery.cond)){
+			cond = jsonQuery.cond;
+		}
+		if(Utils.isDefined(newParams.cardDate)){
+			cardDate = newParams.cardDate;
+		}
+		if(Utils.isDefined(newParams.loadLoCustomerOverviewParams)){
+			loadLoCustomerOverviewParams = newParams.loadLoCustomerOverviewParams;
+		}
+		if(Utils.isDefined(newParams.minDate)){
+			minDate = newParams.minDate;
+		}
+		if(Utils.isDefined(newParams.currentUsrMainPKey)){
+			currentUsrMainPKey = newParams.currentUsrMainPKey;
+		}
+		if(Utils.isDefined(newParams.dateTimeToday)){
+			dateTimeToday = newParams.dateTimeToday;
+		}
+		if(Utils.isDefined(newParams.subIsLeadFollowUpTime)){
+			subIsLeadFollowUpTime = newParams.subIsLeadFollowUpTime;
+		}
+
+		if (Utils.isDefined(newParams.customerTask) && newParams.customerTask == "customerTask"){
+          addCondOrderBy = "AssessmentTask.DueDate DESC,";
+          addCondOrderBy += "AssessmentTask.SequenceNumber ASC ";
+		}
+		else{
+          addCondOrderBy = "AssessmentTask.CreatedDate DESC, ";
+          addCondOrderBy += "AssessmentTask.LastModifiedDate DESC ";
+		}
+
+		//############################
+		//## Advanced Search Paging ##
+		//############################
+
+		/**  Issue Text  */
+		if (Utils.isDefined(newParams.text)){
+          text = Utils.convertForDBParam(newParams.text, "DomText");
+          addCondSearch += " AND AssessmentTask.Description " + Utils.replaceOperator(newParams.textComp) + "#text# ";
+		}
+
+		/**  svcMetaPKey */
+		if (Utils.isDefined(newParams.svcMetaPKey)){
+          svcMetaPKey = Utils.convertForDBParam(newParams.svcMetaPKey, "DomPKey");
+          addCondSearch += " AND AssessmentTask.AssessmentTaskDefinitionId " + Utils.replaceOperator(newParams.svcMetaPKeyComp) + "#svcMetaPKey# ";
+		}
+
+		/**  priority  */
+		if (Utils.isDefined(newParams.priority)){
+          priority = Utils.convertForDBParam(newParams.priority, "DomText");
+          addCondSearch += " AND AssessmentTask.SequenceNumber " + Utils.replaceOperator(newParams.priorityComp) + "#priority# ";
+		}
+
+		/**  classification  */
+		if (Utils.isDefined(newParams.classification)){
+          classification = Utils.convertForDBParam(newParams.classification, "DomSvcClassification");
+          addCondSearch += " AND AssessmentTask.Category " + Utils.replaceOperator(newParams.classificationComp) + "#classification# ";
+		}
+
+		/**  initiationDate  */
+		if (Utils.isDefined(newParams.initiationDate)){
+          initiationDate = Utils.convertForDBParam(newParams.initiationDate, "DomDate");
+          addCondSearch += " AND #compareAsDate('AssessmentTask.CreatedDate', 'Date','"+ Utils.replaceOperator(newParams.initiationDateComp) +"',#initiationDate#, 'Date')# ";
+		}
+
+		/**  dueDate  */
+		if (Utils.isDefined(newParams.dueDate)){
+          dueDate = Utils.convertForDBParam(newParams.dueDate, "DomDate");
+          addCondSearch += " AND #compareAsDate('AssessmentTask.DueDate', 'Date','"+ Utils.replaceOperator(newParams.dueDateComp) +"',#dueDate#, 'Date')# ";
+		}
+
+		/**  issuePhase  */
+		if (Utils.isDefined(newParams.issuePhase)){
+          issuePhase = Utils.convertForDBParam(newParams.issuePhase, "DomAssessmentTaskStatus");
+          addCondSearch += " AND lower(AssessmentTask.Status) " + Utils.replaceOperator(newParams.issuePhaseComp) + " lower(#issuePhase#) ";
+		}
+
+		/**  initiatorPKey  */
+		if (Utils.isDefined(newParams.initiatorPKey)){
+          initiatorPKey = Utils.convertForDBParam(newParams.initiatorPKey, "DomPKey");
+          addCondSearch += " AND AssessmentTask.CreatedById " + Utils.replaceOperator(newParams.initiatorPKeyComp) + "#initiatorPKey# ";
+		}
+
+		/**  ownerPKey  */
+		if (Utils.isDefined(newParams.ownerPKey)){
+          ownerPKey = Utils.convertForDBParam(newParams.ownerPKey, "DomPKey");
+          addCondSearch += " AND AssessmentTask.AccountableId " + Utils.replaceOperator(newParams.ownerPKeyComp) + "#ownerPKey# ";
+		}
+
+		/**  responsiblePKey  */
+		if (Utils.isDefined(newParams.responsiblePKey)){
+          responsiblePKey = Utils.convertForDBParam(newParams.responsiblePKey, "DomPKey");
+          addCondSearch += " AND AssessmentTask.AssignedToId " + Utils.replaceOperator(newParams.responsiblePKeyComp) + "#responsiblePKey# ";
+		}
+
+		/**  ownerBpaMainPKey  */
+		if (Utils.isDefined(newParams.ownerBpaMainPKey)){
+          ownerBpaMainPKey = Utils.convertForDBParam(newParams.ownerBpaMainPKey, "DomPKey");
+          addCondSearch += " AND AssessmentTask.PartyReferenceRecordId " + Utils.replaceOperator(newParams.ownerBpaMainPKeyComp) + "#ownerBpaMainPKey# ";
+		}
+
+		var sqlParams1 = {currentDate, secondsPerDay};
+		var sqlParams2 = {text, svcMetaPKey, priority, classification, initiationDate, dueDate, issuePhase, initiatorPKey, ownerPKey, responsiblePKey, ownerBpaMainPKey, cond, cardDate, minDate, currentUsrMainPKey, dateTimeToday, subIsLeadFollowUpTime}
+
+		var sqlStmt1 = "SELECT ";
+		sqlStmt1 += "AssessmentTask.Id as pKey, ";
+		sqlStmt1 += "AssessmentTask.Description as text, ";
+		sqlStmt1 += "AssessmentTask.DueDate as dueDate, ";
+		sqlStmt1 += "AssessmentTask.CreatedDate as initiationDate, ";
+		sqlStmt1 += "AssessmentTask.SequenceNumber as priority, ";
+		sqlStmt1 += "AssessmentTask.SequenceNumber as priorityCore, ";
+		// MIGRATION: Phase__c → AssessmentTask.Status (state mapping via toggleMapping)
+		sqlStmt1 += "#toggleMapping('AssessmentTask', 'Status')# as issuePhase, ";
+		sqlStmt1 += "AssessmentTask.Status as issuePhaseCore, ";
+		sqlStmt1 += "AssessmentTask.Category as classification, ";
+		sqlStmt1 += "AssessmentTask.CreatedById as initiatorPKey, ";
+		sqlStmt1 += "AssessmentTask.AccountableId as ownerPKey, ";
+		sqlStmt1 += "AssessmentTask.AssignedToId as responsiblePKey, ";
+		sqlStmt1 += "AssessmentTask.PartyReferenceRecordId as ownerBpaMainPKey, ";
+		sqlStmt1 += "AssessmentTask.LastModifiedDate as businessModified, ";
+		sqlStmt1 += "AssessmentTask.AssessmentTaskDefinitionId as svcMetaPKey, ";
+		sqlStmt1 += "'0' as isPrivate, ";
+		sqlStmt1 += "AssessmentTaskDefinition.IsActive as isActive, ";
+		sqlStmt1 += "UsrResp.LastName || ', ' || UsrResp.FirstName as responsibleName, ";
+		sqlStmt1 += "UsrOwner.LastName || ', ' || UsrOwner.FirstName as ownerName, ";
+		sqlStmt1 += "Account.Name as customerName, ";
+		/** sqlStmt1 += "'' as wfeWorkflowPKey, "; **/
+		sqlStmt1 += "#toggleMapping('AssessmentTask', 'Status')# as actualStatePKey, ";
+
+		// MIGRATION: legacy Phase__c IN ('released','initial') maps to NotStarted/InProgress.
+		// Completed is the Core equivalent of Closed and must stay out of Only Active.
+		sqlStmt1 += "CASE WHEN ((AssessmentTask.Status IN ('NotStarted','InProgress')) ";
+		sqlStmt1 += " AND ((AssessmentTask.AssignedToId = '#UserSfId#') ";
+		sqlStmt1 += " OR (Sub.SubBpaRelUsrMainPKey = '#UserSfId#' AND Sub.SubIsLeadFollowUpTime = '0'))) ";
+		sqlStmt1 += "THEN '1' ELSE '0' END as filterOpen, ";
+		sqlStmt1 += "CASE WHEN Sub.SubBpaRelUsrMainPKey IS '#UserSfId#' THEN 'UserSubstitute24' ";
+		sqlStmt1 += "ELSE CASE WHEN Sub.SubMainUsrMainPKey IS '#UserSfId#' THEN 'UserSubstituted24' ";
+		sqlStmt1 += "ELSE 'UserArrowDarkGrey16' END END as responsibleIcon, ";
+		sqlStmt1 += "CASE WHEN Sub.SubBpaRelUsrMainPKey IS '#UserSfId#' THEN CASE WHEN Sub.SubIsLeadFollowUpTime IS '1' THEN 'Inactive_Substitute' ELSE 'Active_Substitute' END ";
+		sqlStmt1 += "ELSE CASE WHEN Sub.SubMainUsrMainPKey IS '#UserSfId#' THEN CASE WHEN Sub.SubIsLeadFollowUpTime IS '1' THEN 'Active_Substituted' ELSE 'Inactive_Substituted' END ";
+		sqlStmt1 += "ELSE ' ' END END as substitutionStatus, ";
+		sqlStmt1 += "CASE WHEN Sub.SubBpaRelUsrMainPKey IS NULL THEN ' ' ELSE Sub.SubBpaRelUsrMainPKey END as substituteUsrPKey, ";
+
+		sqlStmt1 += "'TaskClassification_' || AssessmentTask.Category As  classificationImage, ";
+		sqlStmt1 += "CASE " +"WHEN AssessmentTask.SequenceNumber > '2' THEN 'TaskPriority_Low' " + "ELSE 'TaskPriority_A'  " +"END AS priorityImage ";
+		sqlStmt1 += "FROM ";
+		sqlStmt1 += "AssessmentTask ";
+		sqlStmt1 += "JOIN User as UsrResp ON ";
+		sqlStmt1 += "UsrResp.Id=AssessmentTask.AssignedToId ";
+		sqlStmt1 += "JOIN User as UsrOwner ON ";
+		sqlStmt1 += "UsrOwner.Id=AssessmentTask.AccountableId ";
+		sqlStmt1 += "JOIN Account ON ";
+		sqlStmt1 += "Account.Id=AssessmentTask.PartyReferenceRecordId ";
+		sqlStmt1 += "LEFT OUTER JOIN AssessmentTaskDefinition ON ";
+		sqlStmt1 += "AssessmentTask.AssessmentTaskDefinitionId=AssessmentTaskDefinition.Id ";
+		sqlStmt1 += "AND AssessmentTaskDefinition.TaskType='AccountTask' ";
+		sqlStmt1 += "AND AssessmentTask.TaskType='AccountTask' ";
+
+		sqlStmt1 += "LEFT OUTER JOIN (";
+		sqlStmt1 += "SELECT ";
+		sqlStmt1 += "SubBpaRel.StartDate AS subBpaRelValidFrom, ";
+		sqlStmt1 += "SubBpaRel.EndDate AS subBpaRelValidThru, ";
+		sqlStmt1 += "SubMain.StartDate AS subMainValidFrom, ";
+		sqlStmt1 += "SubMain.EndDate AS subMainValidThru, ";
+		sqlStmt1 += "SubBpaRel.UserId AS SubBpaRelUsrMainPKey, ";
+		sqlStmt1 += "SubBpaRel.AccountId AS SubBpaRelBpaMainPKey, ";
+		sqlStmt1 += "SubMain.UserId AS SubMainUsrMainPKey, ";
+		sqlStmt1 += "CASE WHEN (SubBpaRel.StartDate > #currentDate# OR SubBpaRel.EndDate < #currentDate#) THEN '1' ELSE '0' END AS SubIsLeadFollowUpTime ";
+		// MIGRATION: Substitution__c → AccountTeamMemberPeriod (SubstitutionId self-join)
+		sqlStmt1 += "FROM AccountTeamMemberPeriod AS SubMain ";
+		sqlStmt1 += "INNER JOIN AccountTeamMemberPeriod AS SubBpaRel ON SubMain.Id = SubBpaRel.SubstitutionId ";
+		// MIGRATION: #SALESORG# filter → #INTERNALORGUNITID# (InternalOrganizationUnitId)
+		sqlStmt1 += "WHERE SubMain.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+		sqlStmt1 += "AND #compareAsDate('subBpaRelValidFrom', 'Date', '<=',#currentDate#, 'Date')# ";
+		sqlStmt1 += "AND #compareAsDate('subBpaRelValidThru', 'Date', '>=',#currentDate#, 'Date')# ";
+		sqlStmt1 += "AND #compareAsDate('subMainValidFrom', 'Date', '<=',#currentDate#, 'Date')# ";
+		sqlStmt1 += "AND #compareAsDate('subMainValidThru', 'Date', '>=',#currentDate#, 'Date')# ";
+		sqlStmt1 += "GROUP BY SubBpaRel.UserId, SubBpaRel.AccountId, SubMain.UserId ";
+		sqlStmt1 += ") Sub ON ";
+		sqlStmt1 += "AssessmentTask.PartyReferenceRecordId = Sub.SubBpaRelBpaMainPKey AND AssessmentTask.AssignedToId = Sub.SubMainUsrMainPKey ";
+		sqlStmt1 += "AND AssessmentTask.TaskType = 'AccountTask' ";
+		sqlStmt1 += "AND (AssessmentTask.Status NOT IN ('NotStarted', 'InProgress') ";
+		sqlStmt1 += "OR (AssessmentTask.Status IN ('NotStarted', 'InProgress')  AND AssessmentTask.CreatedById <> '#UserSfId#') OR (AssessmentTask.CreatedById = '#UserSfId#')) ";
+
+		sqlStmt1 += "WHERE 1=1 ";
+		sqlStmt1 += "AND AssessmentTask.PartyReferenceRecordId IN (";
+
+		//loadLoCustomerOverview
+
+		var sqlStmt2 = " ) AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+		sqlStmt2 += "AND AssessmentTask.IsDeleted <> 1 ";
+		sqlStmt2 += "AND AssessmentTaskDefinition.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+
+		sqlStmt2 += addCondSearch;
+		sqlStmt2 += cond;
+		sqlStmt2 += "ORDER BY ";
+		sqlStmt2 += addCondOrderBy;
+
+
+		var sqlStmt1Result = Utils.replaceMacrosParam(sqlStmt1, sqlParams1);
+		var sqlStmt2Result = Utils.replaceMacrosParam(sqlStmt2, sqlParams2);
+
+
+		var finalSql = sqlStmt1Result.sql + loadLoCustomerOverview + sqlStmt2Result.sql;
+		var finalParams = sqlStmt1Result.params.concat(loadLoCustomerOverviewParams).concat(sqlStmt2Result.params);
+
+		return {sql: finalSql, params: finalParams};
+	]]></Load>
+    <Update><![CDATA[
+		// Intended to be empty
+		return undefined;
+	]]></Update>
+    <Insert><![CDATA[
+		// Intended to be empty
+		return undefined;
+	]]></Insert>
+    <Delete><![CDATA[
+		// Intended to be empty
+		return undefined;
+	]]></Delete>
+  </Database>
+</DataSource>

@@ -1,0 +1,43 @@
+<DataSource name="DsBoProduct" businessObjectClass="BoProduct" backendSystem="sfc" external="false" editableEntity="Product2" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce entities -->
+    <Attribute name="pKey" table="Product2" column="Id" />
+    <!-- MIGRATION: Description_1_#Language#__c → Description (language field removed) -->
+    <Attribute name="text1" table="Product2" column="Description" />
+    <!-- MIGRATION: Migrated to core Product2 standard field -->
+    <Attribute name="id" table="Product2" column="ProductCode" />
+    <!-- MIGRATION: Migrated to ProductShortCode -->
+    <Attribute name="shortId" table="Product2" column="ProductShortCode" />
+    <!-- MIGRATION: GTIN__c → GlobalTradeItemNumber -->
+    <Attribute name="ean" table="Product2" column="GlobalTradeItemNumber" />
+    <!-- MIGRATION: Competitive_Product__c → IsCompetitiveProduct -->
+    <Attribute name="foreignProduct" table="Product2" column="IsCompetitiveProduct" />
+    <!-- MIGRATION: Product_Type__c → Family -->
+    <Attribute name="prdType" table="Product2" column="Family" />
+    <!-- Fields not in MVP / deprecated -->
+    <DerivedAttribute name="taxClassification" value="''" />
+    <DerivedAttribute name="category" value="''" />
+    <!-- In Core Data model, categoryText is used as InputArea; legacy follow DomPrdCategory as togggle -->
+    <DerivedAttribute name="categoryText" value="''" />
+  </Attributes>
+  <Entities>
+    <Entity name="Product2" alias="" idAttribute="Id" />
+    <Entity name="ProductInternalOrgUnit" alias="">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="Product2.Id" comparator="eq" rightSideType="Attribute" rightSideValue="ProductInternalOrgUnit.ProductId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+        Product2.Id = #pKey#
+        AND ProductInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+      ]]></QueryCondition>
+  <OrderCriteria>
+  </OrderCriteria>
+  <GroupBy></GroupBy>
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

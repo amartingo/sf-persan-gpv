@@ -1,0 +1,48 @@
+<DataSource name="DsLoMagnetizedJobList" backendSystem="sfc" businessObjectClass="LoMagnetizedJobList" external="false" editableEntity="AssessmentTask" readOnly="false" schemaVersion="2.0">
+  <Attributes>
+    <!-- migrated: Job_List__c.Id -> AssessmentTask.Id -->
+    <Attribute name="pKey" table="AssessmentTask" column="Id" />
+    <!-- migrated: Job_List__c.Visit__c -> AssessmentTask.ParentId -->
+    <Attribute name="clbMainPKey" table="AssessmentTask" column="ParentId" />
+    <!-- migrated: Job_List__c.Done__c -> AssessmentTask.Status (mapped not 1:1: boolean -> text enum) -->
+    <Attribute name="done" table="AssessmentTask" column="Status" />
+    <!-- migrated: Job_List__c.Valid_From__c -> AssessmentTask.StartTime -->
+    <Attribute name="validFrom" table="AssessmentTask" column="StartTime" />
+    <!-- migrated: Job_List__c.Valid_Thru__c -> AssessmentTask.EndTime -->
+    <Attribute name="validThru" table="AssessmentTask" column="EndTime" />
+    <DerivedAttribute name="magnetizeOnSave" value="'0'" />
+    <DerivedAttribute name="demagnetizeOnSave" value="'0'" />
+    <!-- migrated: Visit_Job__c.Id -> RetailVisitKpi.Id -->
+    <DerivedAttribute name="jobExists" value="CASE WHEN count(RetailVisitKpi.Id) &gt; 0 THEN '1' ELSE '0' END" />
+  </Attributes>
+  <Entities>
+    <!-- migrated: Job_List__c -> AssessmentTask -->
+    <Entity name="AssessmentTask" alias="" idAttribute="Id" />
+    <!-- migrated: Visit_Job__c -> RetailVisitKpi -->
+    <Entity name="RetailVisitKpi" alias="">
+      <Join Type="left">
+        <SimpleJoin>
+          <!-- migrated: Job_List__c.Id / Visit_Job__c.Job_List__c -> AssessmentTask.Id / RetailVisitKpi.AssessmentTaskId -->
+          <Condition leftSideValue="AssessmentTask.Id" comparator="eq" rightSideType="Attribute" rightSideValue="RetailVisitKpi.AssessmentTaskId" />
+          <!-- migrated: Job_List__c.Visit__c / Visit_Job__c.Visit__c -> AssessmentTask.ParentId / RetailVisitKpi.VisitId -->
+          <Condition leftSideValue="AssessmentTask.ParentId" comparator="eq" rightSideType="Attribute" rightSideValue="RetailVisitKpi.VisitId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+  </Entities>
+  <QueryCondition><![CDATA[
+			    AssessmentTask.ParentId = #clbMainPKey#
+            AND AssessmentTask.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+        ]]></QueryCondition>
+  <OrderCriteria>
+    <!-- migrated: Job_List__c -> AssessmentTask -->
+    <OrderCriterion entity="AssessmentTask" attribute="Id" direction="ASC" />
+  </OrderCriteria>
+  <GroupBy>
+    <!-- migrated: Job_List__c -> AssessmentTask -->
+    <GroupByCriterion entity="AssessmentTask" attribute="Id" />
+  </GroupBy>
+  <Parameters>
+    <Parameter name="clbMainPKey" type="TEXT" />
+  </Parameters>
+</DataSource>

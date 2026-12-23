@@ -1,0 +1,383 @@
+<Datasource name="DsLoCustomerOverview" backendSystem="sfc" objectClass="LoCustomerOverview" businessObjectClass="LoCustomerOverview" readOnly="true" external="true" editableEntity="Account" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="pKey" table="Account" column="Id" />
+    <Attribute name="name" table="Account" column="Name" />
+    <!-- MIGRATION: customerId Account_Number__c → Account.AccountNumber -->
+    <Attribute name="customerId" table="Account" column="AccountNumber" />
+    <DerivedAttribute name="mainAddress" value="''" />
+    <Attribute name="street" table="Account" column="ShippingStreet" />
+    <Attribute name="zipCode" table="Account" column="ShippingPostalCode" />
+    <Attribute name="city" table="Account" column="ShippingCity" />
+    <Attribute name="countryState" table="Account" column="ShippingState" />
+    <!-- MIGRATION: classOfTrade Class_Of_Trade__c → AccountInternalOrgUnit.TradeClass -->
+    <Attribute name="classOfTrade" table="AccountInternalOrgUnit" column="TradeClass" />
+    <Attribute name="tradeOrg" table="Account" column="Name" />
+    <!-- MIGRATION: tradeOrgPKey Account_Trade_Org_Hierarchy__c → AccountAccountRelation.AccountId (Parent_Account__c → AccountId, + PartyRoleRelation) -->
+    <Attribute name="tradeOrgPKey" table="AccountAccountRelation" column="AccountId" />
+    <!-- MIGRATION: subValidFrom/Thru + managementRelation* Account_Manager__c/Substitution__c → AccountTeamMemberPeriod -->
+    <Attribute name="subValidFrom" table="AccountTeamMemberPeriod" column="StartDate" />
+    <Attribute name="subValidThru" table="AccountTeamMemberPeriod" column="EndDate" />
+    <Attribute name="managementRelationValidFrom" table="AccountTeamMemberPeriod" column="StartDate" />
+    <Attribute name="managementRelationValidThru" table="AccountTeamMemberPeriod" column="EndDate" />
+    <Attribute name="latitude" table="Account" column="ShippingLatitude" />
+    <Attribute name="longitude" table="Account" column="ShippingLongitude" />
+    <Attribute name="distributionIssue" table="AccountInternalOrgUnit" column="IsProdtAvlCondDetected" />
+    <Attribute name="outOfStockIssue" table="AccountInternalOrgUnit" column="IsOutofStockDetected" />
+    <Attribute name="prio" table="AccountInternalOrgUnit" column="Priority" />
+    <DerivedAttribute name="grouping1" value="''" />
+    <DerivedAttribute name="substitutedUsrPKey" value="''" />
+    <DerivedAttribute name="isSubstituted" value="'0'" />
+    <DerivedAttribute name="managed" value="'0'" />
+    <DerivedAttribute name="isOverdue" value="'0'" />
+    <DerivedAttribute name="mapIcon" value="'PurpleGoogleMarkerEmpty'" />
+    <DerivedAttribute name="hasActivity" value="'0'" />
+    <DerivedAttribute name="hasPromotion" value="'0'" />
+  </Attributes>
+  <Entities>
+    <Entity name="Account" alias="" idAttribute="Id" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			if (!jsonQuery){jsonQuery={'params': []};}
+
+			if (Utils.isDefined(jsonQuery)){
+              var newParams = jsonQuery;
+              if (Utils.isOldParamsFormat(newParams)){
+              	newParams = Utils.convertDsParamsOldToNew(newParams);
+              }
+			}
+
+			var userPKeys = Utils.isDefined(newParams.referenceUserPKey) ? "'" + newParams.referenceUserPKey + "'" : ApplicationContext.get('user').getTeamList();
+
+			var addCond_LeadTimeFollowUpTime = "";
+            var addCond_OverdueCustomers = "";
+			var currentDate = "";
+            var referenceUserPKey = "";
+			var referenceDateThru;
+			var referenceDateFrom;
+			var addCondSearch = "";
+			var customerId = "";
+			var name = "";
+			var street = "";
+			var zipCode = "";
+			var city = "";
+			var countryState = "";
+			var prio = "";
+			var classOfTrade = "";
+			var substituted = "";
+			var tradeOrgPKey = "";
+			var overdue = "";
+            var distributionIssue = "";
+            var outOfStockIssue = "";
+            var hasActivity = "";
+            var hasPromotion = ""; 
+            var currentLongitude = 0; 
+            var currentLatitude = 0;
+			var distance = 0;
+
+			if(Utils.isDefined(newParams.addCond_LeadTimeFollowUpTime)){
+				addCond_LeadTimeFollowUpTime = newParams.addCond_LeadTimeFollowUpTime;
+			}
+            if(Utils.isDefined(newParams.addCond_OverdueCustomers)){
+				addCond_OverdueCustomers = newParams.addCond_OverdueCustomers;
+			}
+			if(Utils.isDefined(newParams.currentDate)){
+				currentDate = newParams.currentDate;
+			}
+            if(Utils.isDefined(newParams.referenceUserPKey)){
+				referenceUserPKey = newParams.referenceUserPKey;
+			}
+
+			if (Utils.isDefined(newParams.referenceDateFrom) && Utils.isDefined(newParams.referenceDateThru)){
+              referenceDateThru = Utils.convertForDBParam(newParams.referenceDateThru,'DomDate');
+			  referenceDateFrom = Utils.convertForDBParam(newParams.referenceDateFrom,'DomDate');
+			}
+			else{
+              referenceDateThru = Utils.convertForDBParam(Utils.createAnsiDateToday(), 'DomDate');
+              referenceDateFrom = Utils.convertForDBParam(Utils.createAnsiDateToday(), 'DomDate');
+			}
+
+			//Needed for calling overview from create new order
+			var ordererCondition = false;
+			if (Utils.isDefined(newParams.mode) && newParams.mode === "order"){
+				ordererCondition = true;
+			}
+
+            if(Utils.isDefined(newParams.currentLatitude)) {
+                currentLatitude = Utils.convertForDBParam(newParams.currentLatitude, "DomDecimal");
+            }
+            if(Utils.isDefined(newParams.currentLongitude)) {
+                currentLongitude = Utils.convertForDBParam(newParams.currentLongitude, "DomDecimal");
+            }
+
+			//############################
+			//## Advanced Search Paging ##
+			//############################
+
+			/**  Customer Id  */
+			if (Utils.isDefined(newParams.customerId)){
+              customerId = Utils.convertForDBParam(newParams.customerId, "DomId");
+              addCondSearch += " AND customers.customerId " + Utils.replaceOperator(newParams.customerIdComp) + "#customerId# ";
+			}
+
+			/**  Customer Name  */
+			if (Utils.isDefined(newParams.name)){
+              name = Utils.convertForDBParam(newParams.name, "DomBpaName");
+              addCondSearch += " AND customers.name " + Utils.replaceOperator(newParams.nameComp) + "#name# ";
+			}
+
+			/**  Street  */
+			if (Utils.isDefined(newParams.street)){
+              street = Utils.convertForDBParam(newParams.street, "DomStreet");
+              addCondSearch += " AND customers.street " + Utils.replaceOperator(newParams.streetComp) + "#street# ";
+			}
+
+			/**  Zip Code  */
+			if (Utils.isDefined(newParams.zipCode)){
+              zipCode = Utils.convertForDBParam(newParams.zipCode, "DomZipCode");
+              addCondSearch += " AND customers.zipCode " + Utils.replaceOperator(newParams.zipCodeComp) + "#zipCode# ";
+			}
+
+			/**  City  */
+			if (Utils.isDefined(newParams.city)){
+              city = Utils.convertForDBParam(newParams.city, "DomCity");
+              addCondSearch += " AND customers.city " + Utils.replaceOperator(newParams.cityComp) + "#city# ";
+			}
+
+			/**  Country State  */
+			if (Utils.isDefined(newParams.countryState)){
+              countryState = Utils.convertForDBParam(newParams.countryState, "DomCountryState");
+              addCondSearch += " AND customers.countryState " + Utils.replaceOperator(newParams.countryStateComp) + "#countryState# ";
+			}
+
+			/**  Priority  */
+			if (Utils.isDefined(newParams.prio)){
+              prio = Utils.convertForDBParam(newParams.prio, "DomABC");
+              addCondSearch += " AND customers.prio " + Utils.replaceOperator(newParams.prioComp) + "#prio# ";
+			}
+
+			/**  Class of Trade  */
+			if (Utils.isDefined(newParams.classOfTrade)){
+              classOfTrade = Utils.convertForDBParam(newParams.classOfTrade, "DomBpaClassOfTrade");
+              addCondSearch += " AND customers.classOfTrade " + Utils.replaceOperator(newParams.classOfTradeComp) + "#classOfTrade# ";
+			}
+
+			/**  Substituted  */
+			if (Utils.isDefined(newParams.substituted)){
+              substituted = Utils.convertForDBParam(newParams.substituted, "DomBool");
+              addCondSearch += " AND customers.isSubstituted " + Utils.replaceOperator(newParams.substitutedComp) + "#substituted# ";
+			}
+
+			/**  Trade Org  */
+			if (Utils.isDefined(newParams.tradeOrgPKey)){
+              tradeOrgPKey = Utils.convertForDBParam(newParams.tradeOrgPKey, "DomPKey");
+              addCondSearch += " AND customers.ParentTradeOrgAccountPKey " + Utils.replaceOperator(newParams.tradeOrgPKeyComp) + "#tradeOrgPKey# ";
+			}
+
+			/**  overdue  */
+			if (Utils.isDefined(newParams.overdue)){
+              overdue = Utils.convertForDBParam(newParams.overdue, "DomBool");
+              addCondSearch += " AND customers.isOverdue " + Utils.replaceOperator(newParams.overdueComp) + "#overdue# ";
+			}
+
+            /**  distributionIssue  */
+			if (Utils.isDefined(newParams.distributionIssue)){
+              distributionIssue = Utils.convertForDBParam(newParams.distributionIssue, "DomBool");
+              addCondSearch += " AND customers.distributionIssue " + Utils.replaceOperator(newParams.distributionIssueComp) + "#distributionIssue# ";
+			}
+
+            /**  outOfStockIssue  */
+			if (Utils.isDefined(newParams.outOfStockIssue)){
+              outOfStockIssue = Utils.convertForDBParam(newParams.outOfStockIssue, "DomBool");
+              addCondSearch += " AND customers.outOfStockIssue " + Utils.replaceOperator(newParams.outOfStockIssueComp) + "#outOfStockIssue# ";
+			}
+
+            /**  Activity  */
+			if (Utils.isDefined(newParams.hasActivity)){
+              hasActivity = Utils.convertForDBParam(newParams.hasActivity, "DomBool");
+              addCondSearch += " AND customers.hasActivity " + Utils.replaceOperator(newParams.hasActivityComp) + "#hasActivity# ";
+			}
+
+            /**  Promotion  */
+			if (Utils.isDefined(newParams.hasPromotion)){
+              hasPromotion = Utils.convertForDBParam(newParams.hasPromotion, "DomBool");
+              addCondSearch += " AND customers.hasPromotion " + Utils.replaceOperator(newParams.hasPromotionComp) + "#hasPromotion# ";
+			}
+
+            /** distance **/
+            if(Utils.isDefined(newParams.Distance_1)){
+                var latitudeProperty = newParams.Distance_1.latitudeProperty;
+                var longitudeProperty = newParams.Distance_1.longitudeProperty;
+				distance =  Utils.convertForDBParam(newParams.Distance_1.distance, "DomDecimal");
+                addCondSearch += " AND DISTANCE(#currentLatitude#, #currentLongitude#, " + latitudeProperty + ", " + longitudeProperty + ") " + Utils.replaceOperator(newParams.Distance_1Comp) + " #distance# ";
+            }
+
+			var sqlParams1 = {referenceDateThru, referenceDateFrom, currentLatitude, currentLongitude, distance};
+			var sqlParams2 = {referenceDateThru, referenceDateFrom, customerId, name, street, zipCode, city, countryState, prio, classOfTrade, substituted, tradeOrgPKey, currentDate, overdue, distributionIssue, outOfStockIssue, hasActivity, hasPromotion, currentLatitude, currentLongitude, referenceUserPKey, distance};
+
+			var sqlStmt1 = "SELECT ";
+			sqlStmt1 +=      "customers.pKey AS pKey, ";
+			sqlStmt1 +=      "customers.name  as name, ";
+			sqlStmt1 +=      "customers.customerid as customerId, ";
+			sqlStmt1 +=      "customers.Prio as prio, ";
+			sqlStmt1 +=      "customers.ClassOfTrade as classOfTrade, ";
+			sqlStmt1 +=      "customers.mainaddress as mainAddress, ";
+			sqlStmt1 +=      "customers.Street as street, ";
+			sqlStmt1 +=      "customers.ZipCode as zipCode, ";
+			sqlStmt1 +=      "customers.City as city, ";
+			sqlStmt1 +=      "customers.CountryState as countryState, ";
+			sqlStmt1 +=      "upper(customers.grouping1) as grouping1, ";
+			sqlStmt1 +=      "ifnull(max(customers.substitutedUsrPKey), ' ') as substitutedUsrPKey, ";
+			sqlStmt1 +=      "ifnull(max(customers.subValidFrom), #MinDate#) as subValidFrom, ";
+			sqlStmt1 +=      "ifnull(max(customers.subValidThru), #MinDate#) as subValidThru, ";
+			sqlStmt1 +=      "customers.isSubstituted as isSubstituted, ";
+			sqlStmt1 +=      "customers.isManager as managed, ";
+			sqlStmt1 +=      "ifnull(customers.ParentTradeOrgAccountName, ' ') as tradeOrg, ";
+			sqlStmt1 +=      "ifnull(customers.ParentTradeOrgAccountPKey, ' ') as tradeOrgPKey, ";
+			sqlStmt1 +=      "ifnull(customers.mgmtValidFrom, #MinDate#) as managementRelationValidFrom, ";
+			sqlStmt1 +=      "ifnull(customers.mgmtValidThru, #MinDate#) as managementRelationValidThru, ";
+			sqlStmt1 +=      "customers.longitude as longitude, ";
+			sqlStmt1 +=      "customers.latitude as latitude, ";
+			sqlStmt1 +=      "customers.isOverdue as isOverdue, ";
+            sqlStmt1 +=      "customers.distributionIssue as distributionIssue, ";
+            sqlStmt1 +=      "customers.outOfStockIssue as outOfStockIssue, ";
+            sqlStmt1 +=      "customers.hasActivity as hasActivity, ";
+            sqlStmt1 +=      "customers.hasPromotion as hasPromotion ";
+			sqlStmt1 +=      "FROM ( ";
+			sqlStmt1 +=      " SELECT  ";
+			sqlStmt1 +=          "Account.Id AS pKey, ";
+			sqlStmt1 +=          "Account.Name as name, ";
+			sqlStmt1 +=          "Account.AccountNumber as customerId,";
+			sqlStmt1 +=          "#toggleMapping('AccountInternalOrgUnit', 'Priority')# as prio, ";
+			sqlStmt1 +=          "AccountInternalOrgUnit.TradeClass as ClassOfTrade,   ";
+			sqlStmt1 +=          "Account.ShippingStreet || ', ' || Account.ShippingPostalCode || ' ' || Account.ShippingCity || ', ' || Account.ShippingState as mainAddress, ";
+			sqlStmt1 +=          "Account.ShippingStreet as Street, Account.ShippingPostalCode as ZipCode, Account.ShippingCity as City, Account.ShippingState as CountryState, ";
+			sqlStmt1 +=          "Upper(substr(Account.Name,1,1)) as grouping1, ";
+			sqlStmt1 +=          "substitutionInfo.SubMainUsrMainPKey AS substitutedUsrPKey, ";
+			sqlStmt1 +=          "substitutionInfo.SubBpaRelValidFrom AS subValidFrom, ";
+			sqlStmt1 +=          "substitutionInfo.SubBpaRelValidThru AS subValidThru, ";
+			sqlStmt1 +=          "CASE WHEN substitutionInfo.SubMainUsrMainPKey <> ' ' THEN '1' ELSE '0' END AS isSubstituted, ";
+			sqlStmt1 +=          "CASE WHEN AccountTeamMemberPeriod.Id <> ' ' THEN '1' ELSE '0' END as isManager, ";
+			sqlStmt1 +=          "ParentTradeOrgAccount.Name as ParentTradeOrgAccountName, ";
+			sqlStmt1 +=          "AccountAccountRelation.AccountId as ParentTradeOrgAccountPKey, ";
+			sqlStmt1 +=          "AccountTeamMemberPeriod.StartDate as mgmtValidFrom, ";
+			sqlStmt1 +=          "AccountTeamMemberPeriod.EndDate as mgmtValidThru, ";
+			sqlStmt1 +=          "Account.ShippingLongitude as longitude, ";
+			sqlStmt1 +=          "Account.ShippingLatitude as latitude, ";
+			sqlStmt1 +=          "CASE WHEN #compareAsDate('AccountVisitSchedulePlan.ExecutionOverdueDate', 'Date','<',#TodayAsDate#, 'Date')# THEN '1' ELSE '0' END AS isOverdue, ";
+            sqlStmt1 +=          "AccountInternalOrgUnit.IsProdtAvlCondDetected as distributionIssue, ";
+            sqlStmt1 +=          "AccountInternalOrgUnit.IsOutofStockDetected as outOfStockIssue, ";
+            // MIGRATION: Job_Definition_List_Account__c → AsmtTskDefAcct
+            sqlStmt1 +=          "CASE WHEN EXISTS (SELECT Null FROM AsmtTskDefAcct WHERE Account.Id = AsmtTskDefAcct.AccountId AND AsmtTskDefAcct.IsDeleted <> '1') THEN '1' ELSE '0' END as hasActivity, ";
+            // MIGRATION: Added usage type filter
+            // MIGRATION: Promotion_Store__c → PromotionChannel; Account_Set_Account__c → ActionableListMember
+            sqlStmt1 +=          "CASE WHEN EXISTS (SELECT Null FROM PromotionChannel, Promotion WHERE PromotionChannel.PromotionId = Promotion.Id AND Account.Id = PromotionChannel.AccountId AND Promotion.IsActive = 1 AND Promotion.Status = 'Committed' AND Promotion.UsageType = 'TRADEPROMOTION' AND PromotionChannel.IsDeleted <> '1' AND Promotion.IsDeleted <> '1') "
+            sqlStmt1 +=          "OR EXISTS (SELECT Null FROM PromotionChannel, ActionableListMember, Promotion WHERE PromotionChannel.ActionableListId = ActionableListMember.ActionableListId AND ActionableListMember.ReferenceRecordId = Account.Id AND PromotionChannel.PromotionId = Promotion.Id AND Promotion.IsActive = 1 AND Promotion.Status = 'Committed' AND Promotion.UsageType = 'TRADEPROMOTION' AND PromotionChannel.IsDeleted <> '1' AND ActionableListMember.IsDeleted <> '1' AND Promotion.IsDeleted <> '1') THEN '1' ELSE '0' END as hasPromotion ";
+			sqlStmt1 +=      " FROM  ";
+			sqlStmt1 +=          "Account";
+			sqlStmt1 +=      " INNER JOIN ";
+			sqlStmt1 +=          "AccountInternalOrgUnit ";
+			sqlStmt1 +=              "ON Account.Id = AccountInternalOrgUnit.AccountId ";
+			sqlStmt1 +=              "AND AccountInternalOrgUnit.InternalOrganizationUnitId = '#INTERNALORGUNITID#' ";
+			sqlStmt1 +=              "AND AccountInternalOrgUnit.IsDeleted <> '1' ";
+			if(ordererCondition){
+				sqlStmt1 +=              "AND EXISTS (SELECT 1 FROM AccountRole WHERE AccountRole.AccountId = Account.Id AND AccountRole.Role = 'Orderer' ";
+				// MIGRATION: Added usage type filter
+				sqlStmt1 +=              "AND AccountRole.UsageType = 'Retail' ";
+				sqlStmt1 +=              "AND #compareAsDate('AccountRole.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+				sqlStmt1 +=              "AND #compareAsDate('AccountRole.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+				sqlStmt1 +=              "AND AccountRole.IsDeleted <> '1') ";
+			}
+
+			sqlStmt1 +=      " LEFT OUTER JOIN ";
+			sqlStmt1 +=          " AccountAccountRelation";
+			sqlStmt1 +=              " ON Account.Id = AccountAccountRelation.RelatedAccountId ";
+			sqlStmt1 +=              "AND AccountAccountRelation.HierarchyType = 'Parent' ";
+			sqlStmt1 +=              "AND EXISTS (SELECT NULL FROM PartyRoleRelation WHERE PartyRoleRelation.Id = AccountAccountRelation.PartyRoleRelationId AND PartyRoleRelation.RoleRelationshipType = 'TradeOrgHierarchy' AND PartyRoleRelation.IsDeleted <> '1') ";
+			sqlStmt1 +=              "AND #compareAsDate('AccountAccountRelation.StartDate', 'Date','<=',#referenceDateThru#, 'Date')# ";
+			sqlStmt1 +=              "AND #compareAsDate('AccountAccountRelation.EndDate', 'Date','>=',#referenceDateFrom#, 'Date')# ";
+			sqlStmt1 +=              "AND AccountAccountRelation.IsDeleted <> '1' ";
+			sqlStmt1 +=      " LEFT OUTER JOIN ";
+			sqlStmt1 +=          " Account ParentTradeOrgAccount ";
+			sqlStmt1 +=              "ON ParentTradeOrgAccount.Id = AccountAccountRelation.AccountId ";
+			sqlStmt1 +=              "AND ParentTradeOrgAccount.IsDeleted <> '1' ";
+			sqlStmt1 +=      " JOIN ";
+			sqlStmt1 +=          " User ";
+			sqlStmt1 +=              " ON (User.Id IN (";
+
+			//userPKeys
+			var userPKeyObj = Utils.getListParams(userPKeys);
+
+			var sqlStmt2 =                             " )";
+			sqlStmt2 +=                 " AND User.IsDeleted <> '1')";
+			sqlStmt2 +=      " LEFT OUTER JOIN ";
+			sqlStmt2 +=          "AccountTeamMemberPeriod  ";
+			sqlStmt2 +=              "ON AccountTeamMemberPeriod.UserId = User.Id ";
+			sqlStmt2 +=              "AND AccountTeamMemberPeriod.AccountId = Account.Id ";
+			sqlStmt2 += 		" AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#referenceDateThru#, 'Date')# ";
+			sqlStmt2 += 		" AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#referenceDateFrom#, 'Date')# ";
+			// MIGRATION: Added usage type filter
+			sqlStmt2 += 		" AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+			sqlStmt2 += 		" AND AccountTeamMemberPeriod.SubstitutionId = ' ' ";
+			sqlStmt2 += 		" AND AccountTeamMemberPeriod.IsDeleted <> '1' ";
+			sqlStmt2 +=      "LEFT OUTER JOIN ( ";
+			sqlStmt2 +=              "SELECT SubATMP.AccountId as BpaMainPKey, ";
+			sqlStmt2 +=              "SubATMP.StartDate as SubBpaRelValidFrom, ";
+			sqlStmt2 +=              "SubATMP.EndDate as SubBpaRelValidThru, ";
+			sqlStmt2 +=              "SubATMP.UserId as SubBpaRelUsrMainPKey, ";
+			sqlStmt2 +=              "ParentATMP.UserId as SubMainUsrMainPKey ";
+			sqlStmt2 +=              "FROM AccountTeamMemberPeriod AS SubATMP ";
+			sqlStmt2 +=              "INNER JOIN AccountTeamMemberPeriod AS ParentATMP ON ParentATMP.Id = SubATMP.SubstitutionId AND ParentATMP.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND ParentATMP.IsDeleted <> '1' ";
+			sqlStmt2 +=          "WHERE SubATMP.SubstitutionId <> ' ' ";
+			// MIGRATION: Added usage type filter
+			sqlStmt2 +=          "AND SubATMP.UsageType = 'Trade' ";
+			sqlStmt2 +=          "AND ParentATMP.UsageType = 'Trade' ";
+			sqlStmt2 +=          "AND #compareAsDate('SubATMP.StartDate', 'Date','<=',#referenceDateThru#, 'Date')# ";
+			sqlStmt2 +=          "AND #compareAsDate('SubATMP.EndDate', 'Date','>=',#referenceDateFrom#, 'Date')# ";
+			sqlStmt2 +=          "AND SubATMP.IsDeleted <> '1' ";
+			sqlStmt2 +=              " ) SubstitutionInfo ";
+			sqlStmt2 +=              "ON SubstitutionInfo.BpaMainPKey = Account.Id AND SubstitutionInfo.SubBpaRelUsrMainPKey = '#referenceUserPKey#' ";
+			// MIGRATION: Account_Visit_Setting__c → AccountVisitSchedulePlan
+			sqlStmt2 +=              "LEFT OUTER JOIN AccountVisitSchedulePlan ";
+			sqlStmt2 +=              "ON AccountVisitSchedulePlan.AccountId = Account.Id AND AccountVisitSchedulePlan.IsActive = 1 ";
+			// MIGRATION: Added usage type filter
+			sqlStmt2 +=              "AND AccountVisitSchedulePlan.UsageType = 'Retail' ";
+			sqlStmt2 +=              "AND AccountVisitSchedulePlan.IsOverdueCheck = 1 ";
+			sqlStmt2 +=              "AND AccountTeamMemberPeriod.RoleInTerritory2 = AccountVisitSchedulePlan.BusinessFunction ";
+			sqlStmt2 +=              "AND AccountVisitSchedulePlan.SchedulingMode <> ' ' ";
+			sqlStmt2 +=              "AND #compareAsDate('AccountVisitSchedulePlan.ExecutionOverdueDate', 'Date','<>',#MinDate#, 'Date')# ";
+			sqlStmt2 +=              "AND #compareAsDate('AccountVisitSchedulePlan.ScheduleStartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+			sqlStmt2 +=              "AND #compareAsDate('AccountVisitSchedulePlan.ScheduleEndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+			sqlStmt2 +=              "AND #compareAsDate('AccountVisitSchedulePlan.ExecutionOverdueDate', 'Date','<',#TodayAsDate#, 'Date')# ";
+			sqlStmt2 +=              "AND AccountVisitSchedulePlan.IsDeleted <> '1' ";
+			sqlStmt2 +=    " WHERE ";
+			sqlStmt2 +=      "Account.IsDeleted <> '1' ";
+			sqlStmt2 +=      "AND ( ";
+			sqlStmt2 +=       addCond_LeadTimeFollowUpTime;
+			sqlStmt2 +=          "((NOT AccountTeamMemberPeriod.Id IS NULL)  ";
+			sqlStmt2 +=          "OR (NOT SubstitutionInfo.SubMainUsrMainPKey is NULL) ";
+			sqlStmt2 +=          "OR EXISTS ";
+			sqlStmt2 +=          "( ";
+			sqlStmt2 +=              "SELECT NULL FROM Visit WHERE Account.Id = Visit.AccountId AND Visit.AccountableId = '#UserPKey#' AND Visit.IsDeleted <> '1') ";
+			sqlStmt2 +=          "))";
+			sqlStmt2 +=      ") customers ";
+			sqlStmt2 +=    "WHERE 1=1 ";
+            sqlStmt2 +=    addCond_OverdueCustomers;
+
+			sqlStmt2 +=    addCondSearch;
+			sqlStmt2 +=    "GROUP BY ";
+			sqlStmt2 +=      "pKey ";
+			sqlStmt2 +=    "ORDER BY ";
+			sqlStmt2 +=      "upper(name) ";
+
+			var sqlStmt1Result = Utils.replaceMacrosParam(sqlStmt1, sqlParams1);
+			var sqlStmt2Result = Utils.replaceMacrosParam(sqlStmt2, sqlParams2);
+		
+			var finalSql = sqlStmt1Result.sql + userPKeyObj.sql + sqlStmt2Result.sql;
+            var finalParams = sqlStmt1Result.params.concat(userPKeyObj.params).concat(sqlStmt2Result.params);
+
+			return {sql: finalSql, params: finalParams};
+		]]></Load>
+  </Database>
+</Datasource>

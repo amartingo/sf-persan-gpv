@@ -1,0 +1,148 @@
+<DataSource name="DsLoSalesFolderCallCustomer" backendSystem="sfc" businessObjectClass="LoSalesFolderCallCustomer" external="true" readOnly="true" distinct="true" schemaVersion="2.0">
+  <Attributes>
+    <DerivedAttribute name="customerName" value="CASE WHEN Account.Name IS NULL THEN '' ELSE Account.Name END" />
+    <Attribute name="customerPKey" table="PresentationPartyAccess" column="PartyId" />
+    <Attribute name="mediaPath" table="SF_File" column="VersionData" />
+    <DerivedAttribute name="fileType" value="' '" />
+  </Attributes>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+			var currentCustomerPKey = "";
+			var callDate = "";
+			var callDateThru = "";
+			var prmPromotionPKey = "";
+			var addCond = "";
+
+			if(Utils.isDefined(jsonQuery.currentCustomerPKey)) {
+				currentCustomerPKey = Utils.convertForDBParam(jsonQuery.currentCustomerPKey, "DomPKey");
+			}
+			if(Utils.isDefined(jsonQuery.callDate)) {
+				callDate= Utils.convertForDBParam(jsonQuery.callDate, 'DomDate');
+			}
+			if(Utils.isDefined(jsonQuery.callDateThru)) {
+				callDateThru = Utils.convertForDBParam(jsonQuery.callDateThru, 'DomDate');
+			}
+			if (Utils.isDefined(jsonQuery.prmPromotionPKey)){
+			  prmPromotionPKey = Utils.convertForDBParam(jsonQuery.prmPromotionPKey, 'DomKey');
+              addCond += "INNER JOIN PromotionPresentation ON Presentation.Id=PromotionPresentation.PresentationId ";
+              addCond += "AND PromotionPresentation.PromotionId=#prmPromotionPKey# ";
+			}
+
+			var sqlParams = {currentCustomerPKey, callDate, callDateThru, prmPromotionPKey};
+
+			// CTE 1: Get all ancestors within customer trade org hierarchy (traverse UP from currentCustomerPKey)
+			// Migration: Account_Trade_Org_Hierarchy__c → AccountAccountRelation
+			// Convention: rows are stored unidirectionally with HierarchyType='Parent',
+			//             AccountId=parent, RelatedAccountId=child
+			var sqlStmt = "WITH RECURSIVE Cte_CustomerHierarchy (TradeOrgPKey) AS ( ";
+			sqlStmt += "SELECT b.AccountId as TradeOrgPKey ";
+			sqlStmt += "FROM AccountAccountRelation b ";
+			sqlStmt += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+			sqlStmt += "WHERE b.HierarchyType = 'Parent' ";
+			sqlStmt += "AND b.RelatedAccountId = #currentCustomerPKey# ";
+			sqlStmt += "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+
+			sqlStmt += "UNION ALL ";
+
+			sqlStmt += "SELECT b.AccountId as TradeOrgPKey ";
+			sqlStmt += "FROM AccountAccountRelation b ";
+			sqlStmt += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+			sqlStmt += "INNER JOIN Cte_CustomerHierarchy r ON b.RelatedAccountId = r.TradeOrgPKey ";
+			sqlStmt += "WHERE b.HierarchyType = 'Parent' ";
+			sqlStmt += "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')#), ";
+
+			// CTE 2: Get all territories within territory hierarchy for logged-in user
+			// Migration: Org_Unit_User__c → UserTerritory2Association, Org_Unit_Hierarchy__c → Territory2.ParentTerritory2Id
+			sqlStmt += "Cte_TerritoryHierarchy (TerritoryPKey) AS ( ";
+			sqlStmt += "SELECT DISTINCT(UserTerritory2Association.Territory2Id) as TerritoryPKey ";
+			sqlStmt += "FROM UserTerritory2Association ";
+			sqlStmt += "WHERE UserTerritory2Association.UserId = '#UserPKey#' ";
+			sqlStmt += "AND UserTerritory2Association.IsActive = 1 ";
+
+			sqlStmt += "UNION ALL ";
+
+			sqlStmt += "SELECT Territory2.ParentTerritory2Id as TerritoryPKey ";
+			sqlStmt += "FROM Territory2, Cte_TerritoryHierarchy r ";
+			sqlStmt += "WHERE Territory2.Id = r.TerritoryPKey ";
+			sqlStmt += "AND Territory2.ParentTerritory2Id IS NOT NULL ";
+			sqlStmt += "AND Territory2.ParentTerritory2Id != ' '), ";
+
+			// CTE 3: Get all presentations accessible via customer hierarchy (ancestors + self) or territory hierarchy
+			// Migration: Sales_Folder__c access via customer/orgunit → PresentationPartyAccess (PartyId is polymorphic: Account OR Territory2)
+			sqlStmt += "Cte_PresentationAccess (PresentationPKey) AS ( ";
+			sqlStmt += "SELECT PresentationId ";
+			sqlStmt += "FROM PresentationPartyAccess ";
+			sqlStmt += "WHERE PartyId IN ( ";
+			sqlStmt += "SELECT DISTINCT(cr.TradeOrgPKey) ";
+			sqlStmt += "FROM Cte_CustomerHierarchy cr) ";
+
+			sqlStmt += "UNION ";
+
+			sqlStmt += "SELECT PresentationId ";
+			sqlStmt += "FROM PresentationPartyAccess ";
+			sqlStmt += "WHERE PartyId = #currentCustomerPKey# ";
+
+			sqlStmt += "UNION ";
+
+			sqlStmt += "SELECT PresentationId ";
+			sqlStmt += "FROM PresentationPartyAccess ";
+			sqlStmt += "WHERE PartyId IN ( ";
+			sqlStmt += "SELECT DISTINCT(cr.TerritoryPKey) ";
+			sqlStmt += "FROM Cte_TerritoryHierarchy cr)) ";
+
+			// Main SELECT: Get presentation details
+			// Migration: Sales_Folder__c → Presentation + PresentationPartyAccess
+			// Migration: Sales_Folder_Template__c → DROPPED (deprecated); metaText sourced from Presentation.AdditionalInformation
+			// Migration: Active__c='1' → Status='Active', Sales_Org__c → InternalOrganizationUnitId
+			sqlStmt += "SELECT Presentation.Id as pKey, PresentationPartyAccess.Name as id, CASE WHEN Account.Name IS NULL THEN '' ELSE Account.Name END as customerName, ";
+			sqlStmt += "PresentationPartyAccess.PartyId as customerPKey, Presentation.Description as sloganText, ";
+			sqlStmt += "PresentationPartyAccess.EffectiveStartDate as dateFrom, PresentationPartyAccess.EffectiveEndDate as dateThru, ";
+			sqlStmt += "Presentation.AdditionalInformation as metaText, ";
+			sqlStmt += "Presentation.LastModifiedDate as businessModified, ";
+			sqlStmt += "file.VersionData AS mediaPath, file.Id AS attachmentBlobPKey, ";
+			sqlStmt += "replace(file.PathOnClient, rtrim(file.PathOnClient, replace(file.PathOnClient, '.', '')), '') AS fileType ";
+
+			sqlStmt += "FROM Presentation ";
+			sqlStmt += "INNER JOIN PresentationPartyAccess ON Presentation.Id = PresentationPartyAccess.PresentationId ";
+			sqlStmt += "LEFT OUTER JOIN Account ON PresentationPartyAccess.PartyId = Account.Id ";
+
+			sqlStmt += "LEFT OUTER JOIN ";
+			sqlStmt += "(SF_FileLink ";
+			sqlStmt += "JOIN SF_File as file ON SF_FileLink.FileId = file.Id ";
+			sqlStmt += "AND file.Purpose = 'Icon' ";
+			sqlStmt += "AND NOT EXISTS (SELECT file2.Id FROM SF_File as file2, SF_FileLink as filelink2 WHERE filelink2.FileId=file2.Id AND file2.Purpose = 'Icon' AND file2.CreatedDate > file.CreatedDate AND SF_FileLink.ParentId = filelink2.ParentId) ";
+			sqlStmt += ") ON Presentation.Id = SF_FileLink.ParentId ";
+
+			sqlStmt += addCond;
+
+			sqlStmt += "WHERE Presentation.InternalOrganizationUnitId = '#INTERNALORGUNITID#' AND Presentation.Status = 'Active' ";
+			sqlStmt += "AND Presentation.UsageType = 'Retail' ";
+			sqlStmt += "AND Presentation.Id IN ( SELECT PresentationPKey FROM Cte_PresentationAccess ) ";
+			sqlStmt += "AND #compareAsDate('PresentationPartyAccess.EffectiveStartDate', 'Date','<=', #callDate#, 'Date')# ";
+			sqlStmt += "AND #compareAsDate('PresentationPartyAccess.EffectiveEndDate', 'Date','>=', #callDateThru#, 'Date')# ";
+
+			sqlStmt += "GROUP BY pKey ";
+			// MIGRATION: OrderCriteria changed — legacy sorted by Sales_Folder_Template__c.Description_#Language#__c ASC, Sales_Folder__c.Description_#Language#__c ASC;
+			// Core sorts by Presentation.Description ASC only (template entity dropped, single-column sort)
+			sqlStmt += "ORDER BY ";
+			sqlStmt += "Presentation.Description ASC ";
+
+			return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+		]]></Load>
+    <Update><![CDATA[
+			// Read only datasource
+			return undefined;
+		]]></Update>
+    <Insert><![CDATA[
+			// Read only datasource
+			return undefined;
+		]]></Insert>
+    <Delete><![CDATA[
+			// Read only datasource
+			return undefined;
+		]]></Delete>
+  </Database>
+</DataSource>

@@ -1,0 +1,40 @@
+<DataSource name="DsLuProductBasePrice" backendSystem="sfc" businessObjectClass="LuProductBasePrice" external="false" editableEntity="Product2" readOnly="true" schemaVersion="2.0">
+  <Attributes>
+    <!-- Migrated from managed package to core Salesforce entities -->
+    <Attribute name="pKey" table="Product2" column="Id" />
+    <!-- Migration: Unit_of_Measure__c.Unit_Type__c → UnitOfMeasure.Type (picklist code; mirrors DsLoLogistics/DsLoScannedProduct fix). ProductUnitOfMeasure.UnitOfMeasureId is a GUID, not the unit-type code. -->
+    <Attribute name="unitType" table="UnitOfMeasure" column="Type" />
+    <DerivedAttribute name="conditionContent" value="' '" />
+    <!-- Product_Condition__c entity deprecated - no core equivalent for base pricing -->
+    <DerivedAttribute name="basePrice" value="'0'" />
+  </Attributes>
+  <Entities>
+    <!-- Core Salesforce standard object -->
+    <Entity name="Product2" idAttribute="Id" />
+    <!-- Migrated: Unit_of_Measure__c → ProductUnitOfMeasure -->
+    <Entity name="ProductUnitOfMeasure">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="ProductUnitOfMeasure.ProductId" comparator="eq" rightSideType="Attribute" rightSideValue="Product2.Id" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- Migrated: unit-type code lives on UnitOfMeasure.Type, reached via ProductUnitOfMeasure.UnitOfMeasureId -->
+    <Entity name="UnitOfMeasure">
+      <Join Type="inner">
+        <SimpleJoin>
+          <Condition leftSideValue="UnitOfMeasure.Id" comparator="eq" rightSideType="Attribute" rightSideValue="ProductUnitOfMeasure.UnitOfMeasureId" />
+        </SimpleJoin>
+      </Join>
+    </Entity>
+    <!-- REMOVED: Product_Condition__c, Condition_Template__c, System_Setting__c (all deprecated) -->
+  </Entities>
+  <QueryCondition><![CDATA[
+		Product2.Id = #pKey#
+        AND ProductUnitOfMeasure.InternalOrganizationUnitId = '#INTERNALORGUNITID#'
+	]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters>
+    <Parameter name="pKey" type="TEXT" />
+  </Parameters>
+</DataSource>

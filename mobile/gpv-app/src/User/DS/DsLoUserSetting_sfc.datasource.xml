@@ -1,0 +1,27 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: User_Setting__c replaced with InternalOrgUnitUser for user-specific settings -->
+<DataSource name="DsLoUserSetting" backendSystem="sfc" businessObjectClass="LoUserSetting" external="false" editableEntity="InternalOrgUnitUser" schemaVersion="2.0">
+  <Attributes>
+    <!-- MIGRATION: User_Setting__c.Initial_View__c -> InternalOrgUnitUser.DefaultCalendarView -->
+    <Attribute name="ClbCalendarInitialViewMobility" table="InternalOrgUnitUser" column="DefaultCalendarView" />
+    <DerivedAttribute name="ClbVisitsInMapMobility" value="'0'" />
+    <DerivedAttribute name="ClbDisplayUserInMapMobility" value="'0'" />
+    <DerivedAttribute name="ClbDisplayVisitsInMapMobility" value="'0'" />
+    <!-- Avoid automatic date transformation as the fields are designed as 'Text' in SF -->
+    <!-- MIGRATION: User_Setting__c.Initial_Time__c -> InternalOrgUnitUser.CalendarStartTime -->
+    <DerivedAttribute name="ClbCalendarInitialTime" value="InternalOrgUnitUser.CalendarStartTime" />
+    <!-- MIGRATION: User_Setting__c.Default_Visit_Status__c -> InternalOrgUnitUser.VstStsFltrOpt -->
+    <Attribute name="ClbCalendarDefaultCallStatus" table="InternalOrgUnitUser" column="VstStsFltrOpt" />
+    <!-- MIGRATION: Sync_Time_Interval__c deprecated in core model, no target mapping -->
+    <DerivedAttribute name="SyncTimeIntervall" value="'0'" />
+  </Attributes>
+  <!-- MIGRATION: Replaced User_Setting__c with InternalOrgUnitUser -->
+  <Entities>
+    <Entity name="InternalOrgUnitUser" alias="" idAttribute="Id" />
+  </Entities>
+  <QueryCondition><![CDATA[
+        InternalOrgUnitUser.UserId = '#UserPKey#'
+    ]]></QueryCondition>
+  <OrderCriteria />
+  <Parameters />
+</DataSource>

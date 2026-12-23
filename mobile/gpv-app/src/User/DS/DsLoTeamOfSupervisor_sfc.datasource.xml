@@ -1,0 +1,100 @@
+<!-- MIGRATION: Datasource migrated from managed package entities to core Salesforce entities -->
+<!-- MIGRATION: Org_Unit_User__c → UserTerritory2Association -->
+<!-- MIGRATION: Org_Unit_User__c.User__c → UserTerritory2Association.UserId -->
+<!-- MIGRATION: Org_Unit_User__c.Org_Unit__c → UserTerritory2Association.Territory2Id -->
+<!-- MIGRATION: Org_Unit_User__c.Management_Type__c → UserTerritory2Association.RoleInTerritory2 -->
+<!-- MIGRATION: Org_Unit_User__c.Valid_From__c / Valid_Thru__c → UserTerritory2Association.IsActive -->
+<!-- MIGRATION: Org_Unit_Hierarchy__c → Territory2 (self-referencing via ParentTerritory2Id) -->
+<!-- MIGRATION: Org_Unit_Hierarchy__c.Valid_From__c / Valid_Thru__c → DROPPED (no date filtering on hierarchy) -->
+<DataSource name="DsLoTeamOfSupervisor" businessObjectClass="LoTeamOfSupervisor" backendSystem="sfc" schemaVersion="2.0">
+  <Attributes>
+    <Attribute name="usrPKey" table="UserTerritory2Association" column="UserId" />
+  </Attributes>
+  <Entities>
+    <Entity name="UserTerritory2Association" alias="" />
+  </Entities>
+  <Database platform="SQLite">
+    <Load><![CDATA[
+
+      var currentUsrPKey = "";
+
+      if(Utils.isDefined(jsonQuery.usrPKey)) {
+        currentUsrPKey = Utils.convertForDBParam(jsonQuery.usrPKey, "DomPKey");
+      }
+      var sqlParams = {currentUsrPKey};
+
+      // MIGRATION: Core approach using Territory2 hierarchy instead of Org_Unit hierarchy
+      // Part 1: Get users in same territories as current user with same role
+      var sqlStmt = "SELECT DISTINCT UserTerritory2Association.UserId AS usrPKey FROM ";
+      sqlStmt += "(SELECT ";
+      sqlStmt +=   "Territory2Id, ";
+      sqlStmt +=   "RoleInTerritory2 ";
+      sqlStmt += "FROM ";
+      sqlStmt +=   "UserTerritory2Association ";
+      sqlStmt += "WHERE ";
+      sqlStmt +=   "UserId = #currentUsrPKey# ";
+      sqlStmt +=   "AND IsActive = '1' ";
+      sqlStmt +=   "AND IsDeleted <> '1' ";
+      sqlStmt += ") AS SupervisorTerritories ";
+
+      sqlStmt += "INNER JOIN UserTerritory2Association ";
+      sqlStmt +=   "ON UserTerritory2Association.Territory2Id = SupervisorTerritories.Territory2Id ";
+      sqlStmt +=   "AND UserTerritory2Association.RoleInTerritory2 = SupervisorTerritories.RoleInTerritory2 ";
+      sqlStmt +=   "AND UserTerritory2Association.IsActive = '1' ";
+      sqlStmt +=   "AND UserTerritory2Association.IsDeleted <> '1' ";
+
+      // MIGRATION: Management type filtering preserved via RoleInTerritory2
+
+      sqlStmt += "UNION ";
+
+      // Part 2: Get users in child territories
+      sqlStmt += "SELECT DISTINCT UserTerritory2Association.UserId AS usrPKey ";
+      sqlStmt += "FROM ";
+      sqlStmt +=   "(SELECT ";
+      sqlStmt +=     "Territory2Id, ";
+      sqlStmt +=     "RoleInTerritory2 ";
+      sqlStmt +=   "FROM ";
+      sqlStmt +=     "UserTerritory2Association ";
+      sqlStmt +=   "WHERE ";
+      sqlStmt +=     "UserId = #currentUsrPKey# ";
+      sqlStmt +=     "AND IsActive = '1' ";
+      sqlStmt +=     "AND IsDeleted <> '1' ";
+      sqlStmt +=   ") AS SupervisorTerritories ";
+
+      // MIGRATION: Org_Unit_Hierarchy__c replaced with Territory2 self-join via ParentTerritory2Id
+      sqlStmt += "INNER JOIN Territory2 AS ChildTerritory ";
+      sqlStmt +=   "ON ChildTerritory.ParentTerritory2Id = SupervisorTerritories.Territory2Id ";
+      sqlStmt +=   "AND ChildTerritory.IsDeleted <> '1' ";
+      // MIGRATION: No date validity filtering on hierarchy per mapping sheet
+
+      sqlStmt += "INNER JOIN UserTerritory2Association ";
+      sqlStmt +=   "ON UserTerritory2Association.Territory2Id = ChildTerritory.Id ";
+      sqlStmt +=   "AND UserTerritory2Association.IsActive = '1' ";
+      sqlStmt +=   "AND UserTerritory2Association.IsDeleted <> '1' ";
+
+      // MIGRATION: Only include users with matching RoleInTerritory2 (same management type)
+      sqlStmt +=   "AND UserTerritory2Association.RoleInTerritory2 IN (";
+      sqlStmt +=     "SELECT DISTINCT RoleInTerritory2 ";
+      sqlStmt +=     "FROM UserTerritory2Association ";
+      sqlStmt +=     "WHERE UserId = #currentUsrPKey# ";
+      sqlStmt +=     "AND IsActive = '1' ";
+      sqlStmt +=     "AND IsDeleted <> '1'";
+      sqlStmt +=   ")";
+
+      return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+
+    ]]></Load>
+    <Update><![CDATA[
+      // Intended to be empty
+      return undefined;
+    ]]></Update>
+    <Insert><![CDATA[
+      // Intended to be empty
+      return undefined;
+    ]]></Insert>
+    <Delete><![CDATA[
+      // Intended to be empty
+      return undefined;
+    ]]></Delete>
+  </Database>
+</DataSource>

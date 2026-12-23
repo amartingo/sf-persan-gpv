@@ -1,0 +1,455 @@
+<Datasource name="DsBoSfReplicationCallbacks" backendSystem="sfc" objectClass="BoSfReplicationCallbacks" readOnly="true" external="true" schemaVersion="2.0">
+  <Database platform="SQLite">
+    <Custom>
+      <!-- Migration: Account_Trade_Org_Hierarchy__c → AccountAccountRelation + PartyRoleRelation. Parent_Account__c → AccountAccountRelation.AccountId (parent), Child_Account__c → AccountAccountRelation.RelatedAccountId (child). Verified against seed data: for HierarchyType='Parent', AccountId = parent, RelatedAccountId = child. -->
+      <Account_TradeOrgs><![CDATA[
+					var sqlParams = {};
+                    var sql = "SELECT DISTINCT b.AccountId as AccountID ";
+                    sql += "FROM AccountAccountRelation b ";
+                    sql += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+                    sql += "WHERE b.HierarchyType = 'Parent' ";
+                    sql += "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+                    sql += "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+                    sql += "AND b.AccountId NOT IN (SELECT Id FROM Account) ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></Account_TradeOrgs>
+      <!-- Migration: Account_Relationship__c → AccountAccountRelation + PartyRoleRelation, Related_Account__c → AccountAccountRelation.RelatedAccountId, Account__c → AccountAccountRelation.AccountId, Relationship_Type__c → PartyRoleRelation.RoleRelationshipType (long-form Core values), Account_Manager__c → AccountTeamMemberPeriod, Account_Manager__c.Account__c → AccountTeamMemberPeriod.AccountId -->
+      <DependentCustomers><![CDATA[
+					var sqlParams = {};
+                    var sql = "SELECT DISTINCT(AccountID) FROM (";
+                    sql += "SELECT b.RelatedAccountId AS AccountID FROM AccountAccountRelation b ";
+                    sql += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id ";
+                    sql += "WHERE ( b.AccountId IN (SELECT AccountId FROM AccountTeamMemberPeriod) ";
+					sql += "OR b.AccountId IN (SELECT AccountId FROM Visit)) ";
+					sql += "AND prr.RoleRelationshipType in ('BillToBillingAddress','PayerPaymentSource','DeliveryRecipientShippingAddress','WholesalerDistributionPartner') ";
+					sql += ") AS AccountIDs ";
+                    sql += "WHERE AccountID NOT IN (SELECT AccountId FROM AccountTeamMemberPeriod) ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></DependentCustomers>
+      <CustomersWithCallsForSync><![CDATA[					
+					var dateFrom = Utils.convertForDBParam(jsonParams.previousDay, 'DomDate');
+				    var dateThru = Utils.convertForDBParam(jsonParams.nextDay, 'DomDate');
+					var sqlParams = {dateFrom, dateThru};
+                    var sql = "SELECT AccountId AS AccountID, Id AS Id FROM Visit ";
+					sql += "WHERE #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','>=' , #dateFrom#, 'Date')# ";
+                    sql += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=' , #dateThru#, 'Date')# ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></CustomersWithCallsForSync>
+        <!-- MIGRATION: PermissionSetAssignment + SetupEntityAccess + Custom_Permission_User_Role_Mapping__c → InternalOrgUnitUser -->
+        <!-- MIGRATION: Roles stored as semicolon-delimited UserRole field, split via recursive CTE -->
+        <AssignedRole><![CDATA[
+            var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+            var sqlParams = {userId};
+            var sql = "WITH RECURSIVE split(role, rest) AS (";
+            sql += "  SELECT";
+            sql += "    CASE WHEN INSTR(UserRole, ';') > 0";
+            sql += "         THEN SUBSTR(UserRole, 1, INSTR(UserRole, ';') - 1)";
+            sql += "         ELSE UserRole END,";
+            sql += "    CASE WHEN INSTR(UserRole, ';') > 0";
+            sql += "         THEN SUBSTR(UserRole, INSTR(UserRole, ';') + 1)";
+            sql += "         ELSE '' END";
+            sql += "  FROM (";
+            sql += "    SELECT InternalOrgUnitUser.UserRole";
+            sql += "    FROM InternalOrgUnitUser";
+            sql += "    WHERE InternalOrgUnitUser.UserId = #userId#";
+            sql += "      AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true";
+            sql += "    LIMIT 1";
+            sql += "  )";
+            sql += "  WHERE UserRole IS NOT NULL AND UserRole != ''";
+            sql += "  UNION ALL";
+            sql += "  SELECT";
+            sql += "    CASE WHEN INSTR(rest, ';') > 0";
+            sql += "         THEN SUBSTR(rest, 1, INSTR(rest, ';') - 1)";
+            sql += "         ELSE rest END,";
+            sql += "    CASE WHEN INSTR(rest, ';') > 0";
+            sql += "         THEN SUBSTR(rest, INSTR(rest, ';') + 1)";
+            sql += "         ELSE '' END";
+            sql += "  FROM split";
+            sql += "  WHERE rest != ''";
+            sql += ") ";
+            sql += "SELECT";
+            sql += "  role AS pKey,";
+            sql += "  role AS usrRoleId";
+            sql += " FROM split";
+            sql += " WHERE role != ''";
+            return Utils.replaceMacrosParam(sql, sqlParams);
+        ]]></AssignedRole>
+      <!-- Migration: Account_Set__c → ActionableList (account-set IDs sourced directly from ActionableList.Id).
+           ActionableListMember (set membership) is not synced to the device, so it cannot be used to filter
+           account sets by account on-device. -->
+      <CustomerSetsOfCustomers><![CDATA[
+                    // M2C_TODO_AL_FILTER: for now return all account-set IDs from ActionableList. Once account-set
+					// membership is available on-device, add a WHERE clause to this query to filter by
+					// accountIds (accountIds.sql / accountIds.params).
+					// accountIds is parsed for the future account-filtered variant 
+                    var sqlParams = {};
+					var accountIds = Utils.getListParams(jsonParams.accountId);
+					var sql = "SELECT Id AS AccountSetID FROM ActionableList ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></CustomerSetsOfCustomers>
+      <!-- MIGRATION (2026-04-29): Account_Manager__c → AccountTeamMemberPeriod
+             Account_Manager__c       → AccountTeamMemberPeriod
+             Account_Manager__c.Account__c     → AccountTeamMemberPeriod.AccountId
+             Account_Manager__c.Valid_From__c  → AccountTeamMemberPeriod.StartDate
+             Account_Manager__c.Valid_Thru__c  → AccountTeamMemberPeriod.EndDate
+           Purpose: ManagedCustomers returns the set of customer (Account) Ids that the current
+           user currently manages; this list is concatenated in BoSfReplicationCallbacks.RequestOnDemandDataAsync
+           (loadAttachments) and passed to NFT_Attachment to populate the Customer-page Attachments tab.
+           Original (managed-package) block kept below for reference — DO NOT UNCOMMENT. -->
+      <ManagedCustomers><![CDATA[
+					var sqlParams = {};
+                    var sql = "SELECT Distinct(AccountId) AS AccountID FROM AccountTeamMemberPeriod ";
+                    sql += "WHERE #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+					sql += "AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+                    // MIGRATION: Added usage type filter
+                    sql += "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></ManagedCustomers>
+       <!-- Migration: Account_Manager__c → AccountTeamMemberPeriod; Management_Type__c = 'Substitution' → RoleInTerritory2 = 'Substitution' -->
+       <ManagedCustomersFromSubstitution><![CDATA[
+                    var sqlParams = {};
+                    var sql =  "SELECT Distinct(AccountId) as AccountID ";
+                    sql += "FROM AccountTeamMemberPeriod ";
+                    sql += "WHERE #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+                    sql += "  AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+                    sql += "  AND AccountTeamMemberPeriod.RoleInTerritory2 = 'Substitution' ";
+                    // MIGRATION: Added usage type filter
+                    sql += "  AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></ManagedCustomersFromSubstitution>
+      <!-- Migration: Account_Relationship__c → AccountAccountRelation + PartyRoleRelation, Related_Account__c → AccountAccountRelation.RelatedAccountId, Account__c → AccountAccountRelation.AccountId, Relationship_Type__c → PartyRoleRelation.RoleRelationshipType (long-form Core value), Account_Manager__c → AccountTeamMemberPeriod, Account_Manager__c.Account__c → AccountTeamMemberPeriod.AccountId -->
+      <UnmanagedDeliveryRecipients><![CDATA[
+                    var customerPKey = Utils.convertForDBParam(jsonParams.customerPKey, 'DomPKey');
+					var sqlParams = {customerPKey};
+					var sql = "SELECT b.RelatedAccountId AS AccountID FROM AccountAccountRelation b ";
+					sql += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id ";
+					sql += "WHERE b.AccountId = #customerPKey# ";
+                    sql += "AND prr.RoleRelationshipType = 'DeliveryRecipientShippingAddress' ";
+					sql += "AND b.RelatedAccountId NOT IN (SELECT AccountId FROM AccountTeamMemberPeriod) ";
+					return Utils.replaceMacrosParam(sql, sqlParams);
+     			]]></UnmanagedDeliveryRecipients>
+      <AssignedTours><![CDATA[
+					var sqlParams = {};
+					var sql = "SELECT Id AS TourID FROM Tour__c ";
+					return Utils.replaceMacrosParam(sql, sqlParams);
+     			]]></AssignedTours>
+      <!-- MIGRATION (W-23423385): Sales_Organization_User__c.Works_On_* → Derived from
+           TimeSlot.DayOfWeek grouped by OperatingHoursId. The current user's OperatingHoursId
+           is looked up via InternalOrgUnitUser.UserId = #userId# AND IsDfltMobIntrOrgUnit = true,
+           matching the on-device "current user" idiom used throughout the _sfc datasources
+           (see AssignedRole above for the same pattern). Same output shape as the legacy
+           query (Mon/Tue/…/Sun columns with 1/0 values) so the BL is backend-agnostic.
+           Pattern mirrors DsLoAutomaticPlanning_sfc's TimeSlotAgg subquery.
+           INNER JOIN is load-bearing: switching to LEFT JOIN would return an all-NULL row
+           when the user has no TimeSlot data and silently break the BL error path below. -->
+      <ActiveWorkDays><![CDATA[
+                    var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+                    var sqlParams = {userId};
+                    var sql = "SELECT ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Monday' THEN 1 ELSE 0 END) AS Mon, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Tuesday' THEN 1 ELSE 0 END) AS Tue, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Wednesday' THEN 1 ELSE 0 END) AS Wed, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Thursday' THEN 1 ELSE 0 END) AS Thu, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Friday' THEN 1 ELSE 0 END) AS Fri, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Saturday' THEN 1 ELSE 0 END) AS Sat, ";
+                    sql += "    MAX(CASE WHEN TimeSlot.DayOfWeek = 'Sunday' THEN 1 ELSE 0 END) AS Sun ";
+                    sql += "FROM TimeSlot ";
+                    sql += "INNER JOIN InternalOrgUnitUser ON InternalOrgUnitUser.OperatingHoursId = TimeSlot.OperatingHoursId ";
+                    sql += "WHERE InternalOrgUnitUser.UserId = #userId# ";
+                    sql += "  AND InternalOrgUnitUser.IsDfltMobIntrOrgUnit = true ";
+                    // GROUP BY so that when the user has no OperatingHours/TimeSlot the
+                    // aggregate returns 0 rows (not 1 all-NULL row) — preserves the
+                    // "no working days found" error path in the BL layer.
+                    sql += "GROUP BY InternalOrgUnitUser.OperatingHoursId ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+                ]]></ActiveWorkDays>
+      <CustomerTaskAttachments><![CDATA[
+					var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+					var sqlParams = {userId};
+                    var sql = "SELECT Id AS attachmentId FROM AssessmentTask ";
+					sql += "WHERE AssessmentTask.AssignedToId = #userId# ";
+                    sql += "AND AssessmentTask.TaskType = 'AccountTask' ";
+                    return Utils.replaceMacrosParam(sql, sqlParams);
+     			]]></CustomerTaskAttachments>
+      <AccountsSalesFolderForSync><![CDATA[
+            var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+            var sqlParams = {userId};
+            // Migration: Account_Manager__c → AccountTeamMemberPeriod, Account_Extension__c → AccountInternalOrgUnit
+            // Migration: Account_Trade_Org_Hierarchy__c → AccountAccountRelation + PartyRoleRelation
+            var sqlStmt =     "WITH RECURSIVE Cte_SalesFolderHierarchy (BpaMainPKey) AS ( ";
+            sqlStmt +=          "SELECT DISTINCT(Account.Id) as BpaMainPKey ";
+            sqlStmt +=          "FROM Account ";
+            sqlStmt +=          "INNER JOIN AccountTeamMemberPeriod ON Account.Id = AccountTeamMemberPeriod.AccountId ";
+            sqlStmt +=          "INNER JOIN AccountInternalOrgUnit ON Account.Id = AccountInternalOrgUnit.AccountId ";
+            sqlStmt +=          "WHERE AccountTeamMemberPeriod.UserId = #userId# ";
+            sqlStmt +=          "AND #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+            sqlStmt +=          "AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+            // MIGRATION: Added usage type filter
+            sqlStmt +=          "AND AccountTeamMemberPeriod.UsageType = 'Trade' ";
+
+            sqlStmt +=          "UNION ALL ";
+
+            sqlStmt +=          "SELECT b.AccountId as BpaMainPKey ";
+            sqlStmt +=          "FROM AccountAccountRelation b ";
+            sqlStmt +=          "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+            sqlStmt +=          "INNER JOIN Cte_SalesFolderHierarchy r ON b.RelatedAccountId = r.BpaMainPKey ";
+            sqlStmt +=          "WHERE b.HierarchyType = 'Parent' ";
+            sqlStmt +=          "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+            sqlStmt +=          "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')#) ";
+            sqlStmt +=          "SELECT BpaMainPKey FROM Cte_SalesFolderHierarchy ";
+
+            return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></AccountsSalesFolderForSync>
+      <OrgUnitSalesFolderForSync><![CDATA[
+            var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+            var sqlParams = {userId};
+            // Migration: Org_Unit_User__c → UserTerritory2Association, Org_Unit_Hierarchy__c → Territory2.ParentTerritory2Id
+            var sqlStmt =     "WITH RECURSIVE Cte_SalesFolderOrgUnitHierarchy (OrgUnitPKey) AS ( ";
+            sqlStmt +=          "SELECT DISTINCT(UserTerritory2Association.Territory2Id) as OrgUnitPKey ";
+            sqlStmt +=          "FROM UserTerritory2Association ";
+            sqlStmt +=          "WHERE UserTerritory2Association.UserId = #userId# ";
+            sqlStmt +=          "AND UserTerritory2Association.IsActive = 1 ";
+
+            sqlStmt +=          "UNION ALL ";
+
+            sqlStmt +=          "SELECT Territory2.ParentTerritory2Id as OrgUnitPKey ";
+            sqlStmt +=          "FROM Territory2, Cte_SalesFolderOrgUnitHierarchy r ";
+            sqlStmt +=          "WHERE Territory2.Id = r.OrgUnitPKey ";
+            sqlStmt +=          "AND Territory2.ParentTerritory2Id IS NOT NULL ";
+            sqlStmt +=          "AND Territory2.ParentTerritory2Id != ' ') ";
+            sqlStmt +=          "SELECT OrgUnitPKey FROM Cte_SalesFolderOrgUnitHierarchy ";
+
+            return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></OrgUnitSalesFolderForSync>
+      <!-- On application start, the below query fetches the attachment Ids for which the attachment needs to be dowloaded mandatorily (attachment header and blob data will be downloaded) -->
+      <AllMandatoryAttachmentsForSync><![CDATA[
+					var sqlParams = {};           			
+                    var sqlStmt = "SELECT SF_File.ContentVersionId As Id, SF_File.LastModifiedDate As LastModifiedDate, SF_File.PathOnClient As Name, ";
+					sqlStmt    += "SF_File.VersionData As Body, SF_File.ContentSize As BodyLength FROM SF_File ";
+                    sqlStmt    += "JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					// Migration: SF_File.Usage__c → SF_File.Purpose throughout. SF_FileLink is unchanged in Core.
+					sqlStmt    += "WHERE SF_File.Id In (";
+					// Migration: Sell_Sheet__c → PresentationPage
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+					sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN PresentationPage ON SF_FileLink.ParentId = PresentationPage.Id ";
+					sqlStmt    += "UNION ";
+					// Migration: Sales_Folder__c → Presentation
+                    sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+                    sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN Presentation ON SF_FileLink.ParentId = Presentation.Id ";
+					sqlStmt    += "UNION ";
+					// Migration: Promotion__c → Promotion
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+					sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+                    sqlStmt    += "INNER JOIN Promotion ON SF_FileLink.ParentId = Promotion.Id ";
+					sqlStmt    += "UNION ";
+					// Contact icons (Usage__c → Purpose)
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+                    sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN Contact ON SF_FileLink.ParentId = Contact.Id ";
+                    sqlStmt    += "WHERE SF_File.Purpose = 'Icon' ";
+					sqlStmt    += "UNION ";
+					// Migration: Mobile_Link__c → MobileDeepLink icons (Usage__c → Purpose)
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+                    sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN MobileDeepLink ON SF_FileLink.ParentId = MobileDeepLink.Id ";
+                    sqlStmt    += "WHERE SF_File.Purpose = 'Icon' ";
+                    sqlStmt    += "UNION ";
+                    // Migration: Job_Definition_List__c → AssessmentTaskDefinition badges (Usage__c → Purpose)
+                    sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+                    sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN AssessmentTaskDefinition ON SF_FileLink.ParentId = AssessmentTaskDefinition.Id ";
+                    sqlStmt    += "WHERE SF_File.Purpose IN ('InitialBadge', 'FulfilledBadge') ";
+					sqlStmt    += "UNION ";
+					// Migration: Account_Manager__c → AccountTeamMemberPeriod (account profile pictures)
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+					sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "WHERE SF_FileLink.ParentId in (Select AccountTeamMemberPeriod.AccountId from AccountTeamMemberPeriod ";
+                    sqlStmt	   += "WHERE #compareAsDate('AccountTeamMemberPeriod.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+					sqlStmt	   += "AND #compareAsDate('AccountTeamMemberPeriod.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+					sqlStmt	   += "AND AccountTeamMemberPeriod.UsageType = 'Trade' ) ";
+					/* M2C_TODO: Signature__c → DigitalSignature branch deferred — entity not yet confirmed on-device (signatures are captured on device, not downloaded):
+					sqlStmt    += "UNION ";
+					sqlStmt    += "SELECT SF_File.Id FROM SF_File ";
+					sqlStmt    += "INNER JOIN SF_FileLink ON SF_FileLink.FileId = SF_File.Id ";
+					sqlStmt    += "INNER JOIN DigitalSignature ON SF_FileLink.ParentId = DigitalSignature.Id ";
+					*/
+					// Legacy exclusion "AND SF_FileLink.ParentId Not In (select id from Sync_Mobile_App_Depl_Pkg__c)" dropped:
+					// the download set is decided solely by the inner "SF_File.Id In (UNION)", and no UNION branch (legacy or
+					// new) joins Sync_Mobile_App_Depl_Pkg__c, so a deployment-package file is never selected in the first place.
+					// This exclusion sat on the OUTER SF_FileLink join, so it only trimmed duplicate link-rows for a file that
+					// was ALSO linked to a Depl_Pkg record — harmless for a download list (same file/blob), and such duplicates
+					// can already occur for a file linked to two allow-listed parents. Removing it changes zero downloaded files.
+					// (Sync_Mobile_App_Depl_Pkg__c also has no Core entity mapping.)
+					sqlStmt    += ") AND cast(SF_File.ContentSize as int) <=3000000 ";
+                    return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+     			]]></AllMandatoryAttachmentsForSync>
+      <!-- Migration: Visit_Job__c → RetailVisitKpi; Visit_Job__c.Visit__c → RetailVisitKpi.VisitId -->
+      <VisitAttachments><![CDATA[
+                    var accountIds = Utils.getListParams(jsonParams.accountId);
+
+                    //#########################################################
+                    //## RetailVisitKpi (only for visits in the 3 day range) ##
+                    //##################;######################################
+                    var sqlStmt = "SELECT RetailVisitKpi.Id as Id FROM RetailVisitKpi ";
+                    sqlStmt    += "INNER JOIN Visit ON Visit.Id = RetailVisitKpi.VisitId ";
+                    sqlStmt    += "INNER JOIN Account on Visit.AccountId = Account.Id ";
+                    sqlStmt    += "WHERE Visit.AccountId IN (" + accountIds.sql + ") ";
+                    
+                    return {sql: sqlStmt, params: accountIds.params};
+      ]]></VisitAttachments>
+      <!-- On demand data request, the below query fetches the ids for which the attachment header data needs to be downloaded. The attachment blob will be downloaded when the user tries to access the attachment. -->
+      <!-- <AllAttachments><![CDATA[
+                   var dateFrom = Utils.convertForDBParam(jsonParams.dateFrom, 'DomDate');
+                   var dateThru = Utils.convertForDBParam(jsonParams.dateThru, 'DomDate');	
+                   var cgVisitDateFrom = Utils.convertForDBParam(jsonParams.cgVisitDateFrom, 'DomDate');	
+                   var cgVisitDateThru = Utils.convertForDBParam(jsonParams.cgVisitDateThru, 'DomDate');	
+                   const DSD_MODE = jsonParams.dsdMode;
+                   var sqlParams = {dateFrom,dateThru,cgVisitDateFrom,cgVisitDateThru};  
+                   //#############################################
+                   //## Product (all needed distribute to all)  ##
+                   //#############################################
+                   var sqlStmt = "SELECT Id as parentId FROM Product2 ";
+                   sqlStmt    += "UNION ";
+                   //################################################################
+                   //## Order (should be filtered via distribution relevant flag)  ##
+                   //################################################################
+                   sqlStmt    += "SELECT Id as parentId FROM Order__c ";
+                   sqlStmt    += "UNION ";
+                   //################
+                   //## Signature  ##
+                   //################
+                   sqlStmt    += "SELECT Signature__c.Id as parentId FROM Signature__c ";
+                   sqlStmt    += "UNION ";
+                   //############
+                   //## Visit  ##
+                   //############
+                   sqlStmt    += "SELECT Visit.Id as parentId FROM Visit "; 
+                   sqlStmt    += "INNER JOIN Account on Visit.AccountId = Account.Id ";
+                   sqlStmt    += "UNION ";
+                   //##################
+                   //## Mobile Link  ##
+                   //##################
+                   sqlStmt    += "SELECT Mobile_Link__c.Id as parentId FROM Mobile_Link__c "; 
+                   sqlStmt    += "UNION ";
+                   //#####################################
+                   //## Activity / Job Definition List  ##
+                   //##################;##################
+                   sqlStmt    += "SELECT Job_Definition_List__c.Id as parentId FROM Job_Definition_List__c "; 
+                   sqlStmt    += "UNION ";
+                   //###############################
+                   //## Contacts via Account link ##
+                   //###############################
+                   sqlStmt    += "SELECT Contact.Id as parentId FROM Contact "; 
+                   sqlStmt    += "INNER JOIN Account on Contact.AccountId = Account.Id ";
+                   sqlStmt    += "INNER JOIN Visit on Visit.AccountId = Account.Id ";
+     
+                   //working days are only needed in Retail case
+                   //but currently there is no separation betwenn DSD and Retail so handing it over here
+                   //In Retail case missing contact partner attachments will be loaded via requestCallOnDemandDataAsync
+                   //Do not use Application Context variable here because not yet defined
+                   if(!DSD_MODE){
+                        sqlStmt    += "WHERE #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','>=' , #dateFrom#, 'Date')# ";
+                        sqlStmt    += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=' , #dateThru#, 'Date')# ";
+                   }
+
+                   sqlStmt    += "UNION ";
+                   //####################
+                   //## RetailVisitKpi ##
+                   //####################
+                   sqlStmt    += "SELECT Id as parentId FROM RetailVisitKpi ";
+                   sqlStmt    += "UNION ";
+                   //####################
+                   //## AssessmentTasks ##
+                   //####################
+                   sqlStmt    += "SELECT Id as parentId FROM AssessmentTask WHERE AssessmentTask.TaskType in ('Other','InventoryCheck')";
+                   return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></AllAttachments> -->
+      <AllAttachments><![CDATA[
+                   var dateFrom = Utils.convertForDBParam(jsonParams.dateFrom, 'DomDate');
+                   var dateThru = Utils.convertForDBParam(jsonParams.dateThru, 'DomDate');	
+                   var cgVisitDateFrom = Utils.convertForDBParam(jsonParams.cgVisitDateFrom, 'DomDate');	
+                   var cgVisitDateThru = Utils.convertForDBParam(jsonParams.cgVisitDateThru, 'DomDate');	
+                   const DSD_MODE = jsonParams.dsdMode;
+                   var sqlParams = {dateFrom,dateThru,cgVisitDateFrom,cgVisitDateThru}; 
+
+                   //#############################################
+                   //## Product (all needed distribute to all)  ##
+                   //#############################################
+                   var sqlStmt = "SELECT Id as parentId FROM Product2 ";
+                   sqlStmt    += "UNION ";
+
+                   //############
+                   //## Visit  ##
+                   //############
+                   sqlStmt    += "SELECT Visit.Id as parentId FROM Visit "; 
+                   sqlStmt    += "INNER JOIN Account on Visit.AccountId = Account.Id ";
+                   sqlStmt    += "UNION ";
+
+                   //##################
+                   //## Mobile Link  ##
+                   //##################
+                   sqlStmt    += "SELECT MobileDeepLink.Id as parentId FROM MobileDeepLink ";
+                   // MIGRATION: Added usage type filter
+                   sqlStmt    += "WHERE MobileDeepLink.UsageType = 'Retail' ";
+                   sqlStmt    += "UNION ";
+
+                   //#################################################
+                   //## Contacts (Contact Partner profile pictures) ##
+                   //#################################################
+                   sqlStmt    += "SELECT Contact.Id as parentId FROM Contact "; 
+                   sqlStmt    += "INNER JOIN Account on Contact.AccountId = Account.Id ";
+                   sqlStmt    += "INNER JOIN Visit on Visit.AccountId = Account.Id ";
+
+                   //working days are only needed in Retail case
+                   //but currently there is no separation betwenn DSD and Retail so handing it over here
+                   //In Retail case missing contact partner attachments will be loaded via requestCallOnDemandDataAsync
+                   //Do not use Application Context variable here because not yet defined
+                   if(!DSD_MODE){
+                        sqlStmt    += "WHERE #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','>=' , #dateFrom#, 'Date')# ";
+                        sqlStmt    += "AND #compareAsDate('Visit.PlannedVisitStartTime', 'DateTime','<=' , #dateThru#, 'Date')# ";
+                   }
+    
+                   sqlStmt    += "UNION "
+                   
+                   //################################
+                   //## AssessmentTaskDefinition  ##
+                   //##################;#############
+                   sqlStmt    += "SELECT AssessmentTaskDefinition.Id as parentId FROM AssessmentTaskDefinition "; 
+
+
+                   return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></AllAttachments>
+      <RelevantCustomerContracts><![CDATA[
+      				var userId = Utils.convertForDBParam(jsonParams.userId, 'DomPKey');
+					var sqlParams = {userId};           		
+        			var sqlStmt = "SELECT DISTINCT Contract_Payment_Tactic__c.Account__c as AccountId ";
+        			sqlStmt    += "FROM Contract_Payment_Tactic__c ";
+					sqlStmt    += "INNER JOIN Contract_Payment__c ON Contract_Payment_Tactic__c.Contract_Payment__c = Contract_Payment__c.Id ";
+        			sqlStmt    += "WHERE Contract_Payment_Tactic__c.Contract__c NOT IN ( ";
+					sqlStmt    += " SELECT Id ";
+					sqlStmt    += " FROM Contract__c) ";
+					sqlStmt    += "AND Contract_Payment__c.Responsible__c = #userId# ";
+                    return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></RelevantCustomerContracts>
+      <!-- Migration: Account_Trade_Org_Hierarchy__c → AccountAccountRelation + PartyRoleRelation. Parent_Account__c → AccountAccountRelation.AccountId (parent), Child_Account__c → AccountAccountRelation.RelatedAccountId (child). Verified against seed data: for HierarchyType='Parent', AccountId = parent, RelatedAccountId = child. -->
+      <ParentAccounts><![CDATA[
+      				var sqlParams = {};
+                    var sqlStmt = "SELECT DISTINCT b.AccountId as AccountId ";
+        			sqlStmt    += "FROM AccountAccountRelation b ";
+        			sqlStmt    += "INNER JOIN PartyRoleRelation prr ON b.PartyRoleRelationId = prr.Id AND prr.RoleRelationshipType = 'TradeOrgHierarchy' ";
+        			sqlStmt    += "WHERE b.HierarchyType = 'Parent' ";
+        			sqlStmt    += "AND #compareAsDate('b.StartDate', 'Date','<=',#TodayAsDate#, 'Date')# ";
+        			sqlStmt    += "AND #compareAsDate('b.EndDate', 'Date','>=',#TodayAsDate#, 'Date')# ";
+                    return Utils.replaceMacrosParam(sqlStmt, sqlParams);
+      ]]></ParentAccounts>
+      <ContactPartnerIds><![CDATA[
+                    var accountIds = Utils.getListParams(jsonParams.accountId);
+					var sql = "SELECT Id AS Id FROM Contact ";
+					sql += "WHERE AccountId IN (" + accountIds.sql + ") ";
+                    return {sql: sql, params: accountIds.params};
+     			]]></ContactPartnerIds>
+    </Custom>
+  </Database>
+</Datasource>
